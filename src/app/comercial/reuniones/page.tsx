@@ -4,47 +4,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ArrowLeft2, ArrowRight2, Calendar, Copy, Refresh2 } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { apiComercial, ENLACE_CALCOM, fechaHoraCorta, type EventoCalendario, type RespuestaCalendario } from "@/lib/comercial";
+import { apiComercial, ENLACE_CALCOM, type EventoCalendario, type PestanaReuniones, type RespuestaCalendario, type RespuestaReservas } from "@/lib/comercial";
 import { cn } from "@/lib/utils";
 import { useComercial } from "../contexto";
 import { FichaDialog, SelectorAgente } from "../componentes";
+import { ANULADAS, colorEvento, deCal, dePanel, diaMadrid, dos, ETIQUETA, horaMadrid, unir } from "./formato";
+import { copiar, DetalleReunion } from "./detalle-reunion";
+import { ListaReuniones, POR_PAGINA } from "./lista-reuniones";
 
-const ZONA = "Europe/Madrid";
 const DIAS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
-const dos = (n: number) => String(n).padStart(2, "0");
-/** Día «AAAA-MM-DD» y hora de un instante, siempre en hora de Madrid (aunque el ordenador esté en otra zona). */
-const diaMadrid = (iso: string | Date) => new Intl.DateTimeFormat("en-CA", { timeZone: ZONA, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
-const horaMadrid = (iso: string) => new Date(iso).toLocaleTimeString("es-ES", { timeZone: ZONA, hour: "2-digit", minute: "2-digit" });
 // Las casillas del calendario son fechas sin hora: se calculan en UTC para que no las mueva ninguna zona horaria.
 const claveUtc = (d: Date) => `${d.getUTCFullYear()}-${dos(d.getUTCMonth() + 1)}-${dos(d.getUTCDate())}`;
 const textoDia = (clave: string) => new Date(`${clave}T12:00:00Z`).toLocaleDateString("es-ES", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
-
-const ETIQUETA: Record<string, string> = {
-  programada: "Programada", pasada: "Ya pasó", pendiente: "Pendiente de confirmar", cancelada: "Cancelada", rechazada: "Rechazada",
-  agendada: "Agendada", realizada: "Realizada", no_asistio: "No asistió",
-};
-const ANULADAS = new Set(["cancelada", "rechazada"]);
-
-/** Reservas de Cal.com y reuniones anotadas en el panel, con un mismo formato. */
-function unir(r: RespuestaCalendario): EventoCalendario[] {
-  const ahora = Date.now();
-  const cal: EventoCalendario[] = r.cal.map((x) => ({
-    clave: `cal-${x.id}`, id: x.id, origen: "cal", inicio: x.inicio, fin: x.fin,
-    estado: x.estado === "programada" && new Date(x.fin || x.inicio).getTime() < ahora ? "pasada" : x.estado,
-    titulo: x.empresa || x.nombre || x.email || x.titulo, detalle: x.titulo, nombre: x.nombre, email: x.email, telefono: x.telefono,
-    enlace: x.enlace, contactoId: x.contacto_id, agente: x.agente, reprogramada: x.reprogramada, nota: null,
-  }));
-  const panel: EventoCalendario[] = r.panel.map((x) => ({
-    clave: `panel-${x.id}`, id: x.id, origen: "panel", inicio: x.inicio, fin: null, estado: x.estado,
-    titulo: x.empresa, detalle: x.canal, nombre: x.nombre, email: x.email, telefono: x.telefono,
-    enlace: null, contactoId: x.contacto_id, agente: x.agente, reprogramada: false, nota: x.nota,
-  }));
-  return [...cal, ...panel].sort((a, b) => a.inicio.localeCompare(b.inicio));
-}
-
-const colorEvento = (e: EventoCalendario) =>
-  ANULADAS.has(e.estado) ? "bg-muted text-muted-foreground line-through" : e.origen === "cal" ? "bg-primary/12 text-primary" : "bg-violet-500/12 text-violet-700 dark:text-violet-300";
 
 export default function ReunionesPage() {
   const { admin, email } = useComercial();
@@ -53,7 +24,12 @@ export default function ReunionesPage() {
   const [mes, setMes] = useState(() => ({ anio: Number(hoy.slice(0, 4)), mes: Number(hoy.slice(5, 7)) - 1 }));
   const [diaElegido, setDiaElegido] = useState(hoy);
   const [verAnuladas, setVerAnuladas] = useState(false);
-  const [vista, setVista] = useState<"calendario" | "lista">("calendario");
+  const [vista, setVista] = useState<"lista" | "calendario">("lista");
+  const [pestana, setPestana] = useState<PestanaReuniones>("proximas");
+  const [buscar, setBuscar] = useState("");
+  const [pagina, setPagina] = useState(1);
+  const [reservas, setReservas] = useState<RespuestaReservas | null>(null);
+  const turnoLista = useRef(0);
   const [datos, setDatos] = useState<RespuestaCalendario | null>(null);
   const [cargando, setCargando] = useState(true);
   const [sincronizando, setSincronizando] = useState(false);
@@ -84,10 +60,26 @@ export default function ReunionesPage() {
     }
   }, [admin, agente, email, casillas]);
 
+  const cargarLista = useCallback(async () => {
+    const mio = ++turnoLista.current;
+    setCargando(true); setError(null);
+    try {
+      const d = await apiComercial<RespuestaReservas>("reservas", { params: { agente: admin ? agente : email, pestana, q: buscar.trim(), limit: POR_PAGINA, offset: (pagina - 1) * POR_PAGINA } });
+      if (turnoLista.current === mio) setReservas(d);
+    } catch (e) {
+      if (turnoLista.current === mio) { setReservas(null); setError(e instanceof Error ? e.message : "No se pudo cargar"); }
+    } finally {
+      if (turnoLista.current === mio) setCargando(false);
+    }
+  }, [admin, agente, email, pestana, buscar, pagina]);
+
+  const recargar = vista === "lista" ? cargarLista : cargar;
   useEffect(() => {
-    const t = setTimeout(() => void cargar(), 0);
+    const t = setTimeout(() => void recargar(), 250);
     return () => clearTimeout(t);
-  }, [cargar]);
+  }, [recargar]);
+
+  const deLaLista = useMemo<EventoCalendario[] | null>(() => (reservas ? reservas.reservas.map((x) => (x.origen === "cal" ? deCal(x.datos) : dePanel(x.datos))) : null), [reservas]);
 
   const eventos = useMemo(() => (datos ? unir(datos).filter((e) => verAnuladas || !ANULADAS.has(e.estado)) : []), [datos, verAnuladas]);
   const porDia = useMemo(() => {
@@ -98,8 +90,13 @@ export default function ReunionesPage() {
   const prefijoMes = `${mes.anio}-${dos(mes.mes + 1)}`;
   const diasConEventos = [...porDia.keys()].filter((k) => k.startsWith(prefijoMes)).sort();
   const delMes = diasConEventos.reduce((n, k) => n + porDia.get(k)!.length, 0);
-  const evento = eventos.find((e) => e.clave === abierto) || null;
-  const enlaceReserva = datos?.enlace_reserva || ENLACE_CALCOM;
+  // Las flechas del panel recorren lo que se está viendo: la página de la lista o las reuniones del calendario.
+  const visibles = vista === "lista" ? deLaLista || [] : eventos;
+  const posicion = visibles.findIndex((e) => e.clave === abierto);
+  const evento = posicion >= 0 ? visibles[posicion] : null;
+  const respuesta = vista === "lista" ? reservas : datos;
+  const enlaceReserva = respuesta?.enlace_reserva || ENLACE_CALCOM;
+  const anfitrion = respuesta?.anfitrion || { nombre: "N8N Automatizaciones", correo: "soporte@automatizacionesn8n.com" };
   const nombreMes = new Date(Date.UTC(mes.anio, mes.mes, 15)).toLocaleDateString("es-ES", { timeZone: "UTC", month: "long", year: "numeric" });
 
   function moverMes(n: number) {
@@ -117,7 +114,7 @@ export default function ReunionesPage() {
     try {
       await apiComercial("calendario/sincronizar", { metodo: "POST" });
       toast.success("Reservas actualizadas desde Cal.com");
-      await cargar();
+      await recargar();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "No se pudo actualizar");
     } finally {
@@ -129,18 +126,9 @@ export default function ReunionesPage() {
     try {
       await apiComercial(`reuniones/${id}`, { metodo: "PATCH", cuerpo: { estado: nuevo } });
       toast.success("Reunión actualizada");
-      void cargar();
+      void recargar();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "No se pudo actualizar");
-    }
-  }
-
-  async function copiarEnlace() {
-    try {
-      await navigator.clipboard.writeText(enlaceReserva);
-      toast.success("Enlace de reserva copiado");
-    } catch {
-      toast.error(`No se pudo copiar. El enlace es ${enlaceReserva}`);
     }
   }
 
@@ -165,7 +153,7 @@ export default function ReunionesPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" className="gap-1.5" onClick={copiarEnlace}><Copy className="size-4" /> Copiar enlace de reserva</Button>
+          <Button variant="outline" className="gap-1.5" onClick={() => copiar(enlaceReserva, "Enlace de reserva")}><Copy className="size-4" /> Copiar enlace de reserva</Button>
           <a href={enlaceReserva} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90">
             <Calendar className="size-4" /> Abrir Cal.com
           </a>
@@ -174,41 +162,47 @@ export default function ReunionesPage() {
 
       <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3.5 shadow-sm">
         <SelectorAgente valor={agente} onCambio={setAgente} />
+        <div className="flex rounded-md border p-0.5" role="group" aria-label="Vista">
+          {(["lista", "calendario"] as const).map((v) => (
+            <button key={v} type="button" onClick={() => { setVista(v); setAbierto(null); }} aria-pressed={vista === v} className={cn("rounded px-3 py-1 text-sm capitalize", vista === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>{v}</button>
+          ))}
+        </div>
+        {vista === "calendario" && (
+        <>
         <div className="flex items-center gap-1.5">
           <Button variant="outline" size="icon" onClick={() => moverMes(-1)} aria-label="Mes anterior"><ArrowLeft2 className="size-4" /></Button>
           <span className="inline-block w-40 text-center text-sm font-semibold first-letter:uppercase">{nombreMes}</span>
           <Button variant="outline" size="icon" onClick={() => moverMes(1)} aria-label="Mes siguiente"><ArrowRight2 className="size-4" /></Button>
           <Button variant="outline" size="sm" onClick={irAHoy}>Hoy</Button>
         </div>
-        <div className="flex rounded-md border p-0.5" role="group" aria-label="Vista">
-          {(["calendario", "lista"] as const).map((v) => (
-            <button key={v} type="button" onClick={() => setVista(v)} aria-pressed={vista === v} className={cn("rounded px-3 py-1 text-sm capitalize", vista === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>{v}</button>
-          ))}
-        </div>
         <label className="flex cursor-pointer items-center gap-2 text-sm">
           <input type="checkbox" checked={verAnuladas} onChange={(e) => setVerAnuladas(e.target.checked)} /> Ver canceladas
         </label>
+        </>
+        )}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <span className="text-xs text-muted-foreground">
-            {datos ? `${delMes === 1 ? "1 reunión" : `${delMes} reuniones`} en el mes` : ""}
-            {datos?.ultima_sincronizacion ? ` · Cal.com al día a las ${horaMadrid(datos.ultima_sincronizacion)}` : ""}
+            {vista === "calendario" && datos ? `${delMes === 1 ? "1 reunión" : `${delMes} reuniones`} en el mes · ` : ""}
+            {respuesta?.ultima_sincronizacion ? `Cal.com al día a las ${horaMadrid(respuesta.ultima_sincronizacion)}` : ""}
           </span>
           {admin ? (
             <Button variant="outline" size="sm" className="gap-1.5" disabled={sincronizando} onClick={sincronizar}>
               <Refresh2 className={cn("size-3.5", sincronizando && "animate-spin")} /> Actualizar desde Cal.com
             </Button>
           ) : (
-            <Button variant="outline" size="icon" onClick={() => void cargar()} aria-label="Actualizar" title="Actualizar"><Refresh2 className={cn("size-4", cargando && "animate-spin")} /></Button>
+            <Button variant="outline" size="icon" onClick={() => void recargar()} aria-label="Actualizar" title="Actualizar"><Refresh2 className={cn("size-4", cargando && "animate-spin")} /></Button>
           )}
         </div>
       </div>
 
       {error && <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</div>}
 
+      {vista === "calendario" && (
       <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
         <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-primary" /> Reserva de Cal.com</span>
         <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-violet-500" /> Anotada en el panel</span>
       </div>
+      )}
 
       {vista === "calendario" ? (
         <>
@@ -248,55 +242,35 @@ export default function ReunionesPage() {
             )}
           </section>
         </>
-      ) : diasConEventos.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed py-12 text-center text-sm text-muted-foreground"><Calendar className="size-6" /> No hay reuniones este mes.</div>
       ) : (
-        <div className="space-y-3">
-          {diasConEventos.map((k) => (
-            <section key={k}>
-              <h2 className="mb-1.5 text-sm font-semibold first-letter:uppercase">{textoDia(k)}</h2>
-              <ul className="space-y-1.5">{porDia.get(k)!.map(fila)}</ul>
-            </section>
-          ))}
-        </div>
+        <ListaReuniones
+          pestana={pestana}
+          onPestana={(v) => { setPestana(v); setPagina(1); setAbierto(null); }}
+          buscar={buscar}
+          onBuscar={(t) => { setBuscar(t); setPagina(1); }}
+          cuentas={reservas?.cuentas || null}
+          eventos={deLaLista}
+          total={reservas?.total || 0}
+          pagina={pagina}
+          onPagina={(n) => { setPagina(n); setAbierto(null); }}
+          cargando={cargando}
+          anfitrion={anfitrion}
+          seleccionada={abierto}
+          onAbrir={setAbierto}
+        />
       )}
 
-      <Dialog open={!!evento} onOpenChange={(o) => { if (!o) setAbierto(null); }}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
-          {evento && (
-            <>
-              <DialogTitle>{evento.titulo}</DialogTitle>
-              <DialogDescription>
-                {fechaHoraCorta(evento.inicio)} · {evento.origen === "cal" ? "Reserva de Cal.com" : "Anotada en el panel"} · {ETIQUETA[evento.estado] || evento.estado}
-                {evento.reprogramada ? " · reprogramada" : ""}
-              </DialogDescription>
-              <dl className="space-y-1.5 text-sm">
-                {([["Reunión", evento.detalle], ["Persona", evento.nombre], ["Correo", evento.email], ["Teléfono", evento.telefono], ["Agente", evento.agente], ["Nota", evento.nota]] as const)
-                  .filter(([, v]) => !!v)
-                  .map(([t, v]) => (
-                    <div key={t} className="flex gap-2"><dt className="w-20 shrink-0 text-muted-foreground">{t}</dt><dd className="min-w-0 break-words">{v}</dd></div>
-                  ))}
-              </dl>
-              <div className="flex flex-wrap gap-2">
-                {evento.enlace && /^https:\/\//i.test(evento.enlace) && !ANULADAS.has(evento.estado) && (
-                  <a href={evento.enlace} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90">Entrar en la videollamada</a>
-                )}
-                {evento.contactoId && <Button size="sm" variant="outline" onClick={() => { setFicha(evento.contactoId); setAbierto(null); }}>Ver ficha del contacto</Button>}
-                {evento.origen === "panel" && evento.estado === "agendada" && (
-                  <>
-                    <Button size="sm" variant="outline" onClick={() => cambiar(evento.id, "realizada")}>Realizada</Button>
-                    <Button size="sm" variant="outline" onClick={() => cambiar(evento.id, "no_asistio")}>No asistió</Button>
-                    <Button size="sm" variant="ghost" onClick={() => cambiar(evento.id, "cancelada")}>Cancelar reunión</Button>
-                  </>
-                )}
-              </div>
-              {evento.origen === "cal" && <p className="text-xs text-muted-foreground">Para cambiar la hora o cancelar esta reserva hay que hacerlo en Cal.com; el cambio llega aquí en unos minutos.</p>}
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+      <DetalleReunion
+        evento={evento}
+        anfitrion={anfitrion}
+        onCerrar={() => setAbierto(null)}
+        onAnterior={posicion > 0 ? () => setAbierto(visibles[posicion - 1].clave) : undefined}
+        onSiguiente={posicion >= 0 && posicion < visibles.length - 1 ? () => setAbierto(visibles[posicion + 1].clave) : undefined}
+        onVerFicha={(id) => { setFicha(id); setAbierto(null); }}
+        onCambiar={cambiar}
+      />
 
-      {ficha && <FichaDialog id={ficha} onCerrar={() => setFicha(null)} onCambio={() => void cargar()} />}
+      {ficha && <FichaDialog id={ficha} onCerrar={() => setFicha(null)} onCambio={() => void recargar()} />}
     </div>
   );
 }

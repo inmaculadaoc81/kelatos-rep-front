@@ -140,7 +140,8 @@ export const ENLACE_CALCOM = "https://cal.com/n8n-automatizaciones/30min";
 
 export interface RespuestaCalendario {
   panel: { id: string; contacto_id: string; agente: string; inicio: string; canal: string; estado: string; nota: string | null; empresa: string; nombre: string | null; telefono: string | null; email: string | null }[];
-  cal: { id: string; inicio: string; fin: string | null; estado: string; reprogramada: boolean; titulo: string; nombre: string | null; email: string | null; telefono: string | null; enlace: string | null; contacto_id: string | null; empresa: string | null; agente: string | null }[];
+  cal: { id: string; inicio: string; fin: string | null; estado: string; reprogramada: boolean; titulo: string; nombre: string | null; email: string | null; telefono: string | null; enlace: string | null; contacto_id: string | null; empresa: string | null; agente: string | null; zona_horaria: string | null; notas: string | null; preguntas: { pregunta: string; respuesta: string }[] }[];
+  anfitrion: { nombre: string; correo: string };
   ultima_sincronizacion: string | null;
   enlace_reserva: string;
 }
@@ -148,7 +149,17 @@ export interface RespuestaCalendario {
 /** Una reunión del calendario, venga de Cal.com o del panel. */
 export interface EventoCalendario {
   clave: string; id: string; origen: "cal" | "panel"; inicio: string; fin: string | null; estado: string; titulo: string; detalle: string | null; nombre: string | null;
-  email: string | null; telefono: string | null; enlace: string | null; contactoId: string | null; agente: string | null; reprogramada: boolean; nota: string | null;
+  email: string | null; telefono: string | null; enlace: string | null; contactoId: string | null; agente: string | null; reprogramada: boolean; nota: string | null; zona: string | null; preguntas: { pregunta: string; respuesta: string }[];
+}
+
+export type PestanaReuniones = "proximas" | "sin_confirmar" | "pasadas" | "canceladas";
+export interface RespuestaReservas {
+  cuentas: Record<PestanaReuniones, number>;
+  total: number;
+  reservas: ({ origen: "cal"; datos: RespuestaCalendario["cal"][number] } | { origen: "panel"; datos: RespuestaCalendario["panel"][number] })[];
+  anfitrion: RespuestaCalendario["anfitrion"];
+  ultima_sincronizacion: string | null;
+  enlace_reserva: string;
 }
 
 export interface AgenteComercial { email: string; nombre: string; activo: boolean; contactos?: number }
