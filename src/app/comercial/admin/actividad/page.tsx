@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -46,7 +47,7 @@ export default function ActividadPage() {
     <div className="mx-auto max-w-5xl space-y-4">
       <div>
         <h1 className="text-xl font-semibold">Actividad de los agentes</h1>
-        <p className="text-sm text-muted-foreground">Lo que ha hecho cada agente en el periodo elegido.</p>
+        <p className="text-sm text-muted-foreground">Lo que ha hecho cada persona en el periodo elegido. El detalle por estados y por horas está en <Link href="/comercial/estadisticas" className="text-primary hover:underline">Estadísticas</Link>.</p>
       </div>
 
       <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3.5 shadow-sm">
@@ -61,7 +62,7 @@ export default function ActividadPage() {
 
       {error && <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</div>}
       {!filas && !error && <Skeleton className="h-40 w-full" />}
-      {filas && filas.length === 0 && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Todavía no hay agentes dados de alta.</p>}
+      {filas && filas.length === 0 && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Nadie ha usado el panel en este periodo y no hay agentes dados de alta.</p>}
       {filas && filas.length > 0 && (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
@@ -82,15 +83,16 @@ export default function ActividadPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs text-muted-foreground">
-                  {["Agente", "Llamadas", "Contestadas", "% contacto", "Tiempo hablado", "Interesados", "Reuniones", "Ventas", "No le interesa"].map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}
+                  {["Agente", "Llamadas", "Contestadas", "Colgadas antes", "% contacto", "Tiempo hablado", "Interesados", "Reuniones", "Ventas", "No le interesa"].map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}
                 </tr>
               </thead>
               <tbody>
                 {filas.map((f) => (
                   <tr key={f.agente} className="border-t">
-                    <td className="px-3 py-2"><div className="font-medium">{f.nombre}</div><div className="text-xs text-muted-foreground">{f.agente}{!f.activo ? " · desactivado" : ""}</div></td>
+                    <td className="px-3 py-2"><div className="font-medium">{f.nombre}</div><div className="text-xs text-muted-foreground">{f.agente}{!f.activo ? " · desactivado" : ""}{f.sin_alta ? " · no está dado de alta como agente" : ""}</div></td>
                     <td className="px-3 py-2 tabular-nums">{f.llamadas}</td>
                     <td className="px-3 py-2 tabular-nums">{f.contestadas}</td>
+                    <td className="px-3 py-2 tabular-nums">{f.canceladas}</td>
                     <td className="px-3 py-2 tabular-nums">{f.llamadas ? `${Math.round((f.contestadas / f.llamadas) * 100)} %` : "—"}</td>
                     <td className="px-3 py-2 tabular-nums">{tiempoHablado(f.segundos)}</td>
                     <td className="px-3 py-2 tabular-nums">{f.interesados}</td>

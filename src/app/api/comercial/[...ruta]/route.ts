@@ -22,6 +22,7 @@ const REGLAS: Regla[] = [
   { metodo: "GET", patron: /^reuniones$/, admin: false },
   { metodo: "PATCH", patron: /^reuniones\/\d+$/, admin: false },
   { metodo: "GET", patron: /^resumen$/, admin: false },
+  { metodo: "GET", patron: /^estadisticas$/, admin: false },
   { metodo: "GET", patron: /^guion$/, admin: false },
   { metodo: "GET", patron: /^contactos\/\d+\/whatsapp$/, admin: false },
   { metodo: "GET", patron: /^whatsapp\/bandeja$/, admin: false },
@@ -38,7 +39,7 @@ const REGLAS: Regla[] = [
   { metodo: "PUT", patron: /^guion$/, admin: true },
 ];
 
-const PARAMETROS = ["agente", "q", "estado", "listaId", "limit", "offset", "desde", "hasta", "antes", "leer", "fresco"];
+const PARAMETROS = ["agente", "q", "estado", "listaId", "limit", "offset", "desde", "hasta", "antes", "leer", "fresco", "llamada", "resultado"];
 
 async function resolver(req: Request, params: Promise<{ ruta: string[] }>, metodo: Metodo) {
   const session = await auth();

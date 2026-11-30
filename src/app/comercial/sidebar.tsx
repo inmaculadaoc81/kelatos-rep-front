@@ -13,6 +13,7 @@ const HOY: ItemNavegacionBase = { label: "Hoy", href: "/comercial", icon: Catego
 const CONTACTOS: ItemNavegacionBase = { label: "Contactos", href: "/comercial/contactos", icon: SearchNormal1 };
 const WHATSAPP: ItemNavegacionBase = { label: "WhatsApp", href: "/comercial/whatsapp", icon: Message };
 const HISTORIAL: ItemNavegacionBase = { label: "Mis llamadas", href: "/comercial/historial", icon: Clock };
+const ESTADISTICAS: ItemNavegacionBase = { label: "Estadísticas", href: "/comercial/estadisticas", icon: Chart };
 const REUNIONES: ItemNavegacionBase = { label: "Reuniones", href: "/comercial/reuniones", icon: Calendar };
 const GUION: ItemNavegacionBase = { label: "Guion de llamada", href: "/comercial/guion", icon: DocumentText };
 const LISTAS: ItemNavegacionBase = { label: "Listas e importación", href: "/comercial/admin/listas", icon: DocumentUpload };
@@ -45,6 +46,7 @@ export function ComercialSidebar({ session, admin }: { session: Session | null; 
               <ItemDirecto item={WHATSAPP} pathname={pathname} />
               <ItemDirecto item={HISTORIAL} pathname={pathname} />
               <ItemDirecto item={REUNIONES} pathname={pathname} />
+              <ItemDirecto item={ESTADISTICAS} pathname={pathname} />
               <ItemDirecto item={GUION} pathname={pathname} />
             </SidebarMenu>
           </SidebarGroupContent>

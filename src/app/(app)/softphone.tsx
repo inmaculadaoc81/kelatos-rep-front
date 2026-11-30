@@ -15,10 +15,11 @@ import { Call } from "@/lib/icons";
  */
 
 type Fase = "reposo" | "conectando" | "llamando" | "en_llamada" | "terminando";
-type Resultado = "completada" | "no_contesta" | "ocupado" | "fallida";
+type Resultado = "completada" | "no_contesta" | "cancelada" | "ocupado" | "fallida";
 /** `contactoId`: llamada desde el panel Comercial (contacto de una lista). `alTerminar` se llama al colgar, con el id de la llamada, para registrar su resultado. */
 export interface ResumenFinLlamada { llamadaId: string | null; contestada: boolean; duracionSeg: number }
-export interface OpcionesLlamada { telefono: string; resguardo?: string; nombre?: string; contactoId?: number; alTerminar?: (r: ResumenFinLlamada) => void }
+/** `comercial`: número marcado a mano desde el panel Comercial (para que salga en su historial). */
+export interface OpcionesLlamada { telefono: string; comercial?: boolean; resguardo?: string; nombre?: string; contactoId?: number; alTerminar?: (r: ResumenFinLlamada) => void }
 interface Contexto { disponible: boolean; ocupado: boolean; llamar: (o: OpcionesLlamada) => Promise<void> }
 interface Motor { colgar: () => Promise<void>; silenciar: (silenciado: boolean) => Promise<void> }
 interface RespuestaIniciar {
@@ -68,6 +69,8 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
   const esperaSeg = useRef<number | null>(null);
   const alTerminarRef = useRef<((r: ResumenFinLlamada) => void) | null>(null);
   const terminada = useRef(false);
+  // Número de la llamada en curso: lo que quede pendiente de una llamada ya colgada no debe afectar a la siguiente.
+  const turno = useRef(0);
   const remoto = useRef<MediaStreamTrack | null>(null);
   const pistaMic = useRef<MediaStreamTrack | null>(null);
   const grabadoras = useRef<Grabadora[]>([]);
@@ -184,6 +187,7 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
     });
     setMensaje("Conectando con la centralita…");
     await ua.start();
+    if (terminada.current) { try { await ua.stop(); } catch { /* ya parada */ } return; }
     const destino = UserAgent.makeURI(`sip:${ini.numeroMarcado}@${s.dominio}`);
     if (!destino) throw new Error("Número no válido");
     const inviter = new Inviter(ua, destino, { sessionDescriptionHandlerOptions: { constraints: { audio: true, video: false } } });
@@ -244,6 +248,7 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
     room.on(RoomEvent.Disconnected, () => { void terminar(contestada.current ? "completada" : "fallida"); });
     await room.connect(ini.url!, ini.token!);
     await room.localParticipant.setMicrophoneEnabled(true);
+    if (terminada.current) { await room.disconnect(); return; }
     setFase("llamando"); setMensaje("Marcando…");
     await post(`/api/telefonia/${ini.id}/marcar`);
     esperarRespuesta();
@@ -251,23 +256,32 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
 
   const llamar = useCallback(async (o: OpcionesLlamada) => {
     if (fase !== "reposo") { toast.info("Ya hay una llamada en curso."); return; }
+    const miTurno = ++turno.current;
+    idLlamada.current = null;
     terminada.current = false; contestada.current = false; esperaSeg.current = null; inicioMarcado.current = Date.now(); setSegundos(0); setSilenciado(false);
     setInfo(o); setFase("conectando"); setMensaje("Conectando…");
     try {
       try { (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach((t) => t.stop()); }
       catch { throw new Error("Hace falta permitir el micrófono del navegador (icono del candado, junto a la dirección)."); }
       alTerminarRef.current = o.alTerminar ?? null;
-      const ini = await post<RespuestaIniciar>("/api/telefonia/iniciar", { telefono: o.telefono, resguardo: o.resguardo, contactoId: o.contactoId });
+      if (terminada.current || turno.current !== miTurno) return;
+      const ini = await post<RespuestaIniciar>("/api/telefonia/iniciar", { telefono: o.telefono, resguardo: o.resguardo, contactoId: o.contactoId, comercial: o.comercial });
+      if (terminada.current || turno.current !== miTurno) {
+        // Se colgó antes de tener el identificador: se cierra como cancelada y no se marca.
+        await post(`/api/telefonia/${ini.id}/fin`, { resultado: "cancelada", duracionSeg: 0 }).catch(() => {});
+        return;
+      }
       idLlamada.current = ini.id;
       if (ini.modo === "sip") await llamarSip(ini); else await llamarLiveKit(ini);
     } catch (e) {
+      if (turno.current !== miTurno || terminada.current) return;
       const texto = e instanceof Error ? e.message : "No se pudo llamar";
       toast.error(texto);
       await terminar("fallida", texto);
     }
   }, [fase, llamarSip, llamarLiveKit, terminar]);
 
-  const colgar = useCallback(() => { void terminar(contestada.current ? "completada" : "no_contesta", contestada.current ? undefined : "Llamada cancelada"); }, [terminar]);
+  const colgar = useCallback(() => { void terminar(contestada.current ? "completada" : "cancelada", contestada.current ? undefined : "Llamada cancelada"); }, [terminar]);
 
   const alternarSilencio = useCallback(async () => {
     const nuevo = !silenciado;

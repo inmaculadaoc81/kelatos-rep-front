@@ -31,7 +31,7 @@ function MarcarNumero() {
   function llamar() {
     if (!e164) return toast.error("Escribe un número válido (con o sin prefijo de país)");
     setAbierto(false);
-    void softphone.llamar({ telefono: e164, nombre: e164 });
+    void softphone.llamar({ telefono: e164, nombre: e164, comercial: true });
     setValor("");
   }
   return (

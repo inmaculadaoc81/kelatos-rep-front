@@ -107,10 +107,32 @@ export interface LlamadaHistorial {
   agente: string;
   telefono: string | null;
   contacto_id: string | null;
+  contacto_telefono: string | null;
   empresa: string | null;
   contacto: string | null;
   resultado: string | null;
   nota: string | null;
+}
+
+/** Cómo acabó la llamada (lo pone el teléfono; el «resultado» lo anota la persona). */
+export const ETIQUETA_LLAMADA: Record<string, string> = {
+  contestada: "Contestada",
+  no_contesta: "No contestaron",
+  cancelada: "Colgaste antes de que contestaran",
+  ocupado: "Ocupado",
+  fallida: "No se pudo llamar",
+  en_curso: "En curso",
+  sin_finalizar: "Sin finalizar",
+};
+
+export interface EstadisticasComercial {
+  llamadas: { llamadas: number; contestadas: number; no_contestadas: number; canceladas: number; ocupado: number; fallidas: number; segundos: number; numeros_distintos: number; media_seg: number; sin_registrar: number };
+  resultados: { resultado: string; n: number }[];
+  por_dia: { dia: string; llamadas: number; contestadas: number }[];
+  por_hora: { hora: number; llamadas: number; contestadas: number }[];
+  cartera: { estado: string; n: number }[];
+  listas: { lista: string; total: number; trabajados: number; interesados: number; reuniones: number; ventas: number; descartados: number }[];
+  seguimientos: { id: string; empresa: string; contacto: string | null; telefono: string; estado: string; proxima_llamada: string; vencida: boolean }[];
 }
 
 export interface AgenteComercial { email: string; nombre: string; activo: boolean; contactos?: number }
@@ -135,8 +157,10 @@ export interface ActividadAgente {
   agente: string;
   nombre: string;
   activo: boolean;
+  sin_alta?: boolean;
   llamadas: number;
   contestadas: number;
+  canceladas: number;
   segundos: number;
   interesados: number;
   reuniones: number;
