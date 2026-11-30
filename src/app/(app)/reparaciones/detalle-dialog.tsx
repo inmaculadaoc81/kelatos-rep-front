@@ -777,7 +777,9 @@ export function DetalleReparacionDialog({
                   <Dato label="Fecha entrega" valor={formatearFecha(detalle.fechaEntrega)} />
                   <Dato label="Estado entrega" valor={detalle.estadoEntrega} />
                   <Dato label="Nº factura" valor={detalle.numeroFactura} />
-                  <Dato label="Recepción en local" valor={detalle.equipoEnLocal} />
+                  <Dato label="Recibido" valor={(detalle.tipoRecepcion || "LOCAL") === "ENVIO" ? "Por mensajería" : "En el local"} />
+                  {/* equipoEnLocal dice si el equipo está ahora en el local, no cómo llegó: solo se muestra cuando no está. */}
+                  {detalle.equipoEnLocal === "NO" && <Dato label="Equipo en local" valor="NO" />}
                   <Dato label="Etiqueta" valor={detalle.etiquetaImpresaEn ? `✓ Impresa ${formatearFechaHora(detalle.etiquetaImpresaEn)}` : "No impresa"} />
                 </div>
               </m.section>
