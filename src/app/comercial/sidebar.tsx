@@ -14,7 +14,8 @@ const CONTACTOS: ItemNavegacionBase = { label: "Contactos", href: "/comercial/co
 const HISTORIAL: ItemNavegacionBase = { label: "Mis llamadas", href: "/comercial/historial", icon: Clock };
 const FICHAJE: ItemNavegacionBase = { label: "Fichaje", href: "/asistencia/kiosk", icon: Timer1 };
 const ESTADISTICAS: ItemNavegacionBase = { label: "Estadísticas", href: "/comercial/estadisticas", icon: Chart };
-const REUNIONES: ItemNavegacionBase = { label: "Reuniones", href: "/comercial/reuniones", icon: Calendar };
+const REUNIONES: ItemNavegacionBase = { label: "Reuniones Cal.com", href: "/comercial/reuniones", icon: Calendar, exacto: true };
+const REUNIONES_CONTACTOS: ItemNavegacionBase = { label: "Reuniones de contactos", href: "/comercial/reuniones-contactos", icon: Profile2User };
 const GUION: ItemNavegacionBase = { label: "Guion de llamada", href: "/comercial/guion", icon: DocumentText };
 const LISTAS: ItemNavegacionBase = { label: "Listas e importación", href: "/comercial/admin/listas", icon: DocumentUpload };
 const AGENTES: ItemNavegacionBase = { label: "Agentes", href: "/comercial/admin/agentes", icon: Profile2User };
@@ -45,6 +46,7 @@ export function ComercialSidebar({ session, admin }: { session: Session | null; 
               <ItemDirecto item={CONTACTOS} pathname={pathname} />
               <ItemDirecto item={HISTORIAL} pathname={pathname} />
               <ItemDirecto item={REUNIONES} pathname={pathname} />
+              <ItemDirecto item={REUNIONES_CONTACTOS} pathname={pathname} />
               <ItemDirecto item={ESTADISTICAS} pathname={pathname} />
               <ItemDirecto item={GUION} pathname={pathname} />
               {/* Los administradores ya tienen «Fichar» en su menú de usuario. */}

@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { EventoCalendario, PestanaReuniones } from "@/lib/comercial";
 import { cn } from "@/lib/utils";
 import { copiar } from "./detalle-reunion";
+import { AvisoCuando } from "./aviso-cuando";
 import { ANULADAS, colorEstado, ETIQUETA, fechaLista, horas, textoUnirse } from "./formato";
 
 export const POR_PAGINA = 25;
@@ -19,8 +20,11 @@ const PESTANAS: { valor: PestanaReuniones; etiqueta: string; vacio: string }[] =
 
 /** Lista de reuniones por pestañas, con el mismo reparto de información que la de Cal.com. */
 export function ListaReuniones({
-  pestana, onPestana, buscar, onBuscar, cuentas, eventos, total, pagina, onPagina, cargando, anfitrion, seleccionada, onAbrir,
+  pestana, onPestana, buscar, onBuscar, cuentas, eventos, total, pagina, onPagina, cargando, anfitrion, seleccionada, onAbrir, ahora, sinConfirmar = true,
 }: {
+  ahora: number;
+  /** Las reuniones anotadas en el panel no tienen «Sin confirmar». */
+  sinConfirmar?: boolean;
   pestana: PestanaReuniones;
   onPestana: (p: PestanaReuniones) => void;
   buscar: string;
@@ -40,7 +44,7 @@ export function ListaReuniones({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
         <div role="tablist" className="flex flex-wrap gap-0.5 rounded-lg bg-muted p-1">
-          {PESTANAS.map((p) => (
+          {PESTANAS.filter((p) => sinConfirmar || p.valor !== "sin_confirmar").map((p) => (
             <button
               key={p.valor}
               type="button"
@@ -82,6 +86,7 @@ export function ListaReuniones({
                   <div className="space-y-1">
                     <div className="text-sm font-medium">{fechaLista(e.inicio)}</div>
                     <div className="text-sm text-muted-foreground tabular-nums">{horas(e.inicio, e.fin)}</div>
+                    <AvisoCuando evento={e} ahora={ahora} />
                     {enlace && (
                       <div className="flex flex-wrap items-center gap-1" onClick={(ev) => ev.stopPropagation()}>
                         {!ANULADAS.has(e.estado) && (

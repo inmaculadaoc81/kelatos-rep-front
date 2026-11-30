@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import type { EventoCalendario } from "@/lib/comercial";
 import { cn } from "@/lib/utils";
+import { AvisoCuando } from "./aviso-cuando";
 import { ANULADAS, colorEstado, desfaseZona, esMeet, ETIQUETA, fechaCompleta, horas, textoUnirse } from "./formato";
 
 export async function copiar(texto: string, que: string) {
@@ -30,8 +31,9 @@ const iniciales = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map(
 
 /** Panel lateral con todo lo de una reunión, como el de Cal.com. Las flechas pasan a la anterior o la siguiente de la lista que se está viendo. */
 export function DetalleReunion({
-  evento, anfitrion, onCerrar, onAnterior, onSiguiente, onVerFicha, onCambiar,
+  evento, anfitrion, ahora, onCerrar, onAnterior, onSiguiente, onVerFicha, onCambiar,
 }: {
+  ahora: number;
   evento: EventoCalendario | null;
   anfitrion: { nombre: string; correo: string };
   onCerrar: () => void;
@@ -57,7 +59,10 @@ export function DetalleReunion({
 
             <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
               <SheetTitle className="border-l-2 pl-3 text-lg leading-snug font-semibold">{e.origen === "cal" ? e.detalle : `Reunión con ${e.titulo}`}</SheetTitle>
-              <Bloque titulo="Cuándo">{`${fechaCompleta(e.inicio)}\n${horas(e.inicio, e.fin)} (hora de Madrid)`}</Bloque>
+              <div>
+                <Bloque titulo="Cuándo">{`${fechaCompleta(e.inicio)}\n${horas(e.inicio, e.fin)} (hora de Madrid)`}</Bloque>
+                <AvisoCuando evento={e} ahora={ahora} className="mt-1" />
+              </div>
               <div className="space-y-2">
                 <div className="text-xs text-muted-foreground">Quién</div>
                 <div className="flex items-start gap-2.5">

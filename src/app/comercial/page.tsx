@@ -157,7 +157,7 @@ export default function HoyPage() {
                   ))}
                 </ul>
               )}
-              <Link href="/comercial/reuniones" className="inline-block text-sm text-primary hover:underline">Ver todas las reuniones</Link>
+              <Link href="/comercial/reuniones-contactos" className="inline-block text-sm text-primary hover:underline">Ver todas las reuniones</Link>
             </section>
           </div>
         </>

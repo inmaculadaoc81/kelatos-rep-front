@@ -78,6 +78,9 @@ function mananaA(hora: number): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+/** ¿La fecha escrita ya pasó? */
+const pasada = (valor: string) => { const iso = localAISO(valor); return !!iso && new Date(iso).getTime() < Date.now(); };
+
 /** Qué ha pasado con esta llamada (o una nota sin llamada). Actualiza el estado del contacto y, si hay reunión, la agenda. */
 export function ResultadoDialog({
   contacto, llamadaId, contestada, onCerrar, onGuardado,
@@ -91,7 +94,8 @@ export function ResultadoDialog({
   const [resultado, setResultado] = useState<ResultadoLlamada | "">(contestada === false ? "no_contesta" : "");
   const [nota, setNota] = useState("");
   const [proxima, setProxima] = useState(mananaA(10));
-  const [reunionCuando, setReunionCuando] = useState(mananaA(11));
+  // Sin fecha de partida: hay que escribir el día que de verdad se acordó.
+  const [reunionCuando, setReunionCuando] = useState("");
   const [canal, setCanal] = useState("videollamada");
   const [guardando, setGuardando] = useState(false);
 
@@ -111,7 +115,7 @@ export function ResultadoDialog({
           reunion: resultado === "reunion" ? { fechaHora: localAISO(reunionCuando), canal } : undefined,
         },
       });
-      toast.success("Guardado");
+      toast.success(resultado === "reunion" ? "Reunión anotada: la verás en «Reuniones de contactos»" : "Guardado");
       onGuardado();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "No se pudo guardar");
@@ -128,43 +132,56 @@ export function ResultadoDialog({
 
         <div className="grid gap-1.5">
           {OPCIONES_RESULTADO.map((o) => (
-            <button
-              key={o.valor}
-              type="button"
-              onClick={() => setResultado(o.valor)}
-              className={cn("flex flex-col rounded-lg border px-3 py-2 text-left text-sm transition-colors hover:bg-muted/50", resultado === o.valor && "border-primary bg-primary/5")}
-            >
-              <span className="font-medium">{ETIQUETA_RESULTADO[o.valor]}</span>
-              <span className="text-xs text-muted-foreground">{o.descripcion}</span>
-            </button>
+            <div key={o.valor}>
+              <button
+                type="button"
+                aria-pressed={resultado === o.valor}
+                onClick={() => setResultado(o.valor)}
+                className={cn("flex w-full flex-col rounded-lg border px-3 py-2 text-left text-sm transition-colors hover:bg-muted/50", resultado === o.valor && "border-primary bg-primary/5")}
+              >
+                <span className="font-medium">{ETIQUETA_RESULTADO[o.valor]}</span>
+                <span className="text-xs text-muted-foreground">{o.descripcion}</span>
+              </button>
+
+              {resultado === o.valor && (o.valor === "volver_a_llamar" || o.valor === "interesado") && (
+                <div className="mt-1.5 rounded-lg border border-primary/40 bg-primary/5 p-3">
+                  <label htmlFor="rd-proxima" className="mb-1 block text-xs font-medium">{o.valor === "volver_a_llamar" ? "Volver a llamar el *" : "Volver a llamar el (opcional)"}</label>
+                  <Input id="rd-proxima" type="datetime-local" className="bg-background" value={proxima} onChange={(e) => setProxima(e.target.value)} />
+                </div>
+              )}
+
+              {resultado === o.valor && o.valor === "reunion" && (
+                <div className="mt-1.5 grid gap-2 rounded-lg border border-primary/40 bg-primary/5 p-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="rd-reunion" className="mb-1 block text-xs font-medium">¿Qué día y a qué hora quedó la reunión? *</label>
+                    <Input
+                      id="rd-reunion"
+                      type="datetime-local"
+                      className="bg-background"
+                      value={reunionCuando}
+                      onChange={(e) => setReunionCuando(e.target.value)}
+                      // Se enfoca al aparecer, para que quede a la vista sin tener que bajar.
+                      ref={(el) => { if (el && !el.dataset.visto) { el.dataset.visto = "1"; el.focus(); el.scrollIntoView({ block: "nearest" }); } }}
+                    />
+                  </div>
+                  <div>
+                    <span className="mb-1 block text-xs font-medium">Cómo</span>
+                    <Select value={canal} onValueChange={(v) => v && setCanal(v)}>
+                      <SelectTrigger className="h-9 w-full bg-background" aria-label="Cómo será la reunión"><SelectValue>{(v: string) => ({ videollamada: "Videollamada", llamada: "Llamada", presencial: "Presencial" }[v] ?? v)}</SelectValue></SelectTrigger>
+                      <SelectContent alignItemWithTrigger={false}>
+                        <SelectItem value="videollamada">Videollamada</SelectItem>
+                        <SelectItem value="llamada">Llamada</SelectItem>
+                        <SelectItem value="presencial">Presencial</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {pasada(reunionCuando) && <p className="text-xs text-amber-700 sm:col-span-2 dark:text-amber-400">Esa fecha ya pasó. Revísala antes de guardar.</p>}
+                  <p className="text-xs text-muted-foreground sm:col-span-2">Quedará en «Reuniones de contactos». No crea una reserva en Cal.com.</p>
+                </div>
+              )}
+            </div>
           ))}
         </div>
-
-        {(resultado === "volver_a_llamar" || resultado === "interesado") && (
-          <div>
-            <label className="mb-1 block text-xs text-muted-foreground">{resultado === "volver_a_llamar" ? "Volver a llamar el *" : "Volver a llamar el (opcional)"}</label>
-            <Input type="datetime-local" value={proxima} onChange={(e) => setProxima(e.target.value)} />
-          </div>
-        )}
-        {resultado === "reunion" && (
-          <div className="grid gap-2 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs text-muted-foreground">Fecha y hora de la reunión *</label>
-              <Input type="datetime-local" value={reunionCuando} onChange={(e) => setReunionCuando(e.target.value)} />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs text-muted-foreground">Cómo</label>
-              <Select value={canal} onValueChange={(v) => v && setCanal(v)}>
-                <SelectTrigger className="h-9 w-full"><SelectValue>{(v: string) => ({ videollamada: "Videollamada", llamada: "Llamada", presencial: "Presencial" }[v] ?? v)}</SelectValue></SelectTrigger>
-                <SelectContent alignItemWithTrigger={false}>
-                  <SelectItem value="videollamada">Videollamada</SelectItem>
-                  <SelectItem value="llamada">Llamada</SelectItem>
-                  <SelectItem value="presencial">Presencial</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        )}
 
         <div>
           <label className="mb-1 block text-xs text-muted-foreground">Nota (opcional)</label>

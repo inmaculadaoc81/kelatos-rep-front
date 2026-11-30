@@ -54,3 +54,27 @@ export function dePanel(x: FilaPanel): EventoCalendario {
 }
 export const unir = (r: Pick<RespuestaCalendario, "cal" | "panel">): EventoCalendario[] =>
   [...r.cal.map((x) => deCal(x)), ...r.panel.map(dePanel)].sort((a, b) => a.inicio.localeCompare(b.inicio));
+
+function duracion(ms: number, redondear: (n: number) => number): string {
+  const min = Math.max(0, redondear(ms / 60_000));
+  if (min < 1) return "menos de 1 min";
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return min % 60 ? `${h} h ${min % 60} min` : `${h} h`;
+  const dias = Math.floor(h / 24);
+  const texto = dias === 1 ? "1 día" : `${dias} días`;
+  return dias < 3 && h % 24 ? `${texto} y ${h % 24} h` : texto;
+}
+
+export interface Cuando { texto: string; tono: "verde" | "gris" | "rojo" }
+
+/** Verde: en curso o dentro de las próximas 24 horas. Gris: más adelante. Rojo: ya pasó. Las anuladas no llevan aviso. */
+export function cuandoEs(e: Pick<EventoCalendario, "inicio" | "fin" | "estado">, ahora: number): Cuando | null {
+  if (ANULADAS.has(e.estado)) return null;
+  const inicio = new Date(e.inicio).getTime();
+  // Las reuniones anotadas en el panel no tienen hora de fin: se cuentan 30 minutos.
+  const fin = e.fin ? new Date(e.fin).getTime() : inicio + 30 * 60_000;
+  if (ahora < inicio) return { texto: `Dentro de ${duracion(inicio - ahora, Math.ceil)}`, tono: inicio - ahora <= 24 * 3600_000 ? "verde" : "gris" };
+  if (ahora <= fin) return { texto: ahora - inicio < 60_000 ? "En curso · acaba de empezar" : `En curso · empezó hace ${duracion(ahora - inicio, Math.floor)}`, tono: "verde" };
+  return { texto: `Pasó hace ${duracion(ahora - fin, Math.floor)}`, tono: "rojo" };
+}
