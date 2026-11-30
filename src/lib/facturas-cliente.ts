@@ -142,6 +142,15 @@ export interface FacturaCliente {
       `numero` — cada fila ya tiene un numero_factura/numero_ticket único,
       así que no hace falta tocar cada expandir*() individualmente. */
   suReferencia?: string;
+  /** Usuario con el que se generó el documento; vacío si no quedó registrado. Se rellena en obtenerTodasLasFacturas() por `numero`. */
+  generadoPor?: string;
+}
+
+/** «romer.ramirez@kelatos.com» → «Romer Ramirez». */
+export function nombreAutor(usuario: string | undefined): string {
+  const antes = (usuario || "").split("@")[0].trim();
+  if (!antes) return "—";
+  return antes.split(/[._\s]+/).filter(Boolean).map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join(" ");
 }
 
 function num(v: unknown): number {

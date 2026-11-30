@@ -40,7 +40,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { formatearFecha } from "@/lib/dias-entrega";
 import { fechaMadrid } from "@/lib/reportes";
-import {
+import { nombreAutor,
   FacturaCliente,
   TipoFactura,
   ETIQUETA_TIPO_FACTURA,
@@ -73,8 +73,8 @@ function euros(n: number): string {
 // usan una carpeta distinta, no esta.
 const CARPETA_FACTURAS_DRIVE_URL = "https://drive.google.com/drive/folders/1cSOwHQoE3wWa7rWfftUdoUugtqKgjkZ_";
 
-type ColumnaFiltrable = "resguardo" | "numero" | "serie" | "cliente" | "equipo" | "suReferencia" | "fecha" | "total" | "tipo" | "formaPago";
-const COLUMNAS_FILTRABLES: ColumnaFiltrable[] = ["resguardo", "numero", "serie", "cliente", "equipo", "suReferencia", "fecha", "total", "tipo", "formaPago"];
+type ColumnaFiltrable = "resguardo" | "numero" | "serie" | "cliente" | "equipo" | "suReferencia" | "fecha" | "total" | "tipo" | "formaPago" | "generadoPor";
+const COLUMNAS_FILTRABLES: ColumnaFiltrable[] = ["resguardo", "numero", "serie", "cliente", "equipo", "suReferencia", "fecha", "total", "tipo", "formaPago", "generadoPor"];
 
 function valorColumna(f: FacturaCliente, columna: ColumnaFiltrable): string {
   switch (columna) {
@@ -102,6 +102,8 @@ function valorColumna(f: FacturaCliente, columna: ColumnaFiltrable): string {
       return etiquetaTipo(f) || "—";
     case "formaPago":
       return formaPagoLabel(f);
+    case "generadoPor":
+      return nombreAutor(f.generadoPor);
   }
 }
 
@@ -912,6 +914,12 @@ export default function FacturasClientesPage() {
                           <ColumnaFiltro opciones={opcionesColumna("formaPago")} seleccion={filtrosColumna.formaPago ?? null} onAplicar={(s) => aplicarFiltroColumna("formaPago", s)} />
                         </span>
                       </TableHead>
+                      <TableHead className="text-[.78rem] tracking-wide uppercase">
+                        <span className="inline-flex items-center">
+                          Generada por
+                          <ColumnaFiltro opciones={opcionesColumna("generadoPor")} seleccion={filtrosColumna.generadoPor ?? null} onAplicar={(s) => aplicarFiltroColumna("generadoPor", s)} />
+                        </span>
+                      </TableHead>
                       <TableHead />
                     </TableRow>
                   </TableHeader>
@@ -929,7 +937,7 @@ export default function FacturasClientesPage() {
 
                     {!cargando && paginaActual.length === 0 && (
                       <TableRow>
-                        <TableCell colSpan={12} className="py-8 text-center text-muted-foreground">
+                        <TableCell colSpan={13} className="py-8 text-center text-muted-foreground">
                           Sin resultados
                         </TableCell>
                       </TableRow>
@@ -994,6 +1002,9 @@ export default function FacturasClientesPage() {
                             ) : (
                               formaPagoLabel(f)
                             )}
+                          </TableCell>
+                          <TableCell className="text-sm whitespace-nowrap text-muted-foreground" title={f.generadoPor || "No quedó registrado"}>
+                            {nombreAutor(f.generadoPor)}
                           </TableCell>
                           <TableCell className="text-nowrap">
                             <VerBoton f={f} onVer={setResguardoDetalle} onVerAlquiler={abrirAlquilerEquipo} onVerVenta={setVentaVerId} cargandoAlquiler={cargandoAlquilerEquipo} />

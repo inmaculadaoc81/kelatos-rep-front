@@ -61,7 +61,7 @@ export async function obtenerTodasLasFacturas(opciones: { soloEfectivo?: boolean
   // salta el directorio de clientes y las "Su Referencia" (esa vista no
   // muestra código de cliente ni referencia). Las demás fuentes son pequeñas.
   const soloEfectivo = opciones.soloEfectivo === true;
-  const [reparaciones, historicas, alquileres, fechasAlquiler, manuales, ticketsManuales, ventas, lookup, suReferencias] = await Promise.all([
+  const [reparaciones, historicas, alquileres, fechasAlquiler, manuales, ticketsManuales, ventas, lookup, suReferencias, autores] = await Promise.all([
     kelatosApiGet<RespuestaReparacionesFacturadas>("/v1/lecturas/reparaciones-facturadas", {
       columnas: COLUMNAS_REPARACION_FACTURADA.join(","),
       soloEfectivo: soloEfectivo || undefined,
@@ -89,6 +89,10 @@ export async function obtenerTodasLasFacturas(opciones: { soloEfectivo?: boolean
     soloEfectivo
       ? Promise.resolve({} as Record<string, string>)
       : kelatosApiGet<{ ok: boolean; referencias: Record<string, string> }>("/v1/lecturas/documentos-su-referencia").then((r) => r.referencias),
+    // Quién generó cada documento. Si fallara, la lista sale igual, sin ese dato.
+    soloEfectivo
+      ? Promise.resolve({} as Record<string, string>)
+      : kelatosApiGet<{ ok: boolean; autores: Record<string, string> }>("/v1/lecturas/facturas-autores").then((r) => r.autores).catch(() => ({}) as Record<string, string>),
   ]);
 
   const facturas = [
@@ -100,5 +104,5 @@ export async function obtenerTodasLasFacturas(opciones: { soloEfectivo?: boolean
     ...ventas.rows.flatMap(expandirVenta),
   ];
 
-  return facturas.map((f) => ({ ...f, codigoCliente: lookup(f.dniCif, f.telefono), suReferencia: suReferencias[f.numero] || "" }));
+  return facturas.map((f) => ({ ...f, codigoCliente: lookup(f.dniCif, f.telefono), suReferencia: suReferencias[f.numero] || "", generadoPor: autores[f.numero] || "" }));
 }
