@@ -1,7 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Call, ArrowLeft2, ArrowRight2, SearchNormal1 } from "@/lib/icons";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Add, Call, ArrowLeft2, ArrowRight2, SearchNormal1, Profile2User, Clock, CloseCircle, Refresh2, Star, Calendar, CloseSquare, Warning2, TickCircle, type Icon } from "@/lib/icons";
+import { MetricCard, type TonoMetrica } from "../../(app)/metric-card";
+import { NuevoContactoDialog } from "./nuevo-contacto-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,6 +17,18 @@ import { AvisoSinTelefonia, FichaDialog, InsigniaEstado, ResultadoDialog, Select
 const POR_PAGINA = 25;
 const TODOS = "__todos";
 
+// Una tarjeta por estado, con el mismo diseño que las de Reparaciones. Al pulsarla filtra la tabla; al pulsarla otra vez, quita el filtro.
+const TARJETAS: { estado: string; icono: Icon; tono: TonoMetrica }[] = [
+  { estado: "pendiente", icono: Clock, tono: "slate" },
+  { estado: "no_contesta", icono: CloseCircle, tono: "amber" },
+  { estado: "volver_a_llamar", icono: Refresh2, tono: "sky" },
+  { estado: "interesado", icono: Star, tono: "violet" },
+  { estado: "reunion", icono: Calendar, tono: "green" },
+  { estado: "ganado", icono: TickCircle, tono: "emerald" },
+  { estado: "no_interesa", icono: CloseSquare, tono: "red" },
+  { estado: "erroneo", icono: Warning2, tono: "orange" },
+];
+
 export default function ContactosPage() {
   const { admin, email } = useComercial();
   const softphone = useSoftphone();
@@ -22,23 +36,27 @@ export default function ContactosPage() {
   const [q, setQ] = useState("");
   const [estado, setEstado] = useState("");
   const [pagina, setPagina] = useState(1);
-  const [datos, setDatos] = useState<{ total: number; contactos: Contacto[] } | null>(null);
+  const [datos, setDatos] = useState<{ total: number; conteos?: Record<string, number>; contactos: Contacto[] } | null>(null);
+  const [anadiendo, setAnadiendo] = useState(false);
+  // Si dos cargas se cruzan, solo vale la última.
+  const turno = useRef(0);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [ficha, setFicha] = useState<string | null>(null);
   const [pendiente, setPendiente] = useState<{ contacto: Contacto; llamadaId: string | null; contestada: boolean } | null>(null);
 
   const cargar = useCallback(async (pag: number) => {
+    const mio = ++turno.current;
     setCargando(true); setError(null);
     try {
-      const d = await apiComercial<{ total: number; contactos: Contacto[] }>("contactos", {
+      const d = await apiComercial<{ total: number; conteos?: Record<string, number>; contactos: Contacto[] }>("contactos", {
         params: { agente: admin ? agente : email, q: q.trim(), estado, limit: POR_PAGINA, offset: (pag - 1) * POR_PAGINA },
       });
-      setDatos(d);
+      if (turno.current === mio) setDatos(d);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "No se pudo cargar");
+      if (turno.current === mio) setError(e instanceof Error ? e.message : "No se pudo cargar");
     } finally {
-      setCargando(false);
+      if (turno.current === mio) setCargando(false);
     }
   }, [admin, agente, email, q, estado]);
 
@@ -51,16 +69,41 @@ export default function ContactosPage() {
   const { llamar, ocupado } = useLlamarContacto(alColgar);
 
   const total = datos?.total ?? 0;
+  // Los contadores respetan la búsqueda y el agente, pero no el estado elegido.
+  const conteos = datos?.conteos ?? {};
+  const totalSinEstado = Object.values(conteos).reduce((t, n) => t + n, 0);
   const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
   const irA = (p: number) => { setPagina(p); void cargar(p); };
 
   return (
     <div className="mx-auto max-w-6xl space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold">Contactos</h1>
-        <p className="text-sm text-muted-foreground">{admin ? "Todos los contactos de las listas, de cualquier agente." : "Todos los contactos de tus listas. Busca por empresa, teléfono, ciudad o sector."}</p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-semibold">Contactos</h1>
+          <p className="text-sm text-muted-foreground">{admin ? "Todos los contactos de las listas, de cualquier agente." : "Todos los contactos de tus listas. Busca por empresa, teléfono, ciudad o sector."}</p>
+        </div>
+        <Button className="gap-1.5" onClick={() => setAnadiendo(true)}>
+          <Add className="size-4" /> Nuevo contacto
+        </Button>
       </div>
       {!softphone.disponible && <AvisoSinTelefonia />}
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <MetricCard titulo="Todos" valor={totalSinEstado} unidad={totalSinEstado === 1 ? "contacto" : "contactos"} icon={Profile2User} tono="blue" onClick={() => setEstado("")} activo={estado === ""} />
+        {TARJETAS.map((t) => (
+          <MetricCard
+            key={t.estado}
+            titulo={ETIQUETA_ESTADO_CONTACTO[t.estado]}
+            valor={conteos[t.estado] ?? 0}
+            unidad={(conteos[t.estado] ?? 0) === 1 ? "contacto" : "contactos"}
+            icon={t.icono}
+            tono={t.tono}
+            proporcion={totalSinEstado ? (conteos[t.estado] ?? 0) / totalSinEstado : 0}
+            onClick={() => setEstado((actual) => (actual === t.estado ? "" : t.estado))}
+            activo={estado === t.estado}
+          />
+        ))}
+      </div>
 
       <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3.5 shadow-sm">
         <div className="relative">
@@ -131,6 +174,13 @@ export default function ContactosPage() {
       )}
 
       {ficha && <FichaDialog id={ficha} onCerrar={() => setFicha(null)} onCambio={() => void cargar(pagina)} />}
+      {anadiendo && (
+        <NuevoContactoDialog
+          onCerrar={() => setAnadiendo(false)}
+          // Al guardar se abre su ficha, para poder llamarle en el momento.
+          onCreado={(id) => { setAnadiendo(false); setFicha(id); setPagina(1); void cargar(1); }}
+        />
+      )}
       {pendiente && (
         <ResultadoDialog
           contacto={pendiente.contacto}

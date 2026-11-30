@@ -16,6 +16,7 @@ const REGLAS: Regla[] = [
   // agente y admin
   { metodo: "GET", patron: /^cola$/, admin: false },
   { metodo: "GET", patron: /^contactos$/, admin: false },
+  { metodo: "POST", patron: /^contactos$/, admin: false },
   { metodo: "GET", patron: /^contactos\/\d+$/, admin: false },
   { metodo: "POST", patron: /^contactos\/\d+\/gestion$/, admin: false },
   { metodo: "GET", patron: /^historial$/, admin: false },
