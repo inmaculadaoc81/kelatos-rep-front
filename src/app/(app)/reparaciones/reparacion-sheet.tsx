@@ -16,7 +16,10 @@ import {
   CloseCircle,
   TickCircle,
   InfoCircle,
+  Warning2,
 } from "@/lib/icons";
+import { useConfirm } from "@/components/confirm-provider";
+import { pagaDiagnostico } from "@/lib/diagnostico-pendiente";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -211,6 +214,8 @@ export function ReparacionSheet({
 
   const esConfirmar = modo === "confirmar";
   const esAceptarAhora = datos.estado === "aceptar_ahora";
+  const confirmarAviso = useConfirm();
+  const avisoRevision = !datos.esCintas && datos.estado !== "Garantía" && pagaDiagnostico(datos.equipoModelo);
   // El cliente eligió "Ticket" en el formulario de la tablet: por diseño no
   // da DNI/CIF ni dirección (renuncia a factura), así que aquí no pueden ser
   // obligatorios — si no, esa recepción no se podía confirmar nunca.
@@ -330,6 +335,12 @@ export function ReparacionSheet({
     const error = validar();
     if (error) return toast.error(error);
 
+    // El equipo paga la revisión y se ha marcado «No corresponde»: se pregunta antes de seguir.
+    if (avisoRevision && datos.revisionPagada === "no_corresponde") {
+      const seguir = await confirmarAviso("Este equipo normalmente PAGA la revisión (20 € + IVA).\n\n¿Seguro que no corresponde cobrarla?");
+      if (!seguir) return;
+    }
+
     setGuardando(true);
     try {
       const url = esConfirmar ? `/api/reparaciones/${reparacionPendiente!.resguardo}/confirmar` : "/api/reparaciones/altas";
@@ -380,6 +391,11 @@ export function ReparacionSheet({
             piezas: [],
           }),
         }).catch(() => {});
+      }
+
+      // Sin correo no se abre la ventana de la revisión: sin este aviso el cobro se quedaba sin ticket.
+      if (!datos.esCintas && datos.revisionPagada === "corresponde" && (datos.noTieneEmail || !datos.clienteEmail.trim())) {
+        toast.warning(`Falta el ticket de la revisión del resguardo ${resguardoFinal}: genéralo ahora desde el resguardo («Marcar Revisión»).`, { duration: 20000 });
       }
 
       if (!datos.esCintas && datos.revisionPagada === "corresponde" && !datos.noTieneEmail && datos.clienteEmail.trim()) {
@@ -736,6 +752,12 @@ export function ReparacionSheet({
           {!datos.esCintas && (
             <div className="rounded-xl border bg-card p-4">
               <SeccionTitulo icono={TickCircle}>Revisión y cargador</SeccionTitulo>
+              {avisoRevision && (
+                <p role="alert" className="mt-3 flex items-start gap-2 rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
+                  <Warning2 className="mt-0.5 size-4 shrink-0" />
+                  <span><strong>Este equipo paga la revisión (20 € + IVA).</strong> Cóbrala ahora y genera el ticket o la factura.</span>
+                </p>
+              )}
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label>Revisión pagada (20€) *</Label>

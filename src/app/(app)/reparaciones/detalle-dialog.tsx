@@ -40,6 +40,7 @@ import { COLOR_ESTADO } from "@/lib/reparaciones";
 import { formatearFecha, formatearFechaHora } from "@/lib/dias-entrega";
 import { separarSintoma } from "@/lib/progreso-reparacion";
 import { ReparacionDetalle, type Pedido, clienteEligioTicketSinFactura } from "@/lib/reparacion-detalle";
+import { faltaCobrarRevision } from "@/lib/diagnostico-pendiente";
 import { m, lista as listaAnim, elementoLista, entrada, ProveedorAnimacion } from "@/lib/animacion";
 import { LogisticaPanel } from "./logistica-panel";
 import { PanelMensajeAbierto, PanelMensajes, useMensajesCliente } from "./mensajes-reparacion";
@@ -732,6 +733,17 @@ export function DetalleReparacionDialog({
               initial="inicial"
               animate="visible"
             >
+              {faltaCobrarRevision({ ...detalle, equipo: detalle.equipo.modelo }) && (
+                <m.div variants={entrada}>
+                  <p role="alert" className="no-imprimir flex items-start gap-2.5 rounded-xl border-2 border-amber-500 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
+                    <Warning2 className="mt-0.5 size-5 shrink-0" />
+                    <span>
+                      <strong>Revisión sin cobrar (20 € + IVA).</strong> Este resguardo no tiene ticket ni factura de revisión. Compruébalo antes de seguir.
+                    </span>
+                  </p>
+                </m.div>
+              )}
+
               <m.div variants={entrada}>
                 <LogisticaPanel
                   detalle={detalle}
