@@ -82,6 +82,16 @@ export function puedeEditarPiezas(email: string | null | undefined): boolean {
 }
 
 /**
+ * Corregir la lista de equipos compatibles de una pieza (confirmar, quitar, añadir y repetir el análisis): superadmins y las cuentas de esta lista.
+ * Verla y buscar lo puede hacer cualquiera. La API (compatibilidadPiezas.js) tiene la misma lista y es la que manda. Petición del usuario, 2026-11-30.
+ */
+const CORREGIR_COMPATIBILIDAD_EMAILS_EXTRA = new Set(["ricardo@kelatos.com", "ivan.gonzalez@kelatos.com", "romer.ramirez@kelatos.com"]);
+
+export function puedeCorregirCompatibilidad(email: string | null | undefined): boolean {
+  return esSuperadmin(email) || (!!email && CORREGIR_COMPATIBILIDAD_EMAILS_EXTRA.has(email.toLowerCase()));
+}
+
+/**
  * Poner o cambiar el PRECIO DE VENTA de un equipo (Equipos → ficha): administradores/superadmins y las cuentas de esta lista. Petición del usuario,
  * 2026-11-12: Iván, Romer y Ricardo, solo para eso (las tarifas de alquiler y la fianza siguen siendo de administrador).
  */

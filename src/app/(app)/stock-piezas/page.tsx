@@ -24,6 +24,9 @@ import { useConfirm } from "@/components/confirm-provider";
 import { PiezaStockFormDialog } from "./pieza-stock-form-dialog";
 import { ResumenStock } from "./resumen-stock";
 import { PasarAStockDialog, CAT_RESERVADA, CAT_DEVOLUCION } from "./pasar-a-stock-dialog";
+import { CompatibilidadDialog } from "./panel-compatibilidad";
+import { BuscadorCompatibilidad, useBusquedaCompatibilidad } from "./buscador-compatibilidad";
+import { NIVELES } from "@/lib/compatibilidad";
 
 function euros(n: number): string {
   return n.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
@@ -42,6 +45,8 @@ export default function StockPiezasPage() {
   const [formAbierto, setFormAbierto] = useState(false);
   const [imprimiendoEtiqueta, setImprimiendoEtiqueta] = useState<string | null>(null);
   const confirmar = useConfirm();
+  const compat = useBusquedaCompatibilidad();
+  const [viendoCompat, setViendoCompat] = useState<{ referencia: string; nombre: string } | null>(null);
 
   async function imprimirEtiqueta(p: StockPieza) {
     const ok0 = await confirmar(`¿Imprimir la etiqueta de "${p.descripcion || p.nombre}" (ref ${p.referencia})?`, {
@@ -102,8 +107,13 @@ export default function StockPiezasPage() {
         return palabras.every((w) => campos.includes(w));
       });
     }
+    // Buscando por compatibilidad solo quedan las piezas encontradas, de la prueba más fiable a la menos.
+    if (compat.resultados) {
+      const orden = new Map([...compat.resultados.keys()].map((ref, i) => [ref, i]));
+      lista = lista.filter((p) => orden.has(p.referencia)).sort((a, b) => orden.get(a.referencia)! - orden.get(b.referencia)!);
+    }
     return lista;
-  }, [piezas, busqueda, categoria, soloBajo]);
+  }, [piezas, busqueda, categoria, soloBajo, compat.resultados]);
 
   return (
     <div className="p-6">
@@ -164,6 +174,8 @@ export default function StockPiezasPage() {
         {!cargando && <span className="ml-auto text-sm text-muted-foreground">{filtradas.length} de {piezas.length} piezas</span>}
       </div>
 
+      <BuscadorCompatibilidad compat={compat} encontradas={filtradas.length} />
+
       <div className="overflow-x-auto rounded-lg border bg-card">
         <Table>
           <TableHeader>
@@ -220,11 +232,21 @@ export default function StockPiezasPage() {
                           ) : (
                             <span title="Sin nombre interno (proveedor): la IA de «Subir pedido con IA» no podrá reconocerla por nombre" className="shrink-0 text-amber-600 dark:text-amber-400"><Warning2 className="size-3.5" /></span>
                           )}
-                          <span className={`max-w-[65%] shrink-0 truncate font-medium ${p.nombre ? "" : "text-amber-600 dark:text-amber-400"}`}>{nombreVisible}</span>
+                          <button type="button" onClick={() => setViendoCompat({ referencia: p.referencia, nombre: nombreVisible })} title="Ver equipos compatibles" className={`max-w-[65%] shrink-0 cursor-pointer truncate text-left font-medium hover:text-primary hover:underline ${p.nombre ? "" : "text-amber-600 dark:text-amber-400"}`}>{nombreVisible}</button>
                           {p.categoria && <span className="shrink-0 rounded bg-muted px-1.5 text-[10px] font-medium text-muted-foreground">{p.categoria}</span>}
                           {p.categoria === CAT_RESERVADA && p.stockDisponible > 0 && <span className="shrink-0 rounded bg-amber-500/15 px-1.5 text-[10px] font-medium text-amber-700 dark:text-amber-300" title="Está en el almacén pero reservada para una reparación: no está disponible para otras">Reservada · no disponible</span>}
                           {p.categoria === CAT_DEVOLUCION && <span className="shrink-0 rounded bg-red-500/15 px-1.5 text-[10px] font-medium text-red-700 dark:text-red-300" title="En devolución al proveedor: no está disponible">En devolución · no disponible</span>}
                           {unicos.length > 0 && <span className="min-w-0 truncate text-xs text-muted-foreground">{unicos.join(" · ")}</span>}
+                        </div>
+                      );
+                    })()}
+                    {(() => {
+                      const c = compat.resultados?.get(p.referencia);
+                      if (!c) return null;
+                      return (
+                        <div className="flex min-w-0 items-center gap-1.5 pl-5 text-xs">
+                          <span className={`shrink-0 rounded px-1.5 text-[10px] font-medium ${NIVELES[c.nivel].clase}`}>{NIVELES[c.nivel].etiqueta}{c.nivel === "ia" && c.seguridad ? ` · ${c.seguridad}` : ""}</span>
+                          {c.equipos.length > 0 && <span className="min-w-0 truncate text-muted-foreground" title={c.equipos.join(" · ")}>{c.equipos.join(" · ")}</span>}
                         </div>
                       );
                     })()}
@@ -302,8 +324,14 @@ export default function StockPiezasPage() {
         puedeEditarCatalogo={puedeEditarPiezas}
         open={formAbierto}
         onOpenChange={setFormAbierto}
-        onGuardado={cargar}
+        onGuardado={(referenciaCreada) => {
+          cargar();
+          // Pieza recién creada: se muestra enseguida con qué equipos es compatible.
+          if (referenciaCreada) setViendoCompat({ referencia: referenciaCreada, nombre: "Pieza creada" });
+        }}
       />
+
+      <CompatibilidadDialog pieza={viendoCompat} onOpenChange={(o) => { if (!o) { setViendoCompat(null); compat.repetir(); } }} />
     </div>
   );
 }

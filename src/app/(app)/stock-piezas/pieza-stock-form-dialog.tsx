@@ -1,5 +1,7 @@
 "use client";
 
+import { PanelCompatibilidad } from "./panel-compatibilidad";
+
 import { useEffect, useState } from "react";
 import { Box, Clock, Link2, Truck, Trash, AddCircle, TickCircle, Book1 } from "@/lib/icons";
 import { FacturasEnlazadasDialog } from "../facturas-recibidas/facturas-enlazadas-dialog";
@@ -74,7 +76,8 @@ export function PiezaStockFormDialog({
   puedeEditarCatalogo?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onGuardado: () => void;
+  /** Al crear una pieza recibe su referencia. */
+  onGuardado: (referenciaCreada?: string) => void;
 }) {
   const [datos, setDatos] = useState<DatosStockPiezaForm>(() => (piezaExistente ? desdeExistente(piezaExistente) : { ...vacio(), ...valoresIniciales }));
   const [enviando, setEnviando] = useState(false);
@@ -209,7 +212,7 @@ export function PiezaStockFormDialog({
       if (!data.ok) throw new Error(data.error || "Error desconocido");
       toast.success(esEdicion ? "Pieza actualizada" : "Pieza creada");
       onOpenChange(false);
-      onGuardado();
+      onGuardado(esEdicion ? undefined : datos.referencia.trim().toUpperCase());
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Error desconocido");
     } finally {
@@ -331,6 +334,8 @@ export function PiezaStockFormDialog({
             Solo el superadmin puede cambiar estos datos — puedes seguir pidiendo reposición y marcando pedidos como recibidos más abajo.
           </p>
         )}
+
+        {piezaExistente && open && <PanelCompatibilidad referencia={piezaExistente.referencia} />}
 
         <div className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-3">

@@ -51,3 +51,15 @@ export function usePuedeEditarPiezas(): boolean {
   }, []);
   return puede;
 }
+
+/** Si la sesión puede corregir la lista de equipos compatibles de una pieza. */
+export function usePuedeCorregirCompatibilidad(): boolean {
+  const [puede, setPuede] = useState(false);
+  useEffect(() => {
+    fetch("/api/auth/superadmin")
+      .then((r) => r.json())
+      .then((data) => setPuede(!!data.puedeCorregirCompatibilidad))
+      .catch(() => setPuede(false));
+  }, []);
+  return puede;
+}

@@ -23,7 +23,7 @@ export function useDiagnosticosPendientes() {
       const res = await fetch("/api/diagnostico-pendiente");
       const data = await res.json();
       if (!data.ok) throw new Error(data.error);
-      const lista = data.pendientes as DiagnosticoPendiente[];
+      const lista = (data.pendientes || []) as DiagnosticoPendiente[];
       setPendientes(lista);
       setDias(data.dias as number);
       setError(false);
