@@ -5,7 +5,9 @@ import Link from "next/link";
 import { Call, Calendar, Clock, Refresh2, Profile2User, TickCircle, Timer1 } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { apiComercial, fechaHoraCorta, tiempoHablado, type Contacto, type Reunion } from "@/lib/comercial";
+import { apiComercial, fechaHoraCorta, tiempoHablado, type Contacto, type EventoCalendario, type RespuestaReservas } from "@/lib/comercial";
+import { deCal, dePanel } from "./reuniones/formato";
+import { AvisoCuando, useAhora } from "./reuniones/aviso-cuando";
 import { useSoftphone, type ResumenFinLlamada } from "../(app)/softphone";
 import { useComercial } from "./contexto";
 import { AvisoSinTelefonia, FichaDialog, InsigniaEstado, ResultadoDialog, SelectorAgente, useLlamarContacto } from "./componentes";
@@ -19,7 +21,8 @@ export default function HoyPage() {
   const [agente, setAgente] = useState(admin ? "" : email);
   const [resumen, setResumen] = useState<Resumen | null>(null);
   const [cola, setCola] = useState<Cola | null>(null);
-  const [reuniones, setReuniones] = useState<Reunion[]>([]);
+  const [reuniones, setReuniones] = useState<EventoCalendario[]>([]);
+  const ahora = useAhora();
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(true);
   const [saltados, setSaltados] = useState<string[]>([]);
@@ -33,9 +36,9 @@ export default function HoyPage() {
       const [r, c, m] = await Promise.all([
         apiComercial<Resumen>("resumen", { params: { agente } }),
         apiComercial<Cola>("cola", { params: { agente, limit: 25 } }),
-        apiComercial<{ reuniones: Reunion[] }>("reuniones", { params: { agente, estado: "agendada" } }),
+        apiComercial<RespuestaReservas>("reservas", { params: { agente, pestana: "proximas", limit: 6 } }),
       ]);
-      setResumen(r); setCola(c); setReuniones(m.reuniones.filter((x) => new Date(x.fecha_hora).getTime() >= Date.now() - 3600_000).slice(0, 6)); setSaltados([]);
+      setResumen(r); setCola(c); setReuniones(m.reservas.map((x) => (x.origen === "cal" ? deCal(x.datos) : dePanel(x.datos)))); setSaltados([]);
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo cargar");
     } finally {
@@ -150,14 +153,20 @@ export default function HoyPage() {
               ) : (
                 <ul className="space-y-1.5">
                   {reuniones.map((m) => (
-                    <li key={m.id} className="rounded-xl border bg-card px-3 py-2 text-sm">
-                      <div className="font-medium">{m.empresa}</div>
-                      <div className="text-xs text-muted-foreground">{fechaHoraCorta(m.fecha_hora)} · {m.canal}{m.contacto ? ` · ${m.contacto}` : ""}</div>
+                    <li key={m.clave}>
+                      <Link href={m.origen === "cal" ? "/comercial/reuniones" : "/comercial/reuniones-contactos"} className="block rounded-xl border bg-card px-3 py-2 text-sm hover:bg-muted/40">
+                        <div className="truncate font-medium">{m.titulo}</div>
+                        <div className="text-xs text-muted-foreground">{fechaHoraCorta(m.inicio)} · {m.origen === "cal" ? "Cal.com" : m.detalle}</div>
+                        <AvisoCuando evento={m} ahora={ahora} />
+                      </Link>
                     </li>
                   ))}
                 </ul>
               )}
-              <Link href="/comercial/reuniones-contactos" className="inline-block text-sm text-primary hover:underline">Ver todas las reuniones</Link>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                <Link href="/comercial/reuniones" className="text-primary hover:underline">Ver las de Cal.com</Link>
+                <Link href="/comercial/reuniones-contactos" className="text-primary hover:underline">Ver las de contactos</Link>
+              </div>
             </section>
           </div>
         </>

@@ -76,6 +76,10 @@ export function NavUser({ session }: { session: Session | null }) {
   const esSoloAsistencia = session?.user?.asistenciaEmpleadoId != null &&
     !session?.user?.accesoCompleto &&
     (!!session?.user?.viaCredentials || !esDominioKelatos(email));
+  // Agente comercial sin permisos de administrador: MISMA condición con la que src/proxy.ts lo limita a Comercial (y a su fichaje si ficha),
+  // así que el menú solo le ofrece esos apartados. Petición del usuario, 2026-11-30.
+  const comercialLimitado = !!session?.user?.comercial && !esAdmin && !esSuperadmin(email);
+  const conFichaje = session?.user?.asistenciaEmpleadoId != null;
   // Este componente se reutiliza en el sidebar de Transferencias — el
   // enlace de cambio de dashboard debe apuntar siempre al OTRO, no siempre
   // a Transferencias.
@@ -146,6 +150,30 @@ export function NavUser({ session }: { session: Session | null }) {
                   </div>
                 </DropdownMenuLabel>
               </DropdownMenuGroup>
+              {comercialLimitado ? (
+                <>
+                  <DropdownMenuSeparator />
+                  {!enComercial && (
+                    <DropdownMenuItem render={<Link href="/comercial" />}>
+                      <IconoDashboard icon={Call} className="from-teal-500 to-cyan-600" />
+                      Comercial
+                    </DropdownMenuItem>
+                  )}
+                  {conFichaje && !enAsistencia && (
+                    <DropdownMenuItem render={<Link href="/asistencia/kiosk" />}>
+                      <IconoDashboard icon={Clock} className="from-violet-500 to-purple-600" />
+                      Fichaje
+                    </DropdownMenuItem>
+                  )}
+                  {conFichaje && !enRrhh && (
+                    <DropdownMenuItem render={<Link href="/rrhh" />}>
+                      <IconoDashboard icon={Profile2User} className="from-sky-500 to-indigo-600" />
+                      Recursos Humanos
+                    </DropdownMenuItem>
+                  )}
+                </>
+              ) : (
+                <>
               {!esSoloAsistencia && (
                 <>
                   <DropdownMenuSeparator />
@@ -278,6 +306,8 @@ export function NavUser({ session }: { session: Session | null }) {
                   <IconoDashboard icon={Clock} className="from-emerald-500 to-teal-600" />
                   Fichaje
                 </DropdownMenuItem>
+              )}
+                </>
               )}
               <DropdownMenuSeparator />
               <DropdownMenuItem

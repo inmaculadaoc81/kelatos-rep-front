@@ -154,7 +154,7 @@ export function VistaReuniones({ origen }: { origen: "cal" | "panel" }) {
           <h1 className="text-xl font-semibold">{esCal ? "Reuniones de Cal.com" : "Reuniones de contactos"}</h1>
           <p className="text-sm text-muted-foreground">
             {esCal
-              ? admin ? "Todas las reservas hechas en Cal.com. Hora de Madrid." : "Las reservas de Cal.com de tus contactos. Hora de Madrid."
+              ? "Todas las reservas hechas en Cal.com. Hora de Madrid."
               : "Las que se anotan al marcar «Reunión agendada» en un contacto. Cuando pasen, márcalas como realizadas. Hora de Madrid."}
           </p>
         </div>
