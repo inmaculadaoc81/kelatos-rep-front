@@ -20,6 +20,8 @@ export async function GET() {
   return NextResponse.json({
     ok: true, esSuperadmin: superadmin, esAdmin, puedeVerMails: esAdmin,
     accesoCompleto: !!session?.user?.accesoCompleto, puedeCrearPiezas: await tienePermiso(session?.user?.email, "stock.crear_pieza", puedeCrearPiezas(session?.user?.email)),
+    // Agente comercial (no administrador): el fichaje le enseña el botón para ir a su panel.
+    comercial: !esAdmin && session?.user?.comercial === true,
     puedeCorregirCompatibilidad: puedeCorregirCompatibilidad(session?.user?.email),
     puedeSubirPedidoIA: await tienePermiso(session?.user?.email, "compras.subir_pedido_ia", !esCuentaEmpleadosRestringida(session?.user?.email)),
     puedeEditarPiezas: await tienePermiso(session?.user?.email, "stock.editar_pieza", puedeEditarPiezas(session?.user?.email)),

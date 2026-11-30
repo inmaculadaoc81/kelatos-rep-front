@@ -30,7 +30,7 @@ export default auth(async (req) => {
   // Administradores (salvo las cuentas del local) y empleados remotos con contraseña: solo desde la IP del equipo de acceso remoto.
   const bloqueoRemoto = await comprobarAccesoRemotos(req, req.auth?.user?.email, req.auth?.user?.role === "admin" || esSuperadmin(req.auth?.user?.email));
   if (bloqueoRemoto) return bloqueoRemoto;
-  // Agente comercial: confinado al panel Comercial (y a lo que usa para llamar). Ninguna otra pantalla ni API del dashboard, tenga o no correo @kelatos.com.
+  // Agente comercial: confinado al panel Comercial (y a lo que usa para llamar), más su fichaje si es empleado. Nada más del dashboard, tenga o no correo @kelatos.com.
   // Los administradores y superadmins quedan exentos (ven todo el panel desde su propio menú).
   if (
     req.auth?.user?.comercial &&
@@ -39,7 +39,15 @@ export default auth(async (req) => {
   ) {
     const ruta = req.nextUrl.pathname;
     const permitida = ruta === "/comercial" || ruta.startsWith("/comercial/") || ruta.startsWith("/api/comercial/") || ruta.startsWith("/api/telefonia/");
-    if (!permitida) {
+    // Si además está dado de alta para fichar, tiene su fichaje como cualquier empleado (con su buzón y el chat interno), nunca el panel de Asistencia.
+    // Al entrar cae en el fichaje. Petición del usuario, 2026-11-30.
+    const ficha = req.auth.user.asistenciaEmpleadoId != null;
+    const enFichaje =
+      ficha &&
+      (ruta === "/asistencia/kiosk" || ruta.startsWith("/asistencia/kiosk/") || ruta.startsWith("/api/asistencia/kiosk/") ||
+        /^\/(api\/)?rrhh(?!\/gestion)(\/|$)/.test(ruta) || ruta.startsWith("/api/chat/"));
+    if (ficha && ruta === "/") return NextResponse.redirect(new URL("/asistencia/kiosk", req.nextUrl.origin));
+    if (!permitida && !enFichaje) {
       return ruta.startsWith("/api/")
         ? NextResponse.json({ ok: false, error: "No autorizado" }, { status: 403 })
         : NextResponse.redirect(new URL("/comercial", req.nextUrl.origin));

@@ -9,7 +9,7 @@ import { RgpdModal } from "./rgpd-modal";
 import { BotonBuzon } from "./boton-buzon";
 import { GuiaModal } from "./guia-modal";
 import { Button } from "@/components/ui/button";
-import { Home, Clock, Calendar, ClipboardText, ClipboardTick, Logout, MessageQuestion, Profile2User, Video } from "@/lib/icons";
+import { Call, Home, Clock, Calendar, ClipboardText, ClipboardTick, Logout, MessageQuestion, Profile2User, Video } from "@/lib/icons";
 import { cn } from "@/lib/utils";
 import { COOKIE_IR_DASHBOARD } from "@/lib/superadmin";
 
@@ -39,6 +39,7 @@ export default function KioskLayout({ children }: { children: React.ReactNode })
   const [cerrando, setCerrando] = useState(false);
   const [puedeContenido, setPuedeContenido] = useState(false);
   const [accesoCompleto, setAccesoCompleto] = useState(false);
+  const [esComercial, setEsComercial] = useState(false);
   const pathname = usePathname();
 
   useEffect(() => {
@@ -48,7 +49,10 @@ export default function KioskLayout({ children }: { children: React.ReactNode })
       .catch(() => {});
     fetch("/api/auth/superadmin")
       .then((r) => r.json())
-      .then((d) => setAccesoCompleto(d.accesoCompleto === true || d.esAdmin === true))
+      .then((d) => {
+        setAccesoCompleto(d.accesoCompleto === true || d.esAdmin === true);
+        setEsComercial(d.comercial === true);
+      })
       .catch(() => {});
     fetch("/api/asistencia/contenido/acceso")
       .then((r) => r.json())
@@ -67,7 +71,12 @@ export default function KioskLayout({ children }: { children: React.ReactNode })
         <div className="mx-auto flex max-w-lg items-center justify-between px-4 py-3">
           <Image src="/logos/kelatos.png" alt="Kelatos" width={145} height={41} priority unoptimized className="h-7 w-auto" />
           <div className="flex items-center gap-1">
-            {accesoCompleto && (
+            {esComercial && (
+              <Button variant="outline" size="sm" className="mr-1 h-7 gap-1.5 px-2 text-xs" title="Ir al panel Comercial" render={<Link href="/comercial" />}>
+                <Call className="size-3.5" /> Comercial
+              </Button>
+            )}
+            {accesoCompleto && !esComercial && (
               <Button variant="outline" size="sm" className="mr-1 h-7 gap-1.5 px-2 text-xs" title="Ir al dashboard" render={<Link href="/" onClick={() => { document.cookie = `${COOKIE_IR_DASHBOARD}=1; path=/; max-age=43200; samesite=lax`; }} />}>
                 <Home className="size-3.5" /> Ir al dashboard
               </Button>
