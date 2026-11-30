@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Call, Calendar, Clock, TickCircle, Warning2 } from "@/lib/icons";
+import { Call, Calendar, Clock, TickCircle, Warning2, Sms } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,6 +16,7 @@ import {
   ENLACE_CALCOM, type AgenteComercial, type Contacto, type Gestion, type Reunion, type ResultadoLlamada,
 } from "@/lib/comercial";
 import { useComercial } from "./contexto";
+import { CamposVenta, CorreoDialog, CorreosDelContacto, NoLlamarDialog, SeguimientoDialog } from "./ficha-extras";
 
 export function InsigniaEstado({ estado }: { estado: string }) {
   return (
@@ -97,12 +98,15 @@ export function ResultadoDialog({
   // Sin fecha de partida: hay que escribir el día que de verdad se acordó.
   const [reunionCuando, setReunionCuando] = useState("");
   const [canal, setCanal] = useState("videollamada");
+  const [importe, setImporte] = useState("");
+  const [servicio, setServicio] = useState("");
   const [guardando, setGuardando] = useState(false);
 
   async function guardar() {
     if (!resultado && !nota.trim()) return toast.error("Elige un resultado o escribe una nota");
     if (resultado === "volver_a_llamar" && !localAISO(proxima)) return toast.error("Indica cuándo volver a llamar");
     if (resultado === "reunion" && !localAISO(reunionCuando)) return toast.error("Indica la fecha y hora de la reunión");
+    if (resultado === "venta" && !(Number(importe.replace(",", ".")) > 0)) return toast.error("Escribe el importe de la venta sin IVA");
     setGuardando(true);
     try {
       await apiComercial(`contactos/${contacto.id}/gestion`, {
@@ -113,9 +117,10 @@ export function ResultadoDialog({
           llamadaId: llamadaId || undefined,
           proximaLlamada: resultado === "volver_a_llamar" || resultado === "interesado" ? localAISO(proxima) : undefined,
           reunion: resultado === "reunion" ? { fechaHora: localAISO(reunionCuando), canal } : undefined,
+          venta: resultado === "venta" ? { importe, servicio } : undefined,
         },
       });
-      toast.success(resultado === "reunion" ? "Reunión anotada: la verás en «Reuniones de contactos»" : "Guardado");
+      toast.success(resultado === "reunion" ? "Reunión anotada: la verás en «Reuniones de contactos»" : resultado === "venta" ? "Venta anotada: queda por confirmar" : "Guardado");
       onGuardado();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "No se pudo guardar");
@@ -149,6 +154,8 @@ export function ResultadoDialog({
                   <Input id="rd-proxima" type="datetime-local" className="bg-background" value={proxima} onChange={(e) => setProxima(e.target.value)} />
                 </div>
               )}
+
+              {resultado === o.valor && o.valor === "venta" && <CamposVenta importe={importe} setImporte={setImporte} servicio={servicio} setServicio={setServicio} />}
 
               {resultado === o.valor && o.valor === "reunion" && (
                 <div className="mt-1.5 grid gap-2 rounded-lg border border-primary/40 bg-primary/5 p-3 sm:grid-cols-2">
@@ -227,6 +234,7 @@ export function FichaContacto({ id, onCambio, onCerrar }: { id: string; onCambio
   const [error, setError] = useState<string | null>(null);
   const [recarga, setRecarga] = useState(0);
   const [registrando, setRegistrando] = useState<{ llamadaId?: string | null; contestada?: boolean } | null>(null);
+  const [ventana, setVentana] = useState<"correo" | "seguimiento" | "bloquear" | null>(null);
 
   useEffect(() => {
     let vivo = true;
@@ -252,9 +260,11 @@ export function FichaContacto({ id, onCambio, onCerrar }: { id: string; onCambio
           <div className="mt-1 flex flex-wrap items-center gap-2"><InsigniaEstado estado={c.estado} /><span className="text-xs text-muted-foreground">Lista: {c.lista} · {c.intentos} {c.intentos === 1 ? "intento" : "intentos"}</span></div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => llamar(c)} disabled={ocupado} className="gap-1.5"><Call className="size-4" /> Llamar</Button>
-          {c.telefono2 && <Button variant="outline" onClick={() => llamar(c, c.telefono2!)} disabled={ocupado} className="gap-1.5"><Call className="size-4" /> Otro teléfono</Button>}
+          <Button onClick={() => llamar(c)} disabled={ocupado || c.no_llamar} className="gap-1.5"><Call className="size-4" /> Llamar</Button>
+          {c.telefono2 && <Button variant="outline" onClick={() => llamar(c, c.telefono2!)} disabled={ocupado || c.no_llamar} className="gap-1.5"><Call className="size-4" /> Otro teléfono</Button>}
+          <Button variant="outline" onClick={() => setVentana("correo")} disabled={c.no_llamar} className="gap-1.5"><Sms className="size-4" /> Enviar correo</Button>
           <Button variant="outline" onClick={() => setRegistrando({})}>Registrar resultado / nota</Button>
+          {c.estado !== "ganado" && <Button variant="outline" onClick={() => setVentana("seguimiento")}>Después de la reunión</Button>}
           <a
             href={`${ENLACE_CALCOM}?${new URLSearchParams({ name: c.contacto || c.empresa, ...(c.email ? { email: c.email } : {}) }).toString()}`}
             target="_blank"
@@ -267,6 +277,13 @@ export function FichaContacto({ id, onCambio, onCerrar }: { id: string; onCambio
           {onCerrar && <Button variant="ghost" onClick={onCerrar}>Cerrar</Button>}
         </div>
       </div>
+
+      {c.no_llamar && (
+        <div role="alert" className="flex items-center gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">
+          <Warning2 className="size-4 shrink-0" /> Pidió que no se le llame ni se le escriba más.
+        </div>
+      )}
+      {c.estado === "perdido" && c.motivo_perdida && <p className="text-sm text-muted-foreground">Motivo de la pérdida: {c.motivo_perdida}</p>}
 
       <div className="grid grid-cols-2 gap-3 rounded-xl border bg-muted/30 p-3 sm:grid-cols-3">
         <Dato etiqueta="Teléfono" valor={c.telefono} enlace="tel" />
@@ -290,6 +307,8 @@ export function FichaContacto({ id, onCambio, onCerrar }: { id: string; onCambio
         </div>
       )}
 
+      <CorreosDelContacto contactoId={c.id} recarga={recarga} />
+
       <div>
         <h4 className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-primary"><Clock className="size-4" /> Historial</h4>
         {datos.gestiones.length === 0 ? (
@@ -310,6 +329,14 @@ export function FichaContacto({ id, onCambio, onCerrar }: { id: string; onCambio
           </ul>
         )}
       </div>
+
+      {!c.no_llamar && (
+        <button type="button" onClick={() => setVentana("bloquear")} className="text-xs text-muted-foreground underline underline-offset-2 hover:text-destructive">No volver a llamar a este contacto</button>
+      )}
+
+      {ventana === "correo" && <CorreoDialog contacto={c} onCerrar={() => setVentana(null)} onEnviado={() => { setVentana(null); cambiado(); }} />}
+      {ventana === "seguimiento" && <SeguimientoDialog contacto={c} onCerrar={() => setVentana(null)} onGuardado={() => { setVentana(null); cambiado(); }} />}
+      {ventana === "bloquear" && <NoLlamarDialog contacto={c} onCerrar={() => setVentana(null)} onGuardado={() => { setVentana(null); cambiado(); }} />}
 
       {registrando && (
         <ResultadoDialog

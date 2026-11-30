@@ -181,7 +181,7 @@ export default function EstadisticasPage() {
                 <Barras filas={Object.entries(ETIQUETA_ESTADO_CONTACTO).map(([v, t]) => ({ etiqueta: t, valor: datos.cartera.find((r) => r.estado === v)?.n ?? 0 }))} />
               )}
             </Panel>
-            <Panel titulo="Seguimientos pendientes" nota="«Volver a llamar» e interesados con fecha. Los 15 más próximos.">
+            <Panel titulo="Seguimientos pendientes" nota="«Volver a llamar», interesados y propuestas con fecha. Los 15 más próximos.">
               {datos.seguimientos.length === 0 ? <Vacio>No hay seguimientos con fecha.</Vacio> : (
                 <ul className="space-y-1.5">
                   {datos.seguimientos.map((s) => (

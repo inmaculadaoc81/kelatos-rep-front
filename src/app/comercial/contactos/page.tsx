@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Add, Call, ArrowLeft2, ArrowRight2, SearchNormal1, Profile2User, Clock, CloseCircle, Refresh2, Star, Calendar, CloseSquare, Warning2, TickCircle, type Icon } from "@/lib/icons";
+import { Add, Call, ArrowLeft2, ArrowRight2, SearchNormal1, Profile2User, Clock, CloseCircle, Refresh2, Star, Calendar, CloseSquare, Warning2, TickCircle, DocumentText, Forbidden2, type Icon } from "@/lib/icons";
 import { MetricCard, type TonoMetrica } from "../../(app)/metric-card";
 import { NuevoContactoDialog } from "./nuevo-contacto-dialog";
 import { Button } from "@/components/ui/button";
@@ -24,7 +24,9 @@ const TARJETAS: { estado: string; icono: Icon; tono: TonoMetrica }[] = [
   { estado: "volver_a_llamar", icono: Refresh2, tono: "sky" },
   { estado: "interesado", icono: Star, tono: "violet" },
   { estado: "reunion", icono: Calendar, tono: "green" },
+  { estado: "propuesta", icono: DocumentText, tono: "blue" },
   { estado: "ganado", icono: TickCircle, tono: "emerald" },
+  { estado: "perdido", icono: Forbidden2, tono: "slate" },
   { estado: "no_interesa", icono: CloseSquare, tono: "red" },
   { estado: "erroneo", icono: Warning2, tono: "orange" },
 ];
@@ -88,7 +90,7 @@ export default function ContactosPage() {
       </div>
       {!softphone.disponible && <AvisoSinTelefonia />}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
         <MetricCard titulo="Todos" valor={totalSinEstado} unidad={totalSinEstado === 1 ? "contacto" : "contactos"} icon={Profile2User} tono="blue" onClick={() => setEstado("")} activo={estado === ""} />
         {TARJETAS.map((t) => (
           <MetricCard

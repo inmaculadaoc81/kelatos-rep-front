@@ -10,6 +10,7 @@ import { deCal, dePanel } from "./reuniones/formato";
 import { AvisoCuando, useAhora } from "./reuniones/aviso-cuando";
 import { useSoftphone, type ResumenFinLlamada } from "../(app)/softphone";
 import { useComercial } from "./contexto";
+import { ObjetivosDelDia } from "./objetivos";
 import { AvisoSinTelefonia, FichaDialog, InsigniaEstado, ResultadoDialog, SelectorAgente, useLlamarContacto } from "./componentes";
 
 interface Resumen { hoy: { llamadas: number; contestadas: number; segundos: number; interesados: number; reuniones: number; ventas: number }; reuniones_proximas: number }
@@ -94,6 +95,8 @@ export default function HoyPage() {
               </div>
             ))}
           </div>
+
+          <ObjetivosDelDia agente={agente} llamadas={resumen?.hoy.llamadas} reuniones={resumen?.hoy.reuniones} />
 
           <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
             <section className="space-y-3">

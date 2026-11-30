@@ -61,6 +61,7 @@ export const ClipboardTick = withDefaults(Iconsax.ClipboardTick);
 export const Clock = withDefaults(Iconsax.Clock);
 export const Code = withDefaults(Iconsax.Code);
 export const CloseCircle = withDefaults(Iconsax.CloseCircle);
+export const Forbidden2 = withDefaults(Iconsax.Forbidden2);
 export const CloseSquare = withDefaults(Iconsax.CloseSquare);
 export const Copy = withDefaults(Iconsax.Copy);
 export const Danger = withDefaults(Iconsax.Danger);

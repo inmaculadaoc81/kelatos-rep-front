@@ -27,6 +27,21 @@ const REGLAS: Regla[] = [
   { metodo: "GET", patron: /^calendario$/, admin: false },
   { metodo: "GET", patron: /^reservas$/, admin: false },
   { metodo: "GET", patron: /^guion$/, admin: false },
+  // ventas y comisión, seguimiento, correos desde la ficha, «no volver a llamar», avisos y objetivos
+  { metodo: "GET", patron: /^ventas$/, admin: false },
+  { metodo: "POST", patron: /^ventas$/, admin: false },
+  { metodo: "POST", patron: /^ventas\/\d+\/accion$/, admin: true },
+  { metodo: "POST", patron: /^contactos\/\d+\/seguimiento$/, admin: false },
+  { metodo: "GET", patron: /^contactos\/\d+\/correos$/, admin: false },
+  { metodo: "POST", patron: /^contactos\/\d+\/correo$/, admin: false },
+  { metodo: "GET", patron: /^correo\/plantillas$/, admin: false },
+  { metodo: "PUT", patron: /^correo\/plantillas$/, admin: true },
+  { metodo: "POST", patron: /^no-llamar$/, admin: false },
+  { metodo: "GET", patron: /^no-llamar$/, admin: true },
+  { metodo: "POST", patron: /^no-llamar\/quitar$/, admin: true },
+  { metodo: "GET", patron: /^avisos$/, admin: false },
+  { metodo: "GET", patron: /^objetivos$/, admin: false },
+  { metodo: "PUT", patron: /^objetivos$/, admin: true },
   // solo admin
   { metodo: "GET", patron: /^agentes$/, admin: true },
   { metodo: "POST", patron: /^agentes$/, admin: true },
@@ -67,8 +82,8 @@ async function resolver(req: Request, params: Promise<{ ruta: string[] }>, metod
       }
       if (!admin) q.agente = email; // un agente solo ve lo suyo
       else if (!regla.admin) q.admin = "1";
-      // El guion y los recursos son personales también para un administrador: siempre los de la sesión.
-      if (/^(guion|recursos)$/.test(ruta)) q.agente = email;
+      // El guion, los recursos y los avisos son personales también para un administrador: siempre los de la sesión.
+      if (/^(guion|recursos|avisos)$/.test(ruta)) q.agente = email;
       return NextResponse.json(await kelatosApiGet<object>(`/v1/comercial/${ruta}`, q));
     }
     const cuerpo = (await req.json().catch(() => ({}))) as Record<string, unknown>;

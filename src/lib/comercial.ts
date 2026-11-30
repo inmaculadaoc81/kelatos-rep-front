@@ -18,7 +18,7 @@ export function puedeVerComercial(user: Usuario): boolean {
   return puedeAdministrarComercial(user) || esAgenteComercial(user);
 }
 
-export type EstadoContacto = "pendiente" | "no_contesta" | "volver_a_llamar" | "interesado" | "reunion" | "no_interesa" | "erroneo" | "ganado";
+export type EstadoContacto = "pendiente" | "no_contesta" | "volver_a_llamar" | "interesado" | "reunion" | "propuesta" | "no_interesa" | "erroneo" | "ganado" | "perdido";
 export type ResultadoLlamada = "no_contesta" | "volver_a_llamar" | "interesado" | "reunion" | "no_interesa" | "erroneo" | "venta";
 
 export const ETIQUETA_ESTADO_CONTACTO: Record<string, string> = {
@@ -27,9 +27,11 @@ export const ETIQUETA_ESTADO_CONTACTO: Record<string, string> = {
   volver_a_llamar: "Volver a llamar",
   interesado: "Interesado",
   reunion: "Reunión agendada",
+  propuesta: "Propuesta enviada",
+  ganado: "Venta cerrada",
+  perdido: "Perdido",
   no_interesa: "No le interesa",
   erroneo: "Número erróneo",
-  ganado: "Venta cerrada",
 };
 
 export const COLOR_ESTADO_CONTACTO: Record<string, string> = {
@@ -41,6 +43,8 @@ export const COLOR_ESTADO_CONTACTO: Record<string, string> = {
   no_interesa: "bg-red-500/10 text-red-700 dark:text-red-400",
   erroneo: "bg-red-500/10 text-red-700 dark:text-red-400",
   ganado: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+  propuesta: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400",
+  perdido: "bg-zinc-500/15 text-zinc-600 dark:text-zinc-300",
 };
 
 export const ETIQUETA_RESULTADO: Record<string, string> = {
@@ -72,6 +76,9 @@ export interface Contacto {
   ultima_gestion: string | null;
   proxima_llamada: string | null;
   asignado_a: string | null;
+  motivo_perdida?: string | null;
+  /** Pidió que no se le llame ni se le escriba más. */
+  no_llamar?: boolean;
 }
 
 export interface Gestion {
@@ -160,6 +167,33 @@ export interface RespuestaReservas {
   anfitrion: RespuestaCalendario["anfitrion"];
   ultima_sincronizacion: string | null;
   enlace_reserva: string;
+}
+
+export type FaseVenta = "por_confirmar" | "esperando_cobro" | "por_pagar" | "pagada" | "rechazada";
+export const ETIQUETA_FASE_VENTA: Record<FaseVenta, string> = {
+  por_confirmar: "Por confirmar",
+  esperando_cobro: "Esperando que pague el cliente",
+  por_pagar: "Comisión por pagar",
+  pagada: "Comisión pagada",
+  rechazada: "Rechazada",
+};
+export interface Venta {
+  id: string; contacto_id: string; agente: string; servicio: string | null; importe_base: number; porcentaje: number; comision: number; fase: FaseVenta;
+  motivo_rechazo: string | null; nota: string | null; cobrada_el: string | null; comision_pagada_el: string | null; creada_en: string; empresa: string; contacto: string | null;
+}
+export interface RespuestaVentas { ventas: Venta[]; totales: Partial<Record<FaseVenta, { n: number; importe: number; comision: number }>>; porcentaje: number }
+
+export interface PlantillaCorreo { id: string; nombre: string; asunto: string; texto: string }
+export interface RespuestaPlantillas { plantillas: PlantillaCorreo[]; remitente: string; disponible: boolean; enlace_reunion: string }
+export interface CorreoContacto { id: string; direccion: "entrada" | "salida"; asunto: string; remitente: string; destinatarios: string; fecha: string; texto: string; enviado_por: string | null; es_rebote: boolean }
+
+export interface Avisos {
+  llamadas: { contacto_id: string; empresa: string; telefono: string; cuando: string }[];
+  reuniones: { clave: string; contacto_id: string | null; empresa: string | null; cuando: string; enlace: string | null }[];
+}
+
+export function euros(n: number | null | undefined): string {
+  return (n ?? 0).toLocaleString("es-ES", { style: "currency", currency: "EUR" });
 }
 
 /** Enlace o texto que cada persona guarda para sí. */
