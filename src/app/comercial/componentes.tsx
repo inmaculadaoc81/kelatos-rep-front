@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Call, Calendar, Clock, Message, TickCircle, Warning2 } from "@/lib/icons";
+import { Call, Calendar, Clock, TickCircle, Warning2 } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -13,11 +13,9 @@ import { cn } from "@/lib/utils";
 import { useSoftphone, type ResumenFinLlamada } from "../(app)/softphone";
 import {
   apiComercial, fechaHoraCorta, COLOR_ESTADO_CONTACTO, ETIQUETA_ESTADO_CONTACTO, ETIQUETA_RESULTADO,
-  type AgenteComercial, type Contacto, type Gestion, type Reunion, type ResultadoLlamada,
+  ENLACE_CALCOM, type AgenteComercial, type Contacto, type Gestion, type Reunion, type ResultadoLlamada,
 } from "@/lib/comercial";
 import { useComercial } from "./contexto";
-import { PanelWhatsapp } from "../(app)/reparaciones/whatsapp-reparacion";
-import type { ConversacionWa } from "@/lib/whatsapp";
 
 export function InsigniaEstado({ estado }: { estado: string }) {
   return (
@@ -195,33 +193,6 @@ export function useLlamarContacto(alColgar: (c: Contacto, fin: ResumenFinLlamada
   return { llamar, disponible: softphone.disponible, ocupado: softphone.ocupado };
 }
 
-export const RUTA_WA_COMERCIAL = "/api/comercial/whatsapp/conversaciones";
-
-/** Conversaciones de WhatsApp de un contacto (el servidor comprueba que sea tuyo). Mismo formato que usa el panel de WhatsApp del dashboard. */
-export function useWhatsappContacto(id: string) {
-  const [estado, setEstado] = useState<{ cargando: boolean; sinAcceso: boolean; error: string | null; conversaciones: ConversacionWa[]; telefono: string }>({ cargando: true, sinAcceso: false, error: null, conversaciones: [], telefono: "" });
-  useEffect(() => {
-    let vivo = true;
-    apiComercial<{ configurado: boolean; telefono: string; conversaciones: ConversacionWa[] }>(`contactos/${id}/whatsapp`)
-      .then((d) => { if (vivo) setEstado({ cargando: false, sinAcceso: false, error: d.configurado === false ? "WhatsApp no está conectado todavía" : null, conversaciones: d.conversaciones, telefono: d.telefono || "" }); })
-      .catch((e) => { if (vivo) setEstado({ cargando: false, sinAcceso: false, error: e instanceof Error ? e.message : "No se pudo cargar WhatsApp", conversaciones: [], telefono: "" }); });
-    return () => { vivo = false; };
-  }, [id]);
-  return { ...estado, sinLeer: estado.conversaciones.reduce((n, c) => n + (c.noLeidos || 0), 0) };
-}
-
-export function SeccionWhatsapp({ id }: { id: string }) {
-  const datos = useWhatsappContacto(id);
-  return (
-    <div>
-      <h4 className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-primary">
-        <Message className="size-4" /> WhatsApp{datos.sinLeer > 0 && <span className="rounded-full bg-emerald-600 px-1.5 text-[10px] font-semibold text-white">{datos.sinLeer}</span>}
-      </h4>
-      <PanelWhatsapp datos={datos} rutaBase={RUTA_WA_COMERCIAL} enlaceBandeja="/comercial/whatsapp" />
-    </div>
-  );
-}
-
 function Dato({ etiqueta, valor, enlace }: { etiqueta: string; valor: string | null | undefined; enlace?: "mail" | "web" | "tel" }) {
   if (!valor) return null;
   const href = enlace === "mail" ? `mailto:${valor}` : enlace === "web" ? (/^https?:/i.test(valor) ? valor : `https://${valor}`) : enlace === "tel" ? `tel:${valor}` : null;
@@ -267,6 +238,15 @@ export function FichaContacto({ id, onCambio, onCerrar }: { id: string; onCambio
           <Button onClick={() => llamar(c)} disabled={ocupado} className="gap-1.5"><Call className="size-4" /> Llamar</Button>
           {c.telefono2 && <Button variant="outline" onClick={() => llamar(c, c.telefono2!)} disabled={ocupado} className="gap-1.5"><Call className="size-4" /> Otro teléfono</Button>}
           <Button variant="outline" onClick={() => setRegistrando({})}>Registrar resultado / nota</Button>
+          <a
+            href={`${ENLACE_CALCOM}?${new URLSearchParams({ name: c.contacto || c.empresa, ...(c.email ? { email: c.email } : {}) }).toString()}`}
+            target="_blank"
+            rel="noreferrer"
+            title="Abre Cal.com para reservar. La reunión aparecerá en el calendario si la reserva lleva el correo o el teléfono de este contacto."
+            className="inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-medium hover:bg-muted"
+          >
+            <Calendar className="size-4" /> Agendar en Cal.com
+          </a>
           {onCerrar && <Button variant="ghost" onClick={onCerrar}>Cerrar</Button>}
         </div>
       </div>
@@ -292,8 +272,6 @@ export function FichaContacto({ id, onCambio, onCerrar }: { id: string; onCambio
           </ul>
         </div>
       )}
-
-      <SeccionWhatsapp id={id} />
 
       <div>
         <h4 className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-primary"><Clock className="size-4" /> Historial</h4>
