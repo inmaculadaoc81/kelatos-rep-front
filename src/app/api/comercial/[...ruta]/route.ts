@@ -35,7 +35,11 @@ const REGLAS: Regla[] = [
   { metodo: "POST", patron: /^listas\/importar$/, admin: true },
   { metodo: "PATCH", patron: /^listas\/\d+$/, admin: true },
   { metodo: "GET", patron: /^actividad$/, admin: true },
-  { metodo: "PUT", patron: /^guion$/, admin: true },
+  // guion y recursos personales: cada uno, los suyos
+  { metodo: "PUT", patron: /^guion$/, admin: false },
+  { metodo: "GET", patron: /^recursos$/, admin: false },
+  { metodo: "POST", patron: /^recursos$/, admin: false },
+  { metodo: "POST", patron: /^recursos\/borrar$/, admin: false },
   { metodo: "POST", patron: /^calendario\/sincronizar$/, admin: true },
 ];
 
@@ -63,6 +67,8 @@ async function resolver(req: Request, params: Promise<{ ruta: string[] }>, metod
       }
       if (!admin) q.agente = email; // un agente solo ve lo suyo
       else if (!regla.admin) q.admin = "1";
+      // El guion y los recursos son personales también para un administrador: siempre los de la sesión.
+      if (/^(guion|recursos)$/.test(ruta)) q.agente = email;
       return NextResponse.json(await kelatosApiGet<object>(`/v1/comercial/${ruta}`, q));
     }
     const cuerpo = (await req.json().catch(() => ({}))) as Record<string, unknown>;
