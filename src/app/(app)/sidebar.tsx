@@ -84,7 +84,8 @@ export function AppSidebar({ session }: { session: Session | null }) {
                   // llegar al mismo sitio.
                   <ItemDirecto key={grupo.titulo} item={grupo.items[0]} pathname={pathname} />
                 ) : (
-                  <GrupoColapsable key={grupo.titulo} titulo={grupo.titulo} icon={grupo.icon} claseIcono={grupo.claseIcono} items={grupo.items} pathname={pathname} />
+                  // «Contabilidad» es muy larga: empieza siempre cerrada (petición del usuario, 2026-12-01); los demás grupos, abiertos.
+                  <GrupoColapsable key={grupo.titulo} titulo={grupo.titulo} icon={grupo.icon} claseIcono={grupo.claseIcono} items={grupo.items} pathname={pathname} defaultOpen={grupo.titulo !== "Contabilidad"} />
                 )
               )}
             </SidebarMenu>
