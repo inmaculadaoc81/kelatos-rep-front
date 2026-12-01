@@ -20,6 +20,7 @@ export async function GET(req: Request) {
       fechaHasta: searchParams.get("fechaHasta") || undefined,
       usuario: searchParams.get("usuario") || undefined,
       categoria: searchParams.get("categoria") || undefined,
+      quien: searchParams.get("quien") === "administradores" ? "administradores" : undefined,
       pagina: searchParams.get("pagina") || undefined,
       porPagina: 200,
     });

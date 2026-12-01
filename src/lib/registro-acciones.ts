@@ -39,6 +39,7 @@ const PREFIJOS_ENTIDAD: [string, string][] = [
 
 function derivarEntidad(tipo: string): string {
   const t = tipo.toLowerCase();
+  if (/^eliminacion|_eliminad[oa]$/.test(t)) return "Eliminación";
   for (const [prefijo, entidad] of PREFIJOS_ENTIDAD) {
     if (t.startsWith(prefijo)) return entidad;
   }

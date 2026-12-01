@@ -8,6 +8,7 @@ import {
   Box1,
   Setting2,
   Sms,
+  Trash,
   type Icon,
 } from "@/lib/icons";
 
@@ -28,6 +29,7 @@ export const ESTILO_ENTIDAD: Record<string, EstiloEntidad> = {
   Ticket: { icon: Receipt, badge: "bg-cyan-500/10 text-cyan-700 dark:text-cyan-400", dot: "bg-cyan-500" },
   Pedido: { icon: Box1, badge: "bg-orange-500/10 text-orange-700 dark:text-orange-400", dot: "bg-orange-500" },
   "Correo / mensajes": { icon: Sms, badge: "bg-rose-500/10 text-rose-700 dark:text-rose-400", dot: "bg-rose-500" },
+  Eliminación: { icon: Trash, badge: "bg-red-600/15 font-semibold text-red-700 dark:text-red-400", dot: "bg-red-600" },
   Reparación: { icon: Setting2, badge: "bg-sky-500/10 text-sky-700 dark:text-sky-400", dot: "bg-sky-500" },
 };
 

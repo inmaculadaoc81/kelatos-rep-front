@@ -56,13 +56,6 @@ export const ENTIDADES_ADMIN: EntidadAdmin[] = [
     apiRutaDelete: (id) => `/api/admin/registros/pedidos/${encodeURIComponent(id)}`,
   },
   {
-    tabla: "historial",
-    label: "Historial",
-    pk: "id",
-    columnasLista: ["id", "resguardo", "tipo", "descripcion", "fecha_hora"],
-    apiRutaDelete: (id) => `/api/admin/registros/historial/${encodeURIComponent(id)}`,
-  },
-  {
     tabla: "clientes",
     label: "Clientes",
     pk: "codigo",

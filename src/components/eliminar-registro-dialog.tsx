@@ -118,7 +118,7 @@ export function EliminarRegistroDialog({
 
         <div className="min-w-0 space-y-3 overflow-x-hidden p-4">
           <p className="text-sm text-muted-foreground">
-            Esto borra el registro <strong className="text-foreground">{id}</strong> de la base de datos de forma permanente. Queda registrado en la auditoría interna, pero no se puede deshacer desde aquí.
+            Esto borra el registro <strong className="text-foreground">{id}</strong> de la base de datos de forma permanente y no se puede deshacer desde aquí. La eliminación queda anotada en el Registro de Acciones, que no se puede borrar.
           </p>
 
           <div className="space-y-1.5">

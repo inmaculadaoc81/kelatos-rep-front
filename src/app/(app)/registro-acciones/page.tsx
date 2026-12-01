@@ -86,6 +86,7 @@ export default function RegistroAccionesPage() {
   const [fechaHasta, setFechaHasta] = useState("");
   const [usuario, setUsuario] = useState("");
   const [categoria, setCategoria] = useState("");
+  const [soloAdmins, setSoloAdmins] = useState(false);
   const [usuarios, setUsuarios] = useState<{ usuario: string; n: number }[]>([]);
   const [categorias, setCategorias] = useState<{ categoria: string; n: number }[]>([]);
   const [pagina, setPagina] = useState(1);
@@ -102,6 +103,7 @@ export default function RegistroAccionesPage() {
       if (fechaHasta) qs.set("fechaHasta", fechaHasta);
       if (usuario) qs.set("usuario", usuario);
       if (categoria) qs.set("categoria", categoria);
+      if (soloAdmins) qs.set("quien", "administradores");
       const res = await fetch(`/api/registro-acciones?${qs.toString()}`);
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || "Error desconocido");
@@ -122,7 +124,7 @@ export default function RegistroAccionesPage() {
     }, 350);
     return () => clearTimeout(timeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [busqueda, fechaDesde, fechaHasta, usuario, categoria]);
+  }, [busqueda, fechaDesde, fechaHasta, usuario, categoria, soloAdmins]);
 
   useEffect(() => {
     fetch("/api/registro-acciones/filtros")
@@ -184,8 +186,16 @@ export default function RegistroAccionesPage() {
             {categorias.map((c) => <option key={c.categoria} value={c.categoria}>{c.categoria} ({c.n.toLocaleString("es-ES")})</option>)}
           </select>
         </div>
-        {(busqueda || fechaDesde || fechaHasta || usuario || categoria) && (
-          <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => { setBusqueda(""); setFechaDesde(""); setFechaHasta(""); setUsuario(""); setCategoria(""); }}>
+        <div className="flex gap-1.5" role="group" aria-label="Filtros rápidos">
+          <Button type="button" size="sm" className="h-9" variant={categoria === "Eliminaciones" ? "default" : "outline"} aria-pressed={categoria === "Eliminaciones"} onClick={() => setCategoria((c) => (c === "Eliminaciones" ? "" : "Eliminaciones"))}>
+            Solo eliminaciones
+          </Button>
+          <Button type="button" size="sm" className="h-9" variant={soloAdmins ? "default" : "outline"} aria-pressed={soloAdmins} onClick={() => setSoloAdmins((v) => !v)}>
+            Solo administradores
+          </Button>
+        </div>
+        {(busqueda || fechaDesde || fechaHasta || usuario || categoria || soloAdmins) && (
+          <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => { setBusqueda(""); setFechaDesde(""); setFechaHasta(""); setUsuario(""); setCategoria(""); setSoloAdmins(false); }}>
             Limpiar filtros
           </Button>
         )}
