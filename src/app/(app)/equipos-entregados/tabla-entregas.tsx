@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, Truck, BoxTick } from "@/lib/icons";
+import { Eye, Truck, BoxTick, Trash } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { COLOR_ESTADO } from "@/lib/reparaciones";
@@ -39,10 +39,13 @@ export function TablaEntregas({
   equipos,
   vacio = "No hay equipos entregados.",
   onVer,
+  onEliminar,
 }: {
   equipos: EquipoEntregado[];
   vacio?: string;
   onVer: (resguardo: string) => void;
+  /** Solo se pasa a los administradores. */
+  onEliminar?: (resguardo: string) => void;
 }) {
   return (
     <div className="overflow-hidden rounded-lg border bg-card">
@@ -86,6 +89,11 @@ export function TablaEntregas({
                 <Button size="icon-sm" variant="ghost" className="h-7 w-7" onClick={() => onVer(e.resguardo)} title="Ver la reparación">
                   <Eye className="size-3.5" />
                 </Button>
+                {onEliminar && (
+                  <Button size="icon-sm" variant="ghost" className="h-7 w-7 text-destructive" onClick={() => onEliminar(e.resguardo)} title={`Eliminar la reparación ${e.resguardo}`} aria-label={`Eliminar la reparación ${e.resguardo}`}>
+                    <Trash className="size-3.5" />
+                  </Button>
+                )}
               </TableCell>
             </TableRow>
           ))}

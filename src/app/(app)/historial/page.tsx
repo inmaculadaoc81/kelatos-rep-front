@@ -24,6 +24,8 @@ import { Reparacion, COLOR_ESTADO } from "@/lib/reparaciones";
 import { formatearFecha } from "@/lib/dias-entrega";
 import { DetalleReparacionDialogLazy as DetalleReparacionDialog } from "../reparaciones/detalle-dialog-lazy";
 import { PagoTransferenciaPill } from "../reparaciones/comprobante-transferencia-boton";
+import { EliminarRegistroDialog } from "@/components/eliminar-registro-dialog";
+import { useEsSuperadmin } from "@/hooks/use-es-superadmin";
 
 function EstadoBadge({ estado }: { estado: string }) {
   const color = COLOR_ESTADO[estado];
@@ -140,6 +142,9 @@ export default function HistorialPage() {
   const [filtroDescuento, setFiltroDescuento] = useState("");
   const [comprobantesEstado, setComprobantesEstado] = useState<Record<string, "Pendiente" | "Conciliada">>({});
   const [resguardoDetalle, setResguardoDetalle] = useState<string | null>(null);
+  // Eliminar desde la fila: solo administradores (la API lo vuelve a exigir). Pide motivo, el número y una segunda confirmación.
+  const esSuperadmin = useEsSuperadmin();
+  const [eliminarResguardo, setEliminarResguardo] = useState<string | null>(null);
   const [reparandoFechas, setReparandoFechas] = useState(false);
 
   async function repararFechas() {
@@ -411,14 +416,26 @@ export default function HistorialPage() {
                     <ResenaCelda resena={r.resena} />
                   </TableCell>
                   <TableCell className="sticky right-0 bg-card shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.15)] group-hover:bg-muted/50">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-7 gap-1"
-                      onClick={(e) => { e.stopPropagation(); setResguardoDetalle(r.resguardo); }}
-                    >
-                      <Eye className="size-3.5" /> Ver
-                    </Button>
+                    <div className="flex gap-1">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 gap-1"
+                        onClick={(e) => { e.stopPropagation(); setResguardoDetalle(r.resguardo); }}
+                      >
+                        <Eye className="size-3.5" /> Ver
+                      </Button>
+                      {esSuperadmin && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 gap-1 text-destructive hover:text-destructive"
+                          onClick={(e) => { e.stopPropagation(); setEliminarResguardo(r.resguardo); }}
+                        >
+                          <Trash className="size-3.5" /> Eliminar
+                        </Button>
+                      )}
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
@@ -429,6 +446,17 @@ export default function HistorialPage() {
       <Badge variant="outline" className="mt-3">
         {conteo} resultados
       </Badge>
+
+      {eliminarResguardo && (
+        <EliminarRegistroDialog
+          tipo="reparación"
+          id={eliminarResguardo}
+          apiUrl={`/api/reparaciones/${eliminarResguardo}`}
+          open
+          onOpenChange={(o) => { if (!o) setEliminarResguardo(null); }}
+          onEliminado={() => { setEliminarResguardo(null); cargar(); }}
+        />
+      )}
 
       <DetalleReparacionDialog resguardo={resguardoDetalle} onOpenChange={(o) => !o && setResguardoDetalle(null)} onActualizado={cargar} />
 

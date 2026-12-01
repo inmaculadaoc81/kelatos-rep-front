@@ -10,6 +10,8 @@ import { hoyMadrid } from "@/lib/tpv";
 import type { EquipoEntregado } from "@/lib/equipos-entregados";
 import { DetalleReparacionDialogLazy as DetalleReparacionDialog } from "../reparaciones/detalle-dialog-lazy";
 import { CalendarioEntregas } from "./calendario-entregas";
+import { EliminarRegistroDialog } from "@/components/eliminar-registro-dialog";
+import { useEsSuperadmin } from "@/hooks/use-es-superadmin";
 import { TablaEntregas } from "./tabla-entregas";
 
 type Vista = "calendario" | "lista";
@@ -74,6 +76,8 @@ export default function EquiposEntregadosPage() {
   });
   const [diaSeleccionado, setDiaSeleccionado] = useState<string | null>(null);
   const [resguardoDetalle, setResguardoDetalle] = useState<string | null>(null);
+  const esSuperadmin = useEsSuperadmin();
+  const [eliminarResguardo, setEliminarResguardo] = useState<string | null>(null);
 
   // Filtros de la lista. Por defecto, el mes en curso hasta hoy.
   const [desde, setDesde] = useState(() => `${hoyMadrid().slice(0, 7)}-01`);
@@ -189,7 +193,7 @@ export default function EquiposEntregadosPage() {
           <TablaEntregas
             equipos={equipos.filter((e) => e.dia === diaSeleccionado).sort((a, b) => a.fechaEntrega.localeCompare(b.fechaEntrega))}
             vacio="Ese día no salió ningún equipo."
-            onVer={setResguardoDetalle}
+            onVer={setResguardoDetalle} onEliminar={esSuperadmin ? setEliminarResguardo : undefined}
           />
         </div>
       ) : vista === "calendario" ? (
@@ -227,9 +231,20 @@ export default function EquiposEntregadosPage() {
               <Input placeholder="Resguardo, cliente, equipo, técnico…" className="h-8 w-64 pl-7" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
             </div>
           </div>
-          <TablaEntregas equipos={filtrados} vacio="No hay equipos entregados con esos filtros." onVer={setResguardoDetalle} />
+          <TablaEntregas equipos={filtrados} vacio="No hay equipos entregados con esos filtros." onVer={setResguardoDetalle} onEliminar={esSuperadmin ? setEliminarResguardo : undefined} />
           <p className="text-xs text-muted-foreground">{filtrados.length} equipos</p>
         </div>
+      )}
+
+      {eliminarResguardo && (
+        <EliminarRegistroDialog
+          tipo="reparación"
+          id={eliminarResguardo}
+          apiUrl={`/api/reparaciones/${eliminarResguardo}`}
+          open
+          onOpenChange={(o) => { if (!o) setEliminarResguardo(null); }}
+          onEliminado={() => { setEliminarResguardo(null); cargar(); }}
+        />
       )}
 
       <DetalleReparacionDialog resguardo={resguardoDetalle} onOpenChange={(o) => !o && setResguardoDetalle(null)} onActualizado={cargar} />
