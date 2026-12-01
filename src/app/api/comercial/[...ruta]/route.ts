@@ -15,6 +15,7 @@ interface Regla { metodo: Metodo; patron: RegExp; admin: boolean }
 const REGLAS: Regla[] = [
   // agente y admin
   { metodo: "GET", patron: /^cola$/, admin: false },
+  { metodo: "GET", patron: /^filtros$/, admin: false },
   { metodo: "GET", patron: /^contactos$/, admin: false },
   { metodo: "POST", patron: /^contactos$/, admin: false },
   { metodo: "GET", patron: /^contactos\/\d+$/, admin: false },
@@ -58,7 +59,7 @@ const REGLAS: Regla[] = [
   { metodo: "POST", patron: /^calendario\/sincronizar$/, admin: true },
 ];
 
-const PARAMETROS = ["agente", "q", "estado", "listaId", "limit", "offset", "desde", "hasta", "antes", "leer", "fresco", "llamada", "resultado", "pestana", "origen"];
+const PARAMETROS = ["agente", "q", "estado", "listaId", "limit", "offset", "desde", "hasta", "antes", "leer", "fresco", "llamada", "resultado", "pestana", "origen", "sector", "ciudad"];
 
 async function resolver(req: Request, params: Promise<{ ruta: string[] }>, metodo: Metodo) {
   const session = await auth();

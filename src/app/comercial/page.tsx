@@ -11,6 +11,7 @@ import { AvisoCuando, useAhora } from "./reuniones/aviso-cuando";
 import { useSoftphone, type ResumenFinLlamada } from "../(app)/softphone";
 import { useComercial } from "./contexto";
 import { ObjetivosDelDia } from "./objetivos";
+import { FiltrosSectorCiudad } from "./filtros-contacto";
 import { AvisoSinTelefonia, FichaDialog, InsigniaEstado, ResultadoDialog, SelectorAgente, useLlamarContacto } from "./componentes";
 
 interface Resumen { hoy: { llamadas: number; contestadas: number; segundos: number; interesados: number; reuniones: number; ventas: number }; reuniones_proximas: number }
@@ -27,16 +28,40 @@ export default function HoyPage() {
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(true);
   const [saltados, setSaltados] = useState<string[]>([]);
+  // Qué contactos nuevos quiere llamar. Se recuerda en este navegador; «ciudadAplicada» espera a que se termine de escribir.
+  const [filtro, setFiltro] = useState<{ sector: string; ciudad: string } | null>(null);
+  const [ciudadAplicada, setCiudadAplicada] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => {
+      let guardado = { sector: "", ciudad: "" };
+      try { guardado = { ...guardado, ...JSON.parse(localStorage.getItem(`comercial-filtro-hoy:${email}`) || "{}") }; } catch {}
+      setFiltro(guardado);
+      setCiudadAplicada(guardado.ciudad);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [email]);
+  const cambiarFiltro = (cambio: Partial<{ sector: string; ciudad: string }>) => {
+    const nuevo = { sector: "", ciudad: "", ...filtro, ...cambio };
+    setFiltro(nuevo);
+    try { localStorage.setItem(`comercial-filtro-hoy:${email}`, JSON.stringify(nuevo)); } catch {}
+  };
+  useEffect(() => {
+    const t = setTimeout(() => setCiudadAplicada(filtro?.ciudad ?? ""), 450);
+    return () => clearTimeout(t);
+  }, [filtro?.ciudad]);
+  const sectorElegido = filtro?.sector ?? "";
+  const filtroListo = filtro !== null;
   const [ficha, setFicha] = useState<string | null>(null);
   const [pendiente, setPendiente] = useState<{ contacto: Contacto; llamadaId: string | null; contestada: boolean } | null>(null);
 
   const cargar = useCallback(async () => {
     if (!agente) { setCargando(false); return; }
+    if (!filtroListo) return;
     setCargando(true); setError(null);
     try {
       const [r, c, m] = await Promise.all([
         apiComercial<Resumen>("resumen", { params: { agente } }),
-        apiComercial<Cola>("cola", { params: { agente, limit: 25 } }),
+        apiComercial<Cola>("cola", { params: { agente, limit: 25, sector: sectorElegido, ciudad: ciudadAplicada.trim() } }),
         apiComercial<RespuestaReservas>("reservas", { params: { agente, pestana: "proximas", limit: 6 } }),
       ]);
       setResumen(r); setCola(c); setReuniones(m.reservas.map((x) => (x.origen === "cal" ? deCal(x.datos) : dePanel(x.datos)))); setSaltados([]);
@@ -45,7 +70,7 @@ export default function HoyPage() {
     } finally {
       setCargando(false);
     }
-  }, [agente]);
+  }, [agente, filtroListo, sectorElegido, ciudadAplicada]);
 
   useEffect(() => {
     const t = setTimeout(() => void cargar(), 0);
@@ -98,6 +123,12 @@ export default function HoyPage() {
 
           <ObjetivosDelDia agente={agente} llamadas={resumen?.hoy.llamadas} reuniones={resumen?.hoy.reuniones} />
 
+          <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3.5 shadow-sm">
+            <FiltrosSectorCiudad agente={agente} sector={sectorElegido} ciudad={filtro?.ciudad ?? ""} onSector={(v) => cambiarFiltro({ sector: v })} onCiudad={(v) => cambiarFiltro({ ciudad: v })} soloPendientes />
+            {(filtro?.sector || filtro?.ciudad) && <Button variant="ghost" size="sm" className="h-9" onClick={() => cambiarFiltro({ sector: "", ciudad: "" })}>Quitar filtro</Button>}
+            <p className="min-w-52 flex-1 pb-1 text-xs text-muted-foreground">Elige a quién llamar ahora. Solo filtra los contactos nuevos: los «volver a llamar» y los seguimientos salen siempre.</p>
+          </div>
+
           <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
             <section className="space-y-3">
               <h2 className="text-sm font-semibold text-primary">Siguiente llamada</h2>
@@ -105,7 +136,7 @@ export default function HoyPage() {
                 <Skeleton className="h-44 w-full" />
               ) : !siguiente ? (
                 <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-                  No tienes llamadas pendientes ahora mismo. {totalEnCola === 0 ? "Cuando un administrador te asigne una lista, aparecerá aquí." : "Los «volver a llamar» y «no contesta» volverán cuando toque."}
+                  No tienes llamadas pendientes ahora mismo. {filtro?.sector || filtro?.ciudad ? "No quedan contactos nuevos con ese sector y ciudad. Cambia o quita el filtro." : totalEnCola === 0 ? "Cuando un administrador te asigne una lista, aparecerá aquí." : "Los «volver a llamar» y «no contesta» volverán cuando toque."}
                 </div>
               ) : (
                 <div className="rounded-2xl border-2 border-primary/30 bg-card p-5 shadow-sm">

@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { apiComercial, ETIQUETA_ESTADO_CONTACTO, fechaHoraCorta, type Contacto } from "@/lib/comercial";
 import { useSoftphone, type ResumenFinLlamada } from "../../(app)/softphone";
 import { useComercial } from "../contexto";
+import { FiltrosSectorCiudad } from "../filtros-contacto";
 import { AvisoSinTelefonia, FichaDialog, InsigniaEstado, ResultadoDialog, SelectorAgente, useLlamarContacto } from "../componentes";
 
 const POR_PAGINA = 25;
@@ -37,6 +38,8 @@ export default function ContactosPage() {
   const [agente, setAgente] = useState("");
   const [q, setQ] = useState("");
   const [estado, setEstado] = useState("");
+  const [sector, setSector] = useState("");
+  const [ciudad, setCiudad] = useState("");
   const [pagina, setPagina] = useState(1);
   const [datos, setDatos] = useState<{ total: number; conteos?: Record<string, number>; contactos: Contacto[] } | null>(null);
   const [anadiendo, setAnadiendo] = useState(false);
@@ -52,7 +55,7 @@ export default function ContactosPage() {
     setCargando(true); setError(null);
     try {
       const d = await apiComercial<{ total: number; conteos?: Record<string, number>; contactos: Contacto[] }>("contactos", {
-        params: { agente: admin ? agente : email, q: q.trim(), estado, limit: POR_PAGINA, offset: (pag - 1) * POR_PAGINA },
+        params: { agente: admin ? agente : email, q: q.trim(), estado, sector, ciudad: ciudad.trim(), limit: POR_PAGINA, offset: (pag - 1) * POR_PAGINA },
       });
       if (turno.current === mio) setDatos(d);
     } catch (e) {
@@ -60,7 +63,7 @@ export default function ContactosPage() {
     } finally {
       if (turno.current === mio) setCargando(false);
     }
-  }, [admin, agente, email, q, estado]);
+  }, [admin, agente, email, q, estado, sector, ciudad]);
 
   useEffect(() => {
     const t = setTimeout(() => { setPagina(1); void cargar(1); }, 350);
@@ -112,6 +115,7 @@ export default function ContactosPage() {
           <SearchNormal1 className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input placeholder="Buscar empresa, teléfono, ciudad…" className="w-72 pl-8" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
+        <FiltrosSectorCiudad agente={admin ? agente : email} sector={sector} ciudad={ciudad} onSector={setSector} onCiudad={setCiudad} />
         <div>
           <label className="mb-1 block text-xs text-muted-foreground">Estado</label>
           <Select value={estado || TODOS} onValueChange={(v) => setEstado(!v || v === TODOS ? "" : v)}>
