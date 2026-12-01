@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { esPlataformaSinFactura } from "@/lib/compras";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle, esCierreAccidental } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -1423,7 +1423,7 @@ export function PedidoProveedorDialog({ open, onOpenChange, onRegistrado }: {
   }, [open]);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(o, eventDetails) => { if (eventDetails && esCierreAccidental(o, eventDetails)) return; onOpenChange(o); }}>
       <DialogContent className={`flex max-h-[90vh] w-full flex-col gap-0 p-0 sm:max-w-2xl ${textoOcr && verLecturas ? "lg:max-w-6xl" : "lg:max-w-3xl"}`}>
         <div className="relative flex items-center justify-between gap-3 border-b px-4 py-3 pr-12">
           <DialogTitle className="flex items-center gap-1.5"><DocumentUpload className="size-5" /> Subir pedido con IA</DialogTitle>
@@ -2001,7 +2001,6 @@ export function PedidoProveedorDialog({ open, onOpenChange, onRegistrado }: {
               </ul>
             </div>
           )}
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cerrar</Button>
           <Button type="button" disabled={!hayAlgoAplicado || !todoListo || registrando} onClick={registrar}>
             {registrando ? <Refresh2 className="size-4 animate-spin" /> : null}
             Registrar pedidos
