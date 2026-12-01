@@ -58,5 +58,10 @@
     "shadcn": "^4.23.0",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "overrides": {
+    "flatted": "^3.5.1",
+    "dompurify": "^3.5.0",
+    "katex": "^0.18.2"
   }
 }
