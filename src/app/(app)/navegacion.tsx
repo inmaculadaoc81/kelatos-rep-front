@@ -36,6 +36,7 @@ import {
   Call,
   Diagram,
   Calendar,
+  Global,
 } from "@/lib/icons";
 
 export interface ItemNavegacion {
@@ -161,6 +162,9 @@ export const GRUPO_CONTABILIDAD: GrupoNavegacion = {
   ],
 };
 
+/** Enlaces de las plataformas que se usan. La ve todo el equipo; las marcadas «solo administradores» las filtra la API. */
+const GRUPO_PLATAFORMAS: GrupoNavegacion = { titulo: "Plataformas", icon: Global, items: [{ label: "Plataformas", href: "/plataformas", icon: Global }] };
+
 /** Solo se añade al menú para cuentas superadmin (ver sidebar.tsx) —
     reemplaza el borrado manual que antes se hacía directamente en las
     pestañas azules del Sheet original, solo accesible entonces a quien
@@ -233,7 +237,7 @@ export function gruposVisibles({
     if (g.titulo === "Recursos Humanos" && superadmin) return [{ ...g, items: [...g.items, { label: "Gestión de RRHH", href: "/rrhh/gestion", icon: Profile2User } as ItemNavegacion] }];
     return [g];
   });
-  const visibles = (superadmin ? [...base, GRUPO_ADMIN] : base)
+  const visibles = (superadmin ? [...base, GRUPO_PLATAFORMAS, GRUPO_ADMIN] : [...base, GRUPO_PLATAFORMAS])
     .map((g) => ({ ...g, items: g.items.filter((it) => !(it.permiso && permisos && it.permiso in permisos && !permisos[it.permiso])) }))
     .filter((g) => g.items.length > 0);
   return visibles;

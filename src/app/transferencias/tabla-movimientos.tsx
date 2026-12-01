@@ -14,6 +14,9 @@ import { StatCard } from "./stat-card";
 import { ConfirmarDialog } from "./confirmar-dialog";
 import { ConciliarParDialog } from "./conciliar-par-dialog";
 import { NuevaDevolucionDialog } from "./devoluciones/nueva-devolucion-dialog";
+import { Trash } from "@/lib/icons";
+import { EliminarRegistroDialog } from "@/components/eliminar-registro-dialog";
+import { useEsSuperadmin } from "@/hooks/use-es-superadmin";
 
 export interface Movimiento {
   id: number;
@@ -122,6 +125,14 @@ function MontoConSigno({ origen, monto }: { origen: string | null; monto: string
 
 /** Separador de grupo en la tabla de Conciliadas (colSpan=10, mismas 10 columnas de FilaConciliada). */
 /** Nº de conciliación de un par: el del ingreso del banco (el de origen «Empresa», el que sube Gisela por Telegram); si no hay, el menor de los dos. */
+function BotonEliminar({ m, onEliminar }: { m: Movimiento; onEliminar: (m: Movimiento) => void }) {
+  return (
+    <Button size="icon-sm" variant="ghost" className="text-destructive" onClick={() => onEliminar(m)} title={`Eliminar la transferencia #${m.id}`} aria-label={`Eliminar la transferencia #${m.id}`}>
+      <Trash className="size-4" />
+    </Button>
+  );
+}
+
 function numeroConciliacion(par: Movimiento[]): number {
   const empresa = par.find((m) => m.origen === "Empresa");
   return empresa ? empresa.id : Math.min(...par.map((m) => m.id));
@@ -168,7 +179,7 @@ function FragmentoGrupo({
  * columna "Conciliado" con el comprobante mientras que el botón de revertir
  * queda bajo "Foto" — mismo desajuste visual que tiene el original.
  */
-function FilaConciliada({ m, enPar, onRevertir, onDevolver }: { m: Movimiento; enPar: boolean; onRevertir: (m: Movimiento) => void; onDevolver: (m: Movimiento) => void }) {
+function FilaConciliada({ m, enPar, onRevertir, onDevolver, onEliminar }: { m: Movimiento; enPar: boolean; onRevertir: (m: Movimiento) => void; onDevolver: (m: Movimiento) => void; onEliminar?: (m: Movimiento) => void }) {
   return (
     <TableRow>
       <TableCell className={enPar ? "border-l-2 border-l-emerald-500" : ""}>
@@ -203,6 +214,7 @@ function FilaConciliada({ m, enPar, onRevertir, onDevolver }: { m: Movimiento; e
             <RotateLeft className="size-4" />
           </Button>
           <DevolucionCelda m={m} onDevolver={onDevolver} />
+          {onEliminar && <BotonEliminar m={m} onEliminar={onEliminar} />}
         </div>
       </TableCell>
     </TableRow>
@@ -217,6 +229,9 @@ export function TablaMovimientos({ estado, titulo, subtitulo }: { estado: "Pendi
   const [seleccionados, setSeleccionados] = useState<number[]>([]);
   const [contador, setContador] = useState({ pendientes: 0, conciliadas: 0 });
   const [devolviendo, setDevolviendo] = useState<Movimiento | null>(null);
+  // Borrar: solo administradores (la API lo vuelve a exigir). Pide motivo, escribir el número y una segunda confirmación.
+  const esSuperadmin = useEsSuperadmin();
+  const [aEliminar, setAEliminar] = useState<Movimiento | null>(null);
 
   async function cargar() {
     setCargando(true);
@@ -501,6 +516,7 @@ export function TablaMovimientos({ estado, titulo, subtitulo }: { estado: "Pendi
                 <TableHead>Confianza</TableHead>
                 <TableHead>Foto</TableHead>
                 <TableHead>Devolución</TableHead>
+                {esSuperadmin && <TableHead className="w-10"><span className="sr-only">Eliminar</span></TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -536,6 +552,7 @@ export function TablaMovimientos({ estado, titulo, subtitulo }: { estado: "Pendi
                     )}
                   </TableCell>
                   <TableCell><DevolucionCelda m={m} onDevolver={setDevolviendo} /></TableCell>
+                  {esSuperadmin && <TableCell><BotonEliminar m={m} onEliminar={setAEliminar} /></TableCell>}
                 </TableRow>
               ))}
             </TableBody>
@@ -564,18 +581,29 @@ export function TablaMovimientos({ estado, titulo, subtitulo }: { estado: "Pendi
             <TableBody>
               {gruposConciliados.pares.map((grupo, i) => (
                 <FragmentoGrupo key={`par-${i}`} etiqueta="Par conciliado" icono={Link2} claseEtiqueta="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" numero={numeroConciliacion(grupo)}>
-                  {grupo.map((m) => <FilaConciliada key={m.id} m={m} enPar onRevertir={setARevertir} onDevolver={setDevolviendo} />)}
+                  {grupo.map((m) => <FilaConciliada key={m.id} m={m} enPar onRevertir={setARevertir} onDevolver={setDevolviendo} onEliminar={esSuperadmin ? setAEliminar : undefined} />)}
                 </FragmentoGrupo>
               ))}
               {gruposConciliados.sinPar.length > 0 && (
                 <FragmentoGrupo etiqueta="Sin par" icono={MinusCirlce} claseEtiqueta="bg-muted text-muted-foreground">
-                  {gruposConciliados.sinPar.map((m) => <FilaConciliada key={m.id} m={m} enPar={false} onRevertir={setARevertir} onDevolver={setDevolviendo} />)}
+                  {gruposConciliados.sinPar.map((m) => <FilaConciliada key={m.id} m={m} enPar={false} onRevertir={setARevertir} onDevolver={setDevolviendo} onEliminar={esSuperadmin ? setAEliminar : undefined} />)}
                 </FragmentoGrupo>
               )}
             </TableBody>
           </Table>
         )}
       </div>
+
+      {aEliminar && (
+        <EliminarRegistroDialog
+          tipo="transferencia"
+          id={String(aEliminar.id)}
+          apiUrl={`/api/transferencias/${aEliminar.id}`}
+          open
+          onOpenChange={(o) => { if (!o) setAEliminar(null); }}
+          onEliminado={() => { setAEliminar(null); setSeleccionados([]); cargar(); }}
+        />
+      )}
 
       <NuevaDevolucionDialog
         open={devolviendo !== null}

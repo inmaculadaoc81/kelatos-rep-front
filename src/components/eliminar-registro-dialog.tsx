@@ -54,14 +54,17 @@ export function EliminarRegistroDialog({
   const [confirmacion, setConfirmacion] = useState("");
   const [motivo, setMotivo] = useState("");
   const [eliminando, setEliminando] = useState(false);
-  const [preview, setPreview] = useState<{ tieneFacturaReal: boolean; resumen: FilaResumen[] } | null | undefined>(undefined);
+  // Doble confirmación: el primer botón solo abre la última pregunta.
+  const [segundoPaso, setSegundoPaso] = useState(false);
+  const [preview, setPreview] = useState<{ tieneFacturaReal: boolean; resumen: FilaResumen[]; avisos: string[] } | null | undefined>(undefined);
 
   useEffect(() => {
     if (!open) return;
     setPreview(undefined);
+    setSegundoPaso(false);
     fetch(`${apiUrl}/eliminar-preview`)
       .then((r) => r.json())
-      .then((data) => setPreview(data.ok ? { tieneFacturaReal: !!data.tieneFacturaReal, resumen: data.resumen || [] } : null))
+      .then((data) => setPreview(data.ok ? { tieneFacturaReal: !!data.tieneFacturaReal, resumen: data.resumen || [], avisos: data.avisos || [] } : null))
       .catch(() => setPreview(null));
   }, [open, apiUrl]);
 
@@ -70,6 +73,7 @@ export function EliminarRegistroDialog({
     if (!o) {
       setConfirmacion("");
       setMotivo("");
+      setSegundoPaso(false);
     }
     onOpenChange(o);
   }
@@ -92,6 +96,7 @@ export function EliminarRegistroDialog({
       onEliminado();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Error desconocido");
+      setSegundoPaso(false);
     } finally {
       setEliminando(false);
     }
@@ -156,6 +161,10 @@ export function EliminarRegistroDialog({
             )}
           </div>
 
+          {preview?.avisos.map((a) => (
+            <p key={a} className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-300">{a}</p>
+          ))}
+
           {preview?.tieneFacturaReal && (
             <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
               <Warning2 className="mt-0.5 size-4 shrink-0" />
@@ -178,13 +187,22 @@ export function EliminarRegistroDialog({
           </div>
         </div>
 
-        <footer className="flex justify-end gap-2 border-t bg-muted/50 px-4 py-3">
+        <footer className="flex flex-wrap justify-end gap-2 border-t bg-muted/50 px-4 py-3">
+          {segundoPaso && puedeEliminar && (
+            <p role="alert" className="mr-auto self-center text-sm font-semibold text-destructive">¿Seguro? Se borrará {id} y no se puede deshacer.</p>
+          )}
           <Button variant="secondary" onClick={() => cerrar(false)} disabled={eliminando}>
             Cancelar
           </Button>
-          <Button variant="destructive" className="gap-1.5" disabled={!puedeEliminar || eliminando} onClick={eliminar}>
-            <Trash className="size-3.5" /> {eliminando ? "Eliminando..." : "Eliminar definitivamente"}
-          </Button>
+          {segundoPaso && puedeEliminar ? (
+            <Button key="si" variant="destructive" className="gap-1.5" disabled={eliminando} onClick={eliminar}>
+              <Trash className="size-3.5" /> {eliminando ? "Eliminando..." : "Sí, eliminar definitivamente"}
+            </Button>
+          ) : (
+            <Button key="primero" variant="destructive" className="gap-1.5" disabled={!puedeEliminar || eliminando} onClick={() => setSegundoPaso(true)}>
+              <Trash className="size-3.5" /> Eliminar
+            </Button>
+          )}
         </footer>
       </DialogContent>
     </Dialog>

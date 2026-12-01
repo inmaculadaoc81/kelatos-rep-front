@@ -35,6 +35,7 @@ export function RegistrosAdminContenido() {
   const [cargandoDetalle, setCargandoDetalle] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [eliminando, setEliminando] = useState(false);
+  const [segundoPaso, setSegundoPaso] = useState(false);
 
   async function cargar() {
     setCargando(true);
@@ -64,6 +65,7 @@ export function RegistrosAdminContenido() {
   });
 
   async function abrirDetalle(fila: Fila) {
+    setSegundoPaso(false);
     setFilaSeleccionada(fila);
     setMotivo("");
     setDetalleAbierto(true);
@@ -217,9 +219,21 @@ export function RegistrosAdminContenido() {
             <div className="space-y-2 border-t pt-3">
               <Label htmlFor="motivoEliminar" className="text-xs">Motivo del borrado *</Label>
               <Textarea id="motivoEliminar" rows={2} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej: registro de prueba, duplicado, dato incorrecto…" />
-              <Button variant="destructive" className="w-full gap-1.5" onClick={eliminar} disabled={eliminando || !motivo.trim()}>
-                <Trash className="size-4" /> {eliminando ? "Eliminando…" : "Eliminar definitivamente"}
-              </Button>
+              {segundoPaso && motivo.trim() ? (
+                <div className="space-y-2">
+                  <p role="alert" className="text-sm font-semibold text-destructive">¿Seguro? Este registro se borrará y no se puede deshacer.</p>
+                  <div className="flex gap-2">
+                    <Button key="no" variant="secondary" className="flex-1" onClick={() => setSegundoPaso(false)} disabled={eliminando}>No, volver</Button>
+                    <Button key="si" variant="destructive" className="flex-1 gap-1.5" onClick={eliminar} disabled={eliminando}>
+                      <Trash className="size-4" /> {eliminando ? "Eliminando…" : "Sí, eliminar definitivamente"}
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <Button key="primero" variant="destructive" className="w-full gap-1.5" onClick={() => setSegundoPaso(true)} disabled={eliminando || !motivo.trim()}>
+                  <Trash className="size-4" /> Eliminar
+                </Button>
+              )}
             </div>
           )}
         </DialogContent>
