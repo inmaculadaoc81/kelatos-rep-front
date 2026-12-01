@@ -14,6 +14,7 @@ import { HistorialPedidoProveedorDialog } from "./historial-pedido-proveedor-dia
 import { HistorialPiezaDialog } from "./historial-pieza-dialog";
 import { BotonJustificante } from "./boton-justificante";
 import { CeldaNumeroPedido } from "./celda-numero-pedido";
+import { CeldaProveedor } from "./celda-proveedor";
 import { FiltroProveedor } from "./filtro-proveedor";
 import { useEsSuperadmin, usePuedeSubirPedidoIA } from "@/hooks/use-es-superadmin";
 import { Button } from "@/components/ui/button";
@@ -504,7 +505,20 @@ export default function ComprasPage() {
                       )}
                     </TableCell>
                     <TableCell>
-                      {c.proveedorNombre ? (
+                      {esSuperadmin ? (
+                        <CeldaProveedor
+                          pedidoId={c.pedidoId}
+                          nombre={c.proveedorNombre}
+                          proveedores={proveedores}
+                          onGuardado={(id, nuevo) => setCompras((prev) => prev.map((x) => (x.pedidoId === c.pedidoId ? { ...x, proveedorId: id, proveedorNombre: nuevo, proveedorOtro: "" } : x)))}
+                        >
+                          <span className={c.proveedorNombre ? `inline-flex whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ${colorProveedor(c.proveedorNombre)}` : "text-muted-foreground"}>
+                            {c.proveedorNombre || "—"}
+                          </span>
+                          {c.plataforma && <span className="text-[10px] text-muted-foreground">vía {c.plataforma}</span>}
+                          {esPlataformaSinFactura(c.plataforma) && <span className="text-[10px] font-medium text-amber-700 dark:text-amber-400">Sin factura</span>}
+                        </CeldaProveedor>
+                      ) : c.proveedorNombre ? (
                         <span className="inline-flex flex-col items-start gap-0.5">
                           <span className={`inline-flex whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ${colorProveedor(c.proveedorNombre)}`}>
                             {c.proveedorNombre}
