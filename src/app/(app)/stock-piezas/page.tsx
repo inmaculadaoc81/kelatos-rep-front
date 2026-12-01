@@ -102,7 +102,7 @@ export default function StockPiezasPage() {
     if (palabras.length) {
       lista = lista.filter((p) => {
         const campos = sinAcentos([
-          p.referencia, p.nombre, p.categoria, p.nombreInternoProveedor, ...p.nombresInternoProveedorAlt, ...p.codigosInternoProveedorAlt, p.codigoProveedor, p.idPedidoProveedor, p.descripcion, p.proveedor, p.ubicacion,
+          p.referencia, p.nombre, p.categoria, p.nombreInternoProveedor, ...p.nombresInternoProveedorAlt, ...p.codigosInternoProveedorAlt, p.codigoProveedor, p.idPedidoProveedor, p.descripcion, p.proveedor, p.ubicacion, p.ubicacion2,
         ].join(" "));
         return palabras.every((w) => campos.includes(w));
       });
@@ -266,7 +266,19 @@ export default function StockPiezasPage() {
                       </span>
                     )}
                   </TableCell>
-                  <TableCell className="py-1 max-w-[8rem] truncate text-sm" title={p.ubicacion || undefined}>{p.ubicacion || <span className="text-muted-foreground">-</span>}</TableCell>
+                  <TableCell className="py-1 max-w-[9rem] text-sm">
+                    {!p.ubicacion2 && p.stockUbicacion2 === 0 ? (
+                      <span className="block truncate" title={p.ubicacion || undefined}>{p.ubicacion || <span className="text-muted-foreground">-</span>}</span>
+                    ) : (
+                      // Con dos ubicaciones, cada una con las unidades que tiene.
+                      [{ lugar: p.ubicacion || "Ubicación 1", n: p.stockDisponible - p.stockUbicacion2 }, { lugar: p.ubicacion2 || "Ubicación 2", n: p.stockUbicacion2 }].map((u, i) => (
+                        <span key={i} className="flex items-baseline gap-1 text-xs" title={`${u.lugar}: ${u.n}`}>
+                          <span className="min-w-0 truncate">{u.lugar}</span>
+                          <strong className="shrink-0 tabular-nums">{u.n}</strong>
+                        </span>
+                      ))
+                    )}
+                  </TableCell>
                   <TableCell className="py-1 max-w-[7rem] truncate text-sm text-muted-foreground" title={p.proveedor || undefined}>{p.proveedor || "-"}</TableCell>
                   <TableCell className="py-1">
                     <div className="flex justify-end gap-0.5">

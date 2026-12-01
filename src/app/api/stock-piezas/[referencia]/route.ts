@@ -35,6 +35,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ refere
         descripcion: (datos.descripcion || "").trim(),
         categoria: (datos.categoria || "").trim(),
         ubicacion: (datos.ubicacion || "").trim(),
+        ...(datos.ubicacion2 !== undefined ? { ubicacion_2: datos.ubicacion2.trim() } : {}),
+        ...(datos.stockUbicacion2 !== undefined ? { stock_ubicacion_2: Math.max(0, Math.trunc(datos.stockUbicacion2 || 0)) } : {}),
         coste_interno: datos.costeInterno || 0,
         precio_cliente: datos.precioCliente || 0,
         mano_obra: datos.manoObra || 0,

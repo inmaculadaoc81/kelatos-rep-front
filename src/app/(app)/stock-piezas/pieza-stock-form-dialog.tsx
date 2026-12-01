@@ -19,7 +19,7 @@ import { toast } from "sonner";
 import { StockPieza, DatosStockPiezaForm, EnlaceCompra, PedidoStock, alinearCodigos, mapearEnlaceCompra, mapearPedidoStock } from "@/lib/stock-piezas";
 
 function vacio(): DatosStockPiezaForm {
-  return { referencia: "", nombre: "", nombreInternoProveedor: "", nombresInternoProveedorAlt: [], codigosInternoProveedorAlt: [], codigoProveedor: "", idPedidoProveedor: "", descripcion: "", categoria: "", ubicacion: "", costeInterno: 0, precioCliente: 0, manoObra: 0, proveedor: "", stockDisponible: 0, stockMinimo: 0 };
+  return { referencia: "", nombre: "", nombreInternoProveedor: "", nombresInternoProveedorAlt: [], codigosInternoProveedorAlt: [], codigoProveedor: "", idPedidoProveedor: "", descripcion: "", categoria: "", ubicacion: "", ubicacion2: "", stockUbicacion2: 0, costeInterno: 0, precioCliente: 0, manoObra: 0, proveedor: "", stockDisponible: 0, stockMinimo: 0 };
 }
 
 function desdeExistente(p: StockPieza): DatosStockPiezaForm {
@@ -34,6 +34,8 @@ function desdeExistente(p: StockPieza): DatosStockPiezaForm {
     descripcion: p.descripcion,
     categoria: p.categoria,
     ubicacion: p.ubicacion,
+    ubicacion2: p.ubicacion2,
+    stockUbicacion2: p.stockUbicacion2,
     costeInterno: p.costeInterno,
     precioCliente: p.precioCliente,
     manoObra: p.manoObra,
@@ -445,11 +447,39 @@ export function PiezaStockFormDialog({
             </datalist>
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="spUbicacion">Ubicación</Label>
-            <Input id="spUbicacion" placeholder="Ej: Estantería A · Cajón 3" value={datos.ubicacion || ""} disabled={soloLecturaCatalogo} onChange={(e) => actualizar("ubicacion", e.target.value)} />
-            <p className="text-[11px] text-muted-foreground">Dónde está guardada en el local, para encontrarla rápido. También sirve para buscar.</p>
-          </div>
+          <fieldset className="space-y-2 rounded-lg border p-3">
+            <legend className="px-1 text-sm font-medium">Dónde está y cuántas hay</legend>
+            {([1, 2] as const).map((n) => {
+              const enDos = datos.stockUbicacion2 || 0;
+              const cantidad = n === 1 ? datos.stockDisponible - enDos : enDos;
+              return (
+                <div key={n} className="grid grid-cols-[1fr_7rem] gap-3">
+                  <div className="space-y-1">
+                    <Label htmlFor={`spUbicacion${n}`}>Ubicación {n}</Label>
+                    <Input id={`spUbicacion${n}`} placeholder={n === 1 ? "Ej: Estantería A · Cajón 3" : "Ej: Almacén"} value={(n === 1 ? datos.ubicacion : datos.ubicacion2) || ""} disabled={soloLecturaCatalogo}
+                      onChange={(e) => actualizar(n === 1 ? "ubicacion" : "ubicacion2", e.target.value)} />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor={`spCantidad${n}`}>Cantidad</Label>
+                    <Input id={`spCantidad${n}`} type="number" min={0} step="1" value={cantidad} disabled={soloLecturaCatalogo}
+                      onChange={(e) => {
+                        const v = Math.max(0, parseInt(e.target.value) || 0);
+                        // Al cambiar una cantidad, la otra se queda como está y el total se recalcula.
+                        setDatos((d) => {
+                          const dos = d.stockUbicacion2 || 0;
+                          return n === 1 ? { ...d, stockDisponible: v + dos } : { ...d, stockUbicacion2: v, stockDisponible: d.stockDisponible - dos + v };
+                        });
+                      }} />
+                  </div>
+                </div>
+              );
+            })}
+            <p className="flex items-baseline justify-between border-t pt-2 text-sm">
+              <span className="text-muted-foreground">Stock total (se suma solo)</span>
+              <strong className="text-base tabular-nums">{datos.stockDisponible}</strong>
+            </p>
+            <p className="text-[11px] text-muted-foreground">Cuando se usa una pieza se descuenta primero de la ubicación 1 y después de la 2. Las entradas van a la 1.</p>
+          </fieldset>
 
           <div className="space-y-1.5">
             <Label htmlFor="spDescripcion">Descripción / notas</Label>
@@ -472,14 +502,10 @@ export function PiezaStockFormDialog({
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="spProveedor">Proveedor</Label>
               <Input id="spProveedor" value={datos.proveedor} disabled={soloLecturaCatalogo} onChange={(e) => actualizar("proveedor", e.target.value)} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="spStockDisp">Stock disponible</Label>
-              <Input id="spStockDisp" type="number" min={0} step="1" value={datos.stockDisponible} disabled={soloLecturaCatalogo} onChange={(e) => actualizar("stockDisponible", parseInt(e.target.value) || 0)} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="spStockMin">Stock mínimo (alerta)</Label>

@@ -38,6 +38,9 @@ interface FilaStockPiezaSql {
   categoria: string | null;
   /** Dónde está guardada la pieza en el local (estantería, cajón…). */
   ubicacion?: string | null;
+  /** Segunda ubicación y cuántas de las unidades están allí; el resto está en la primera. stock_disponible es el total. */
+  ubicacion_2?: string | null;
+  stock_ubicacion_2?: number | null;
   activo: boolean | null;
 }
 
@@ -66,6 +69,8 @@ export interface StockPieza {
   proveedor: string;
   categoria: string;
   ubicacion: string;
+  ubicacion2: string;
+  stockUbicacion2: number;
   activo: boolean;
   stockBajo: boolean;
 }
@@ -81,6 +86,8 @@ export interface DatosStockPiezaForm {
   descripcion: string;
   categoria: string;
   ubicacion?: string;
+  ubicacion2?: string;
+  stockUbicacion2?: number;
   costeInterno: number;
   precioCliente: number;
   manoObra: number;
@@ -223,6 +230,8 @@ export function mapearStockPieza(row: FilaStockPiezaSql): StockPieza {
     proveedor: row.proveedor || "",
     categoria: row.categoria || "",
     ubicacion: row.ubicacion || "",
+    ubicacion2: row.ubicacion_2 || "",
+    stockUbicacion2: numero(row.stock_ubicacion_2),
     activo: row.activo !== false,
     stockBajo: stockMinimo > 0 && stockDisponible < stockMinimo,
   };
