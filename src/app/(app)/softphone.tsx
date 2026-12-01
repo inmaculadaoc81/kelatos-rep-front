@@ -21,7 +21,7 @@ export interface ResumenFinLlamada { llamadaId: string | null; contestada: boole
 /** `comercial`: número marcado a mano desde el panel Comercial (para que salga en su historial). */
 export interface OpcionesLlamada { telefono: string; comercial?: boolean; resguardo?: string; nombre?: string; contactoId?: number; alTerminar?: (r: ResumenFinLlamada) => void }
 interface Contexto { disponible: boolean; ocupado: boolean; llamar: (o: OpcionesLlamada) => Promise<void> }
-interface Motor { colgar: () => Promise<void>; silenciar: (silenciado: boolean) => Promise<void> }
+interface Motor { colgar: () => Promise<void>; silenciar: (silenciado: boolean) => Promise<void>; /** Envía una tecla del teclado (0-9, *, #) a la llamada, para menús de voz y contestadores. */ tecla: (t: string) => Promise<void> }
 interface RespuestaIniciar {
   id: string; modo: "sip" | "livekit";
   url?: string; token?: string;                                                   // livekit
@@ -60,6 +60,8 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
   const [mensaje, setMensaje] = useState("");
   const [segundos, setSegundos] = useState(0);
   const [silenciado, setSilenciado] = useState(false);
+  const [teclado, setTeclado] = useState(false);
+  const [marcadas, setMarcadas] = useState("");
 
   const motor = useRef<Motor | null>(null);
   const idLlamada = useRef<string | null>(null);
@@ -154,7 +156,7 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
         }
       }
     }
-    setFase("reposo"); setInfo(null); setMensaje(""); setSegundos(0); setSilenciado(false);
+    setFase("reposo"); setInfo(null); setMensaje(""); setSegundos(0); setSilenciado(false); setTeclado(false); setMarcadas("");
     idLlamada.current = null;
     const aviso2 = alTerminarRef.current; alTerminarRef.current = null;
     try { aviso2?.({ llamadaId: id, contestada: contestada.current, duracionSeg: duracion }); } catch { /* el aviso no debe romper el cierre */ }
@@ -197,6 +199,12 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
         try { await ua.stop(); } catch { /* ya parada */ }
       },
       silenciar: async (silenciar) => { if (pistaMic.current) pistaMic.current.enabled = !silenciar; },
+      tecla: async (t) => {
+        // Primero por el audio (tonos DTMF estándar); si la centralita no lo admite, por mensaje SIP INFO.
+        const sdh = inviter.sessionDescriptionHandler as unknown as { sendDtmf?: (t: string, o?: unknown) => boolean } | undefined;
+        if (sdh?.sendDtmf?.(t, { duration: 160, interToneGap: 70 })) return;
+        await inviter.info({ requestOptions: { body: { contentDisposition: "render", contentType: "application/dtmf-relay", content: `Signal=${t}\r\nDuration=160` } } });
+      },
     };
     inviter.stateChange.addListener((estado) => {
       if (estado === SessionState.Established) {
@@ -230,7 +238,9 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
   // ── Motor puente (LiveKit)
   const llamarLiveKit = useCallback(async (ini: RespuestaIniciar) => {
     const room = new Room({ audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-    motor.current = { colgar: async () => { await room.disconnect(); }, silenciar: async (silenciar) => { await room.localParticipant.setMicrophoneEnabled(!silenciar); } };
+    motor.current = { colgar: async () => { await room.disconnect(); }, silenciar: async (silenciar) => { await room.localParticipant.setMicrophoneEnabled(!silenciar); },
+      tecla: async (t) => { const codigo = t === "*" ? 10 : t === "#" ? 11 : Number(t); await room.localParticipant.publishDtmf(codigo, t); },
+    };
     room.on(RoomEvent.TrackSubscribed, (track: RemoteTrack, _pub, participante: RemoteParticipant) => {
       if (track.kind !== Track.Kind.Audio) return;
       const el = track.attach() as HTMLMediaElement;
@@ -258,7 +268,7 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
     if (fase !== "reposo") { toast.info("Ya hay una llamada en curso."); return; }
     const miTurno = ++turno.current;
     idLlamada.current = null;
-    terminada.current = false; contestada.current = false; esperaSeg.current = null; inicioMarcado.current = Date.now(); setSegundos(0); setSilenciado(false);
+    terminada.current = false; contestada.current = false; esperaSeg.current = null; inicioMarcado.current = Date.now(); setSegundos(0); setSilenciado(false); setTeclado(false); setMarcadas("");
     setInfo(o); setFase("conectando"); setMensaje("Conectando…");
     try {
       try { (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach((t) => t.stop()); }
@@ -289,6 +299,11 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
     setSilenciado(nuevo);
   }, [silenciado]);
 
+  const pulsar = useCallback(async (t: string) => {
+    setMarcadas((m) => (m + t).slice(-24));
+    try { await motor.current?.tecla(t); } catch (e) { console.error("No se pudo enviar la tecla", e); toast.error("No se pudo enviar la tecla " + t); }
+  }, []);
+
   useEffect(() => () => { limpiarTemporizadores(); void motor.current?.colgar(); }, [limpiarTemporizadores]);
 
   const valor = useMemo<Contexto>(() => ({ disponible, ocupado: fase !== "reposo", llamar }), [disponible, fase, llamar]);
@@ -312,7 +327,20 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
               Esta llamada se está grabando. Avisa al cliente: «Esta llamada puede ser grabada».
             </p>
           )}
+          {fase === "en_llamada" && teclado && (
+            <div className="mt-3 rounded-xl border bg-muted/30 p-2">
+              <div className="mb-2 h-6 truncate text-center text-base font-semibold tracking-widest tabular-nums" aria-live="polite">{marcadas || <span className="text-xs font-normal tracking-normal text-muted-foreground">Pulsa para marcar durante la llamada</span>}</div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"].map((t) => (
+                  <button key={t} type="button" onClick={() => void pulsar(t)} className="h-10 rounded-lg border bg-background text-lg font-semibold hover:bg-muted active:scale-95">{t}</button>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="mt-3 flex gap-2">
+            {fase === "en_llamada" && (
+              <button type="button" onClick={() => setTeclado((v) => !v)} aria-pressed={teclado} className={`rounded-lg border px-3 py-2 text-sm font-medium hover:bg-muted ${teclado ? "bg-muted" : ""}`}>Teclado</button>
+            )}
             <button type="button" onClick={alternarSilencio} disabled={fase === "terminando" || fase === "conectando"} className="flex-1 rounded-lg border px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50">
               {silenciado ? "Activar micro" : "Silenciar"}
             </button>
