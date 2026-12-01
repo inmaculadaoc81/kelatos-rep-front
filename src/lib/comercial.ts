@@ -81,6 +81,15 @@ export interface Contacto {
   no_llamar?: boolean;
 }
 
+/** Llamada hecha a un contacto, tal como sale en su ficha. */
+export interface LlamadaContacto {
+  id: string;
+  agente: string;
+  inicio: string;
+  duracion_seg: number | null;
+  estado: string;
+}
+
 export interface Gestion {
   id: string;
   tipo: string;

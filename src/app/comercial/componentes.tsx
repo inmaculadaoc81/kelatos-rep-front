@@ -12,8 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 import { useSoftphone, type ResumenFinLlamada } from "../(app)/softphone";
 import {
-  apiComercial, fechaHoraCorta, COLOR_ESTADO_CONTACTO, ETIQUETA_ESTADO_CONTACTO, ETIQUETA_RESULTADO,
-  ENLACE_CALCOM, type AgenteComercial, type Contacto, type Gestion, type Reunion, type ResultadoLlamada,
+  apiComercial, fechaHoraCorta, duracionCorta, ETIQUETA_LLAMADA, COLOR_ESTADO_CONTACTO, ETIQUETA_ESTADO_CONTACTO, ETIQUETA_RESULTADO,
+  ENLACE_CALCOM, type AgenteComercial, type Contacto, type Gestion, type LlamadaContacto, type Reunion, type ResultadoLlamada,
 } from "@/lib/comercial";
 import { useComercial } from "./contexto";
 import { CamposVenta, CorreoDialog, CorreosDelContacto, NoLlamarDialog, SeguimientoDialog } from "./ficha-extras";
@@ -230,7 +230,7 @@ function Dato({ etiqueta, valor, enlace }: { etiqueta: string; valor: string | n
 
 /** Ficha completa de un contacto: datos, botones de llamar, historial de gestiones y reuniones. */
 export function FichaContacto({ id, onCambio, onCerrar }: { id: string; onCambio?: () => void; onCerrar?: () => void }) {
-  const [datos, setDatos] = useState<{ contacto: Contacto; gestiones: Gestion[]; reuniones: Reunion[] } | null>(null);
+  const [datos, setDatos] = useState<{ contacto: Contacto; gestiones: Gestion[]; reuniones: Reunion[]; llamadas?: LlamadaContacto[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [recarga, setRecarga] = useState(0);
   const [registrando, setRegistrando] = useState<{ llamadaId?: string | null; contestada?: boolean } | null>(null);
@@ -238,7 +238,7 @@ export function FichaContacto({ id, onCambio, onCerrar }: { id: string; onCambio
 
   useEffect(() => {
     let vivo = true;
-    apiComercial<{ contacto: Contacto; gestiones: Gestion[]; reuniones: Reunion[] }>(`contactos/${id}`)
+    apiComercial<{ contacto: Contacto; gestiones: Gestion[]; reuniones: Reunion[]; llamadas?: LlamadaContacto[] }>(`contactos/${id}`)
       .then((d) => { if (vivo) setDatos(d); })
       .catch((e) => { if (vivo) setError(e instanceof Error ? e.message : "No se pudo cargar"); });
     return () => { vivo = false; };
@@ -251,13 +251,22 @@ export function FichaContacto({ id, onCambio, onCerrar }: { id: string; onCambio
   if (!datos) return <div className="space-y-2"><Skeleton className="h-6 w-2/3" /><Skeleton className="h-32 w-full" /></div>;
   const c = datos.contacto;
   const cambiado = () => { setRecarga((n) => n + 1); onCambio?.(); };
+  const llamadas = datos.llamadas ?? [];
+  const intentos = Math.max(c.intentos, llamadas.length);
+  // El historial junta lo anotado a mano con las llamadas que todavía no tienen resultado.
+  const conResultado = new Set(datos.gestiones.map((g) => String(g.llamada_id)));
+  const historial = [
+    ...datos.gestiones.map((g) => ({ cuando: g.creada_en, gestion: g, llamada: llamadas.find((l) => String(l.id) === String(g.llamada_id)) })),
+    ...llamadas.filter((l) => !conResultado.has(String(l.id))).map((l) => ({ cuando: l.inicio, gestion: undefined, llamada: l })),
+  ].sort((a, b) => Date.parse(b.cuando) - Date.parse(a.cuando));
+  const textoLlamada = (l: LlamadaContacto) => `${ETIQUETA_LLAMADA[l.estado] || l.estado}${l.duracion_seg ? ` · ${duracionCorta(l.duracion_seg)}` : ""}`;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="text-lg font-semibold">{c.empresa}</h3>
-          <div className="mt-1 flex flex-wrap items-center gap-2"><InsigniaEstado estado={c.estado} /><span className="text-xs text-muted-foreground">Lista: {c.lista} · {c.intentos} {c.intentos === 1 ? "intento" : "intentos"}</span></div>
+          <div className="mt-1 flex flex-wrap items-center gap-2"><InsigniaEstado estado={c.estado} /><span className="text-xs text-muted-foreground">Lista: {c.lista} · {intentos} {intentos === 1 ? "intento" : "intentos"}</span></div>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => llamar(c)} disabled={ocupado || c.no_llamar} className="gap-1.5"><Call className="size-4" /> Llamar</Button>
@@ -311,19 +320,26 @@ export function FichaContacto({ id, onCambio, onCerrar }: { id: string; onCambio
 
       <div>
         <h4 className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-primary"><Clock className="size-4" /> Historial</h4>
-        {datos.gestiones.length === 0 ? (
+        {historial.length === 0 ? (
           <p className="rounded-xl border border-dashed p-3 text-sm text-muted-foreground">Todavía no se ha trabajado este contacto.</p>
         ) : (
           <ul className="space-y-1.5">
-            {datos.gestiones.map((g) => (
-              <li key={g.id} className="rounded-lg border px-3 py-2 text-sm">
+            {historial.map(({ cuando, gestion: g, llamada: l }) => (
+              <li key={g ? `g${g.id}` : `l${l!.id}`} className="rounded-lg border px-3 py-2 text-sm">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  <span className="tabular-nums">{fechaHoraCorta(g.creada_en)}</span>
-                  <span>{g.agente}</span>
-                  {g.resultado && <span className="rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary">{ETIQUETA_RESULTADO[g.resultado] || g.resultado}</span>}
+                  <span className="tabular-nums">{fechaHoraCorta(cuando)}</span>
+                  <span>{g ? g.agente : l!.agente}</span>
+                  {g?.resultado && <span className="rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary">{ETIQUETA_RESULTADO[g.resultado] || g.resultado}</span>}
                 </div>
-                {g.nota && <p className="mt-1 whitespace-pre-wrap">{g.nota}</p>}
-                {g.proxima_llamada && <p className="mt-0.5 text-xs text-muted-foreground">Volver a llamar: {fechaHoraCorta(g.proxima_llamada)}</p>}
+                {l && <p className="mt-1 flex items-center gap-1.5"><Call className="size-3.5 shrink-0 text-muted-foreground" /> Llamada: {textoLlamada(l)}</p>}
+                {!g && l && l.estado !== "en_curso" && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                    <span className="text-xs text-amber-700 dark:text-amber-400">Falta anotar el resultado</span>
+                    <Button variant="outline" size="sm" onClick={() => setRegistrando({ llamadaId: String(l.id), contestada: l.estado === "contestada" })}>Anotar resultado</Button>
+                  </div>
+                )}
+                {g?.nota && <p className="mt-1 whitespace-pre-wrap">{g.nota}</p>}
+                {g?.proxima_llamada && <p className="mt-0.5 text-xs text-muted-foreground">Volver a llamar: {fechaHoraCorta(g.proxima_llamada)}</p>}
               </li>
             ))}
           </ul>
