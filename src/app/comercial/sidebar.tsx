@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import type { Session } from "next-auth";
 import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarTrigger } from "@/components/ui/sidebar";
 import { ItemDirecto, type ItemNavegacionBase } from "@/components/sidebar-grupo-colapsable";
-import { Category, Clock, Calendar, DocumentText, Profile2User, Chart, DocumentUpload, SearchNormal1, Global, Money, Setting2 } from "@/lib/icons";
+import { Category, Clock, Calendar, DocumentText, Profile2User, Chart, DocumentUpload, SearchNormal1, Global, Money, Setting2, Sms } from "@/lib/icons";
 import { NavUser } from "../(app)/nav-user";
 
 const HOY: ItemNavegacionBase = { label: "Hoy", href: "/comercial", icon: Category, exacto: true };
@@ -15,6 +15,7 @@ const HISTORIAL: ItemNavegacionBase = { label: "Mis llamadas", href: "/comercial
 const ESTADISTICAS: ItemNavegacionBase = { label: "Estadísticas", href: "/comercial/estadisticas", icon: Chart };
 const REUNIONES: ItemNavegacionBase = { label: "Reuniones Cal.com", href: "/comercial/reuniones", icon: Calendar, exacto: true };
 const REUNIONES_CONTACTOS: ItemNavegacionBase = { label: "Reuniones de contactos", href: "/comercial/reuniones-contactos", icon: Profile2User };
+const CORREO: ItemNavegacionBase = { label: "Correo", href: "/comercial/correo", icon: Sms };
 const GUION: ItemNavegacionBase = { label: "Mi guion de llamada", href: "/comercial/guion", icon: DocumentText };
 const RECURSOS: ItemNavegacionBase = { label: "Mis recursos", href: "/comercial/recursos", icon: Global };
 const VENTAS: ItemNavegacionBase = { label: "Ventas y comisión", href: "/comercial/ventas", icon: Money };
@@ -50,6 +51,7 @@ export function ComercialSidebar({ session, admin }: { session: Session | null; 
               <ItemDirecto item={HISTORIAL} pathname={pathname} />
               <ItemDirecto item={REUNIONES} pathname={pathname} />
               <ItemDirecto item={REUNIONES_CONTACTOS} pathname={pathname} />
+              <ItemDirecto item={CORREO} pathname={pathname} />
               <ItemDirecto item={VENTAS} pathname={pathname} />
               <ItemDirecto item={ESTADISTICAS} pathname={pathname} />
               <ItemDirecto item={GUION} pathname={pathname} />

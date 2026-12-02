@@ -35,6 +35,8 @@ const REGLAS: Regla[] = [
   { metodo: "POST", patron: /^contactos\/\d+\/seguimiento$/, admin: false },
   { metodo: "GET", patron: /^contactos\/\d+\/correos$/, admin: false },
   { metodo: "POST", patron: /^contactos\/\d+\/correo$/, admin: false },
+  { metodo: "GET", patron: /^correo\/bandeja$/, admin: false },
+  { metodo: "GET", patron: /^correo\/mensajes\/\d+$/, admin: false },
   { metodo: "GET", patron: /^correo\/plantillas$/, admin: false },
   { metodo: "PUT", patron: /^correo\/plantillas$/, admin: true },
   { metodo: "POST", patron: /^no-llamar$/, admin: false },
