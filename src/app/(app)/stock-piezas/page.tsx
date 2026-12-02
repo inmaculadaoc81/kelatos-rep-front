@@ -25,6 +25,7 @@ import { PiezaStockFormDialog } from "./pieza-stock-form-dialog";
 import { ResumenStock } from "./resumen-stock";
 import { PasarAStockDialog, CAT_RESERVADA, CAT_DEVOLUCION } from "./pasar-a-stock-dialog";
 import { CompatibilidadDialog } from "./panel-compatibilidad";
+import { ConsolidarDialog } from "./consolidar-dialog";
 import { BuscadorCompatibilidad, useBusquedaCompatibilidad } from "./buscador-compatibilidad";
 import { NIVELES } from "@/lib/compatibilidad";
 
@@ -33,6 +34,34 @@ function euros(n: number): string {
 }
 
 const sinAcentos = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
+
+const PALABRAS_VACIAS = new Set(["de", "para", "con", "la", "el", "y", "compatible", "repuesto", "original", "dyson", "bateria", "reemplazo", "nuevo", "nueva"]);
+function palabrasDe(p: StockPieza): Set<string> {
+  return new Set(sinAcentos(p.nombreInternoProveedor || p.nombre || "").replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w.length > 1 && !PALABRAS_VACIAS.has(w)));
+}
+
+/** Piezas que parecen la misma (mismo tipo, mismo coste y nombres muy parecidos): solo una ayuda para detectarlas, la persona decide. */
+function detectarRepetidas(piezas: StockPieza[]): Map<string, { refs: string[]; n: number }> {
+  const aptas = piezas.filter((p) => p.stockDisponible >= 0 && p.categoria !== CAT_RESERVADA && p.categoria !== CAT_DEVOLUCION && p.costeInterno > 0);
+  const palabras = aptas.map(palabrasDe);
+  const padre = aptas.map((_, i) => i);
+  const raiz = (i: number): number => (padre[i] === i ? i : (padre[i] = raiz(padre[i])));
+  for (let i = 0; i < aptas.length; i++) {
+    for (let j = i + 1; j < aptas.length; j++) {
+      if (aptas[i].categoria !== aptas[j].categoria || Math.abs(aptas[i].costeInterno - aptas[j].costeInterno) > 0.01) continue;
+      const a = palabras[i], b = palabras[j];
+      if (a.size < 2 || b.size < 2) continue;
+      let comunes = 0;
+      a.forEach((w) => { if (b.has(w)) comunes++; });
+      if (comunes / (a.size + b.size - comunes) >= 0.6) padre[raiz(i)] = raiz(j);
+    }
+  }
+  const grupos = new Map<number, string[]>();
+  aptas.forEach((p, i) => { const r = raiz(i); grupos.set(r, [...(grupos.get(r) || []), p.referencia]); });
+  const salida = new Map<string, { refs: string[]; n: number }>();
+  grupos.forEach((refs) => { if (refs.length >= 2) refs.forEach((ref) => salida.set(ref, { refs, n: refs.length })); });
+  return salida;
+}
 
 export default function StockPiezasPage() {
   const [piezas, setPiezas] = useState<StockPieza[]>([]);
@@ -67,6 +96,9 @@ export default function StockPiezasPage() {
   const [editando, setEditando] = useState<StockPieza | null>(null);
   const puedeCrearPiezas = usePuedeCrearPiezas();
   const puedeEditarPiezas = usePuedeEditarPiezas();
+  const [seleccion, setSeleccion] = useState<Set<string>>(new Set());
+  const [soloRepetidas, setSoloRepetidas] = useState(false);
+  const [juntando, setJuntando] = useState(false);
 
   async function cargar() {
     setCargando(true);
@@ -92,8 +124,13 @@ export default function StockPiezasPage() {
     return Array.from(set).sort();
   }, [piezas]);
 
+  const repetidas = useMemo(() => detectarRepetidas(piezas), [piezas]);
+  const seleccionadas = useMemo(() => piezas.filter((p) => seleccion.has(p.referencia)), [piezas, seleccion]);
+  const alternarSeleccion = (ref: string) => setSeleccion((s) => { const n = new Set(s); if (n.has(ref)) n.delete(ref); else n.add(ref); return n; });
+
   const filtradas = useMemo(() => {
     let lista = piezas;
+    if (soloRepetidas) lista = lista.filter((p) => repetidas.has(p.referencia));
     if (soloBajo) lista = lista.filter((p) => p.stockBajo);
     if (categoria) lista = lista.filter((p) => p.categoria === categoria);
     // Cada palabra escrita debe aparecer en algún campo de la pieza (incluida la categoría, que suele llevar la marca:
@@ -113,7 +150,7 @@ export default function StockPiezasPage() {
       lista = lista.filter((p) => orden.has(p.referencia)).sort((a, b) => orden.get(a.referencia)! - orden.get(b.referencia)!);
     }
     return lista;
-  }, [piezas, busqueda, categoria, soloBajo, compat.resultados]);
+  }, [piezas, busqueda, categoria, soloBajo, soloRepetidas, repetidas, compat.resultados]);
 
   return (
     <div className="p-6">
@@ -171,15 +208,33 @@ export default function StockPiezasPage() {
           <Checkbox checked={soloBajo} onCheckedChange={(v) => setSoloBajo(v === true)} />
           Solo stock bajo
         </label>
+        {puedeEditarPiezas && repetidas.size > 0 && (
+          <label className="flex cursor-pointer items-center gap-2 text-sm" title="Piezas que parecen la misma, creadas varias veces (mismo tipo, mismo coste y nombres muy parecidos)">
+            <Checkbox checked={soloRepetidas} onCheckedChange={(v) => setSoloRepetidas(v === true)} />
+            Posibles repetidas <span className="rounded bg-amber-500/15 px-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">{repetidas.size}</span>
+          </label>
+        )}
         {!cargando && <span className="ml-auto text-sm text-muted-foreground">{filtradas.length} de {piezas.length} piezas</span>}
       </div>
 
       <BuscadorCompatibilidad compat={compat} encontradas={filtradas.length} />
 
+      {puedeEditarPiezas && seleccion.size > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm">
+          <span><strong>{seleccion.size}</strong> pieza{seleccion.size !== 1 ? "s" : ""} seleccionada{seleccion.size !== 1 ? "s" : ""}</span>
+          <Button size="sm" className="gap-1.5" disabled={seleccion.size < 2} onClick={() => setJuntando(true)} title="Junta las piezas seleccionadas en una sola: suma el stock y conserva los nombres de proveedor">
+            Juntar en una
+          </Button>
+          {seleccion.size < 2 && <span className="text-xs text-muted-foreground">Marca al menos otra pieza que sea la misma.</span>}
+          <Button size="sm" variant="ghost" onClick={() => setSeleccion(new Set())}>Quitar selección</Button>
+        </div>
+      )}
+
       <div className="overflow-x-auto rounded-lg border bg-card">
         <Table>
           <TableHeader>
             <TableRow>
+              {puedeEditarPiezas && <TableHead className="w-8" aria-label="Seleccionar" />}
               <TableHead>Ref.</TableHead>
               <TableHead>Nombre</TableHead>
               <TableHead className="text-right">Coste</TableHead>
@@ -206,7 +261,7 @@ export default function StockPiezasPage() {
 
             {!cargando && filtradas.length === 0 && (
               <TableRow>
-                <TableCell colSpan={10} className="py-8 text-center text-muted-foreground">
+                <TableCell colSpan={11} className="py-8 text-center text-muted-foreground">
                   Sin resultados
                 </TableCell>
               </TableRow>
@@ -214,7 +269,12 @@ export default function StockPiezasPage() {
 
             {!cargando &&
               filtradas.map((p) => (
-                <TableRow key={p.referencia}>
+                <TableRow key={p.referencia} className={seleccion.has(p.referencia) ? "bg-primary/5" : undefined}>
+                  {puedeEditarPiezas && (
+                    <TableCell className="w-8 py-1">
+                      <Checkbox checked={seleccion.has(p.referencia)} onCheckedChange={() => alternarSeleccion(p.referencia)} aria-label={`Seleccionar ${p.referencia}`} />
+                    </TableCell>
+                  )}
                   <TableCell className="py-1">
                     <Badge variant="outline" className="font-mono">{p.referencia}</Badge>
                   </TableCell>
@@ -234,6 +294,11 @@ export default function StockPiezasPage() {
                           )}
                           <button type="button" onClick={() => setViendoCompat({ referencia: p.referencia, nombre: nombreVisible })} title="Ver equipos compatibles" className={`max-w-[65%] shrink-0 cursor-pointer truncate text-left font-medium hover:text-primary hover:underline ${p.nombre ? "" : "text-amber-600 dark:text-amber-400"}`}>{nombreVisible}</button>
                           {p.categoria && <span className="shrink-0 rounded bg-muted px-1.5 text-[10px] font-medium text-muted-foreground">{p.categoria}</span>}
+                          {puedeEditarPiezas && repetidas.get(p.referencia) && (
+                            <button type="button" className="shrink-0 cursor-pointer rounded bg-amber-500/15 px-1.5 text-[10px] font-medium text-amber-700 hover:bg-amber-500/25 dark:text-amber-300" title="Parece la misma pieza que otras: clic para seleccionarlas todas y poder juntarlas" onClick={() => setSeleccion(new Set(repetidas.get(p.referencia)!.refs))}>
+                              Repetida ×{repetidas.get(p.referencia)!.n}
+                            </button>
+                          )}
                           {p.categoria === CAT_RESERVADA && p.stockDisponible > 0 && <span className="shrink-0 rounded bg-amber-500/15 px-1.5 text-[10px] font-medium text-amber-700 dark:text-amber-300" title="Está en el almacén pero reservada para una reparación: no está disponible para otras">Reservada · no disponible</span>}
                           {p.categoria === CAT_DEVOLUCION && <span className="shrink-0 rounded bg-red-500/15 px-1.5 text-[10px] font-medium text-red-700 dark:text-red-300" title="En devolución al proveedor: no está disponible">En devolución · no disponible</span>}
                           {unicos.length > 0 && <span className="min-w-0 truncate text-xs text-muted-foreground">{unicos.join(" · ")}</span>}
@@ -326,6 +391,8 @@ export default function StockPiezasPage() {
           </TableBody>
         </Table>
       </div>
+
+      <ConsolidarDialog piezas={seleccionadas} open={juntando} onOpenChange={setJuntando} onHecho={() => { setSeleccion(new Set()); setSoloRepetidas(false); cargar(); }} />
 
       <PasarAStockDialog pieza={pasandoAStock} categorias={categorias} onOpenChange={(o) => { if (!o) setPasandoAStock(null); }} onHecho={cargar} />
 
