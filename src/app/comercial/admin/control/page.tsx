@@ -22,7 +22,9 @@ const haceDias = (n: number) => new Date(Date.parse(hoyMadrid() + "T12:00:00Z") 
 const hora = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" }) : "—");
 const diaLargo = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("es-ES", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
 
+/** Columnas del Excel (completas). En pantalla se juntan Primera y Última en «Horario» para que la tabla quepa sin desplazarse. */
 const COLUMNAS = ["Día", "Primera", "Última", "Llamadas", "Contestadas", "Tiempo hablado", "Menos de 15 s", "1 min o más", "Interesados", "Reuniones", "Ventas", "Sin resultado", "Sin ficha"];
+const COLUMNAS_PANTALLA = ["Día", "Horario", "Llamadas", "Contestadas", "Hablado", "< 15 s", "≥ 1 min", "Interesados", "Reuniones", "Ventas", "Sin resultado", "Sin ficha"];
 
 /** Lo que hizo un agente cada día. Solo administradores (lo exigen el layout y el proxy); el audio y el texto, solo superadmins. */
 export default function ControlDiarioPage() {
@@ -102,14 +104,31 @@ export default function ControlDiarioPage() {
       {respuesta?.error && !cargando && <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">{respuesta.error}</div>}
       {agentes !== null && agentes.length === 0 && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">No hay agentes dados de alta.</p>}
 
+      {dias.length > 0 && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[
+            { t: "Llamadas", v: suma("llamadas"), n: `${suma("contestadas")} contestadas` },
+            { t: "Tiempo hablado", v: tiempoHablado(suma("segundos")), n: `${suma("largas")} de 1 min o más` },
+            { t: "Sin resultado anotado", v: suma("sin_resultado"), n: suma("sin_resultado") > 0 ? "falta anotarlas" : "todo anotado", aviso: suma("sin_resultado") > 0 },
+            { t: "Interesados / reuniones", v: `${suma("interesados")} / ${suma("reuniones")}`, n: `${suma("ventas")} ventas` },
+          ].map((k) => (
+            <div key={k.t} className="rounded-xl border bg-card px-3.5 py-2.5 shadow-sm">
+              <div className="text-xs text-muted-foreground">{k.t}</div>
+              <div className={cn("text-2xl font-semibold tabular-nums", k.aviso && "text-amber-700 dark:text-amber-400")}>{k.v}</div>
+              <div className="text-xs text-muted-foreground">{k.n}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="overflow-x-auto rounded-xl border bg-card shadow-sm">
         <Table>
           <TableHeader>
-            <TableRow>{COLUMNAS.map((c, i) => <TableHead key={c} className={cn("whitespace-nowrap text-xs", i > 0 && "text-right")}>{c}</TableHead>)}</TableRow>
+            <TableRow>{COLUMNAS_PANTALLA.map((c, i) => <TableHead key={c} className={cn("whitespace-nowrap px-2 text-xs", i > 0 && "text-right")}>{c}</TableHead>)}</TableRow>
           </TableHeader>
           <TableBody>
-            {cargando && Array.from({ length: 4 }).map((_, i) => <TableRow key={i}>{COLUMNAS.map((c) => <TableCell key={c}><Skeleton className="h-4 w-full" /></TableCell>)}</TableRow>)}
-            {!cargando && agente && dias.length === 0 && <TableRow><TableCell colSpan={COLUMNAS.length} className="py-10 text-center text-muted-foreground">No hay actividad registrada en esas fechas.</TableCell></TableRow>}
+            {cargando && Array.from({ length: 4 }).map((_, i) => <TableRow key={i}>{COLUMNAS_PANTALLA.map((c) => <TableCell key={c}><Skeleton className="h-4 w-full" /></TableCell>)}</TableRow>)}
+            {!cargando && agente && dias.length === 0 && <TableRow><TableCell colSpan={COLUMNAS_PANTALLA.length} className="py-10 text-center text-muted-foreground">No hay actividad registrada en esas fechas.</TableCell></TableRow>}
             {dias.map((d) => (
               <Fragment key={d.dia}>
                 <TableRow className="cursor-pointer hover:bg-muted/40" onClick={() => setAbierto((a) => (a === d.dia ? "" : d.dia))}>
@@ -118,24 +137,24 @@ export default function ControlDiarioPage() {
                       <ArrowDown2 className={cn("size-3.5 transition-transform", abierto !== d.dia && "-rotate-90")} /> {diaLargo(d.dia)}
                     </button>
                   </TableCell>
-                  {[hora(d.primera), hora(d.ultima), d.llamadas, d.contestadas, tiempoHablado(d.segundos), d.cortas, d.largas, d.interesados, d.reuniones, d.ventas].map((v, i) => (
-                    <TableCell key={i} className="whitespace-nowrap text-right text-sm tabular-nums">{v}</TableCell>
+                  {[`${hora(d.primera)}–${hora(d.ultima)}`, d.llamadas, d.contestadas, tiempoHablado(d.segundos), d.cortas, d.largas, d.interesados, d.reuniones, d.ventas].map((v, i) => (
+                    <TableCell key={i} className="whitespace-nowrap px-2 text-right text-sm tabular-nums">{v}</TableCell>
                   ))}
-                  <TableCell className={cn("text-right text-sm tabular-nums", d.sin_resultado > 0 && "font-semibold text-amber-700 dark:text-amber-400")}>{d.sin_resultado}</TableCell>
-                  <TableCell className="text-right text-sm tabular-nums">{d.sin_ficha}</TableCell>
+                  <TableCell className={cn("px-2 text-right text-sm tabular-nums", d.sin_resultado > 0 && "font-semibold text-amber-700 dark:text-amber-400")}>{d.sin_resultado}</TableCell>
+                  <TableCell className="px-2 text-right text-sm tabular-nums">{d.sin_ficha}</TableCell>
                 </TableRow>
                 {abierto === d.dia && (
                   <TableRow className="hover:bg-transparent">
-                    <TableCell colSpan={COLUMNAS.length} className="bg-muted/20 p-3"><LlamadasDelDia agente={agente} dia={d.dia} /></TableCell>
+                    <TableCell colSpan={COLUMNAS_PANTALLA.length} className="bg-muted/20 p-3"><LlamadasDelDia agente={agente} dia={d.dia} /></TableCell>
                   </TableRow>
                 )}
               </Fragment>
             ))}
             {dias.length > 1 && (
               <TableRow className="border-t-2 font-semibold hover:bg-transparent">
-                <TableCell className="text-sm">Total</TableCell><TableCell /><TableCell />
+                <TableCell className="px-2 text-sm">Total</TableCell><TableCell />
                 {[suma("llamadas"), suma("contestadas"), tiempoHablado(suma("segundos")), suma("cortas"), suma("largas"), suma("interesados"), suma("reuniones"), suma("ventas"), suma("sin_resultado"), suma("sin_ficha")].map((v, i) => (
-                  <TableCell key={i} className="text-right text-sm tabular-nums">{v}</TableCell>
+                  <TableCell key={i} className="px-2 text-right text-sm tabular-nums">{v}</TableCell>
                 ))}
               </TableRow>
             )}
@@ -177,17 +196,17 @@ function LlamadasDelDia({ agente, dia }: { agente: string; dia: string }) {
       {lista.map((l) => (
         <li key={l.id} className="rounded-lg border bg-card px-3 py-2 text-sm">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="font-medium tabular-nums">{hora(l.inicio)}</span>
-            <span className="min-w-0">{l.empresa || <span className="text-muted-foreground">Sin ficha</span>} <span className="text-muted-foreground tabular-nums">· {l.telefono}</span></span>
+            {superadmin && (
+              <Button variant={escuchando === String(l.id) ? "default" : "outline"} size="sm" className="h-7 w-32 shrink-0 text-xs" aria-expanded={escuchando === String(l.id)} onClick={() => setEscuchando((x) => (x === String(l.id) ? "" : String(l.id)))}>
+                {escuchando === String(l.id) ? "Cerrar" : "Escuchar y leer"}
+              </Button>
+            )}
+            <span className="w-12 shrink-0 font-medium tabular-nums">{hora(l.inicio)}</span>
+            <span className="min-w-0 flex-1 basis-56">{l.empresa || <span className="text-muted-foreground">Sin ficha</span>} <span className="text-muted-foreground tabular-nums">· {l.telefono}</span></span>
             <span className="text-muted-foreground">{ETIQUETA_LLAMADA[l.estado] || l.estado}{l.duracion_seg ? ` · ${duracionCorta(l.duracion_seg)}` : ""}</span>
             {l.resultado
               ? <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">{ETIQUETA_RESULTADO[l.resultado] || l.resultado}</span>
               : <span className="text-xs text-amber-700 dark:text-amber-400">Sin resultado</span>}
-            {superadmin && (
-              <Button variant="outline" size="sm" className="ml-auto h-7 text-xs" aria-expanded={escuchando === String(l.id)} onClick={() => setEscuchando((x) => (x === String(l.id) ? "" : String(l.id)))}>
-                {escuchando === String(l.id) ? "Cerrar" : "Escuchar y leer"}
-              </Button>
-            )}
           </div>
           {l.nota && <p className="mt-1 text-muted-foreground">{l.nota}</p>}
           {superadmin && escuchando === String(l.id) && <div className="mt-2 max-w-3xl border-t pt-2"><DetalleLlamadaContenido id={String(l.id)} /></div>}
