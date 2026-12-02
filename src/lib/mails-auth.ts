@@ -18,13 +18,21 @@ import { tienePermiso } from "@/lib/permisos";
  * Nunca son superadmin por esta vía, así que soloSuperadmin() ya las bloquea
  * igual que a cualquier cuenta sin ese privilegio.
  */
+/** Buzón de las cuentas comerciales (el mismo desde el que escriben a los contactos). */
+export const BUZON_COMERCIAL_EMAIL = "soporte@automatizacionesn8n.com";
+
 export async function accesoMails(): Promise<
-  { ok: true; email: string; buzonEmail: string; superadmin: boolean; accesoCompleto: boolean } | { ok: false; respuesta: NextResponse }
+  { ok: true; email: string; buzonEmail: string; superadmin: boolean; accesoCompleto: boolean; comercial: boolean } | { ok: false; respuesta: NextResponse }
 > {
   const session = await auth();
   const email = session?.user?.email?.toLowerCase() || "";
   const superadmin = esSuperadmin(email);
   const accesoCompletoAntes = !!session?.user?.accesoCompleto;
+  // Agente comercial (no administrador): su correo es el buzón de Comercial, y solo ese. Puede leer, redactar y responder, pero el servidor
+  // le niega archivar, spam, ofertas y papelera (ver /api/mails/mensajes/accion). El proxy solo le deja pasar a las rutas de mensajes.
+  if (email && session?.user?.comercial && session.user.role !== "admin" && !superadmin) {
+    return { ok: true, email, buzonEmail: BUZON_COMERCIAL_EMAIL, superadmin: false, accesoCompleto: true, comercial: true };
+  }
   // «Gestión MAILS» (mails.ver) deja entrar; «Gestión MAILS completa» (mails.administrar) quita la vista recortada del mostrador.
   const puede = await tienePermiso(email, "mails.ver", session?.user?.role === "admin" || superadmin || accesoCompletoAntes);
   if (!email || !puede) {
@@ -34,7 +42,7 @@ export async function accesoMails(): Promise<
   // `email` sigue siendo el suyo (quién hace cada acción); `buzonEmail` decide qué buzón ven.
   const accesoCompleto = !(await tienePermiso(email, "mails.administrar", !accesoCompletoAntes));
   const buzonEmail = accesoCompleto && !superadmin && aterrizaEnFichaje(email) ? "soporte@kelatos.com" : email;
-  return { ok: true, email, buzonEmail, superadmin, accesoCompleto };
+  return { ok: true, email, buzonEmail, superadmin, accesoCompleto, comercial: false };
 }
 
 export function soloSuperadmin(a: { superadmin: boolean }): NextResponse | null {
@@ -50,10 +58,10 @@ export function soloSuperadmin(a: { superadmin: boolean }): NextResponse | null 
  * Hoy no existe ningún buzón con el email de soporte@kelatos.com, así que
  * esa cuenta ve una lista vacía hasta que se configure.
  */
-export async function buzonesPropios(a: { email: string; buzonEmail?: string; accesoCompleto: boolean }): Promise<number[] | null> {
+export async function buzonesPropios(a: { email: string; buzonEmail?: string; accesoCompleto: boolean; comercial?: boolean }): Promise<number[] | null> {
   if (!a.accesoCompleto) return null;
   try {
-    const data = await kelatosApiGet<{ ok: boolean; buzones: Buzon[] }>("/v1/mails/buzones");
+    const data = await kelatosApiGet<{ ok: boolean; buzones: Buzon[] }>("/v1/mails/buzones", a.comercial ? { todos: "1" } : undefined);
     return data.buzones.filter((b) => b.email.toLowerCase() === (a.buzonEmail ?? a.email)).map((b) => b.id);
   } catch {
     return [];
@@ -64,8 +72,8 @@ export async function buzonesPropios(a: { email: string; buzonEmail?: string; ac
     reparaciones (petición del usuario, 2026-11-04): nunca los automáticos ni los de prospección. */
 const BUZON_ENVIADOS_VISIBLES_EMAIL = "automatizacion@desarrolladorpowerautomate.com";
 
-export async function buzonesEnviadosVisibles(a: { accesoCompleto: boolean }): Promise<number[]> {
-  if (!a.accesoCompleto) return [];
+export async function buzonesEnviadosVisibles(a: { accesoCompleto: boolean; comercial?: boolean }): Promise<number[]> {
+  if (!a.accesoCompleto || a.comercial) return [];
   try {
     const data = await kelatosApiGet<{ ok: boolean; buzones: Buzon[] }>("/v1/mails/buzones");
     return data.buzones.filter((b) => b.email.toLowerCase() === BUZON_ENVIADOS_VISIBLES_EMAIL).map((b) => b.id);

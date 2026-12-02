@@ -38,7 +38,8 @@ export default auth(async (req) => {
     !esSuperadmin(req.auth.user.email)
   ) {
     const ruta = req.nextUrl.pathname;
-    const permitida = ruta === "/comercial" || ruta.startsWith("/comercial/") || ruta.startsWith("/api/comercial/") || ruta.startsWith("/api/telefonia/");
+    const permitida = ruta === "/comercial" || ruta.startsWith("/comercial/") || ruta.startsWith("/api/comercial/") || ruta.startsWith("/api/telefonia/") ||
+      /^\/api\/mails\/(mensajes|adjuntos|imagen|imagen-token|buzones)(\/|$)/.test(ruta);
     // Si además está dado de alta para fichar, tiene su fichaje como cualquier empleado (con su buzón y el chat interno), nunca el panel de Asistencia.
     // Al entrar cae en el fichaje. Petición del usuario, 2026-11-30.
     const ficha = req.auth.user.asistenciaEmpleadoId != null;

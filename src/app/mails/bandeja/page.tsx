@@ -33,6 +33,8 @@ const CARPETAS: { vista: Vista; etiqueta: string; icono: typeof Sms; contador: k
   { vista: "papelera", etiqueta: "Papelera", icono: Trash, contador: "papelera", color: "from-zinc-500 to-zinc-600" },
 ];
 
+const CARPETAS_OCULTAS_COMERCIAL: Vista[] = ["archivo", "compras", "ofertas", "spam", "papelera"];
+
 const BORRADOR_VACIO: BorradorCorreo = { buzonId: null, para: "", cc: "", asunto: "", texto: "", respondeA: null };
 
 /** Prepara la respuesta a un correo recibido: destinatario, "Re:" y el original citado. */
@@ -96,6 +98,8 @@ export default function CentroMailsPage() {
   // Enviar/responder: superadmin, o una cuenta accesoCompleto dentro de su
   // propio buzón (el backend lo vuelve a comprobar en ambos casos).
   const [puedeEnviar, setPuedeEnviar] = useState(false);
+  // Cuenta de Comercial: ve solo el buzón de Comercial; puede leer, redactar y responder, pero no archivar, marcar spam/ofertas ni usar la papelera.
+  const [comercial, setComercial] = useState(false);
   const [redactar, setRedactar] = useState<{ abierto: boolean; n: number; borrador: BorradorCorreo }>({ abierto: false, n: 0, borrador: BORRADOR_VACIO });
   const [listo, setListo] = useState(false); // los filtros de la URL ya se leyeron
   const [buzonSel, setBuzonSel] = useState<number | null>(null);
@@ -162,6 +166,7 @@ export default function CentroMailsPage() {
       if (data.ok) {
         setBuzones(data.buzones as Buzon[]);
         setPuedeEnviar(!!data.puedeEnviar);
+        setComercial(!!data.comercial);
       }
     } catch {
       /* la lista de buzones es secundaria: el centro sigue funcionando */
@@ -515,7 +520,7 @@ export default function CentroMailsPage() {
         {/* Carpetas y buzones */}
         <div className={`space-y-3 ${enPestana ? "hidden" : ""}`}>
           <div className="rounded-lg border bg-card p-1">
-            {CARPETAS.map((c) => {
+            {CARPETAS.filter((c) => !comercial || !CARPETAS_OCULTAS_COMERCIAL.includes(c.vista)).map((c) => {
               const Icono = c.icono;
               const activa = vista === c.vista && !soloSinLeer;
               const n = contadores[c.contador];
@@ -673,11 +678,13 @@ export default function CentroMailsPage() {
                 {marcados.size > 0 && <button type="button" className="text-muted-foreground underline-offset-2 hover:underline" onClick={() => setMarcados(new Set())}>Quitar marcas</button>}
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
+                {!comercial && (
                 <Button size="sm" variant="outline" className="h-7 gap-1 border-orange-400 text-orange-700 hover:bg-orange-50" disabled={!marcados.size || aplicandoMasivo}
                   onClick={() => accionMasiva(vista === "spam" ? "no_spam" : "spam", vista === "spam" ? "Devueltos a la bandeja (no son spam)" : "Marcados como spam")}>
                   <Danger className="size-3.5" /> {vista === "spam" ? "No es spam" : "Marcar como spam"}
                 </Button>
-                {vista !== "papelera" && (
+                )}
+                {vista !== "papelera" && !comercial && (
                   <Button size="sm" variant="outline" className="h-7 gap-1" disabled={!marcados.size || aplicandoMasivo}
                     onClick={() => accionMasiva(vista === "archivo" ? "desarchivar" : "archivar", vista === "archivo" ? "Devueltos a la bandeja" : "Archivados")}>
                     <Folder2 className="size-3.5" /> {vista === "archivo" ? "Desarchivar" : "Archivar"}
@@ -689,10 +696,12 @@ export default function CentroMailsPage() {
                 <Button size="sm" variant="outline" className="h-7 gap-1" disabled={!marcados.size || aplicandoMasivo} onClick={() => accionMasiva("no_leido", "Marcados como no leídos")}>
                   <Eye className="size-3.5" /> No leído
                 </Button>
+                {!comercial && (
                 <Button size="sm" variant="outline" className="h-7 gap-1" disabled={!marcados.size || aplicandoMasivo}
                   onClick={() => accionMasiva(vista === "ofertas" ? "no_ofertas" : "ofertas", vista === "ofertas" ? "Devueltos a la bandeja (no son ofertas)" : "Movidos a Ofertas")}>
                   <Tag className="size-3.5" /> {vista === "ofertas" ? "No es oferta" : "Ofertas"}
                 </Button>
+                )}
                 {aplicandoMasivo && <span className="text-muted-foreground">Aplicando…</span>}
               </div>
             </div>
@@ -839,6 +848,8 @@ export default function CentroMailsPage() {
                     >
                       <Star className={`size-3.5 ${filaDestacada ? "fill-amber-400 text-amber-500" : ""}`} /> {filaDestacada ? "Quitar destacado" : "Destacar"}
                     </Button>
+                    {!comercial && (
+                      <>
                     <Button
                       size="sm"
                       variant="ghost"
@@ -863,6 +874,8 @@ export default function CentroMailsPage() {
                     >
                       <Danger className="size-3.5" /> {vista === "spam" ? "No es spam" : "Spam"}
                     </Button>
+                      </>
+                    )}
                   </>
                 )}
                 {enPapelera && (
@@ -1039,6 +1052,7 @@ export default function CentroMailsPage() {
           open={redactar.abierto}
           onOpenChange={(o) => setRedactar((r) => ({ ...r, abierto: o }))}
           onEnviado={() => { cargar(); cargarBuzones(); recargarSeleccion(); }}
+          cualquierBuzon={comercial}
         />
       )}
 

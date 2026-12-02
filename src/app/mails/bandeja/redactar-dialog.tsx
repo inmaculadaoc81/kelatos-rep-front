@@ -107,16 +107,19 @@ export function RedactarDialog({
   open,
   onOpenChange,
   onEnviado,
+  cualquierBuzon = false,
 }: {
   buzones: Buzon[];
   borrador: BorradorCorreo;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onEnviado: () => void;
+  /** Cuentas restringidas a su propio buzón (Comercial): un correo nuevo puede salir de ese buzón, no solo de Soporte. */
+  cualquierBuzon?: boolean;
 }) {
   // Un correo nuevo (o reenvío) solo sale desde Soporte; una respuesta sale del buzón del mensaje original.
   const esRespuestaInicial = borrador.respondeA !== null;
-  const activos = buzones.filter((b) => b.activo && (esRespuestaInicial || b.email.toLowerCase() === BUZON_REDACTAR_EMAIL));
+  const activos = buzones.filter((b) => b.activo && (esRespuestaInicial || cualquierBuzon || b.email.toLowerCase() === BUZON_REDACTAR_EMAIL));
   const [f, setF] = useState<BorradorCorreo>({
     ...borrador,
     buzonId: esRespuestaInicial ? borrador.buzonId ?? activos[0]?.id ?? null : activos[0]?.id ?? null,

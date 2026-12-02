@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { kelatosApiGet } from "@/lib/kelatos-api";
-import { accesoMails } from "@/lib/mails-auth";
+import { accesoMails, buzonesPropios } from "@/lib/mails-auth";
 
 // Tipos que se sirven tal cual; cualquier otro (html, svg, xml, js…) sale como binario
 // genérico y siempre como descarga, para que un adjunto nunca se ejecute en nuestro dominio.
@@ -12,7 +12,14 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!a.ok) return a.respuesta;
   try {
     const { id } = await params;
-    const data = await kelatosApiGet<{ ok: boolean; adjunto: { nombre: string; tipo: string | null; base64: string } }>(`/v1/mails/adjuntos/${encodeURIComponent(id)}`);
+    // Comercial: solo adjuntos de correos de su buzón.
+    let soloBuzon: string | undefined;
+    if (a.comercial) {
+      const propios = await buzonesPropios(a);
+      if (!propios?.length) return NextResponse.json({ ok: false, error: "No autorizado" }, { status: 403 });
+      soloBuzon = String(propios[0]);
+    }
+    const data = await kelatosApiGet<{ ok: boolean; adjunto: { nombre: string; tipo: string | null; base64: string } }>(`/v1/mails/adjuntos/${encodeURIComponent(id)}`, soloBuzon ? { soloBuzon } : undefined);
     const cuerpo = Buffer.from(data.adjunto.base64, "base64");
     const tipo = data.adjunto.tipo && TIPOS_SEGUROS.test(data.adjunto.tipo) ? data.adjunto.tipo : "application/octet-stream";
     const nombre = (data.adjunto.nombre || "adjunto").replace(/[\r\n"]/g, "_");

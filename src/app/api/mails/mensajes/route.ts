@@ -25,6 +25,7 @@ export async function GET(req: Request) {
     }
     if (propios) {
       params.buzon = String(propios[0]);
+      if (a.comercial) params.todos = "1";
       const extra = await buzonesEnviadosVisibles(a);
       if (extra.length) params.tambien = extra.join(",");
     }

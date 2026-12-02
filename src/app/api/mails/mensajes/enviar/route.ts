@@ -23,9 +23,9 @@ export async function POST(req: Request) {
     const b = (await req.json()) as Record<string, unknown>;
     // Un correo nuevo solo puede salir desde Soporte (petición del usuario, 2026-11-04); responder usa el buzón del mensaje original.
     if (!b.respondeA) {
-      const lista = await kelatosApiGet<{ ok: boolean; buzones: Buzon[] }>("/v1/mails/buzones");
+      const lista = await kelatosApiGet<{ ok: boolean; buzones: Buzon[] }>("/v1/mails/buzones", a.comercial ? { todos: "1" } : undefined);
       const elegido = lista.buzones.find((x) => x.id === Number(b.buzonId));
-      if (!elegido || elegido.email.toLowerCase() !== BUZON_REDACTAR_EMAIL) {
+      if (!elegido || (elegido.email.toLowerCase() !== BUZON_REDACTAR_EMAIL && !(a.comercial && elegido.email.toLowerCase() === a.buzonEmail))) {
         return NextResponse.json({ ok: false, error: `Los correos nuevos solo se envían desde ${BUZON_REDACTAR_EMAIL}` }, { status: 403 });
       }
     }

@@ -11,7 +11,7 @@ export async function GET() {
   const a = await accesoMails();
   if (!a.ok) return a.respuesta;
   try {
-    const data = await kelatosApiGet<{ ok: boolean; buzones: Buzon[] }>("/v1/mails/buzones");
+    const data = await kelatosApiGet<{ ok: boolean; buzones: Buzon[] }>("/v1/mails/buzones", a.comercial ? { todos: "1" } : undefined);
     const buzones = a.accesoCompleto ? data.buzones.filter((b) => b.email.toLowerCase() === a.buzonEmail) : data.buzones;
     // puedeGestionar: dar de alta/editar/sincronizar buzones (credenciales) —
     // sigue siendo solo superadmin. puedeEnviar: redactar/responder/reenviar
@@ -19,7 +19,7 @@ export async function GET() {
     // del usuario, 2026-09-30: "lo único que no tiene que tener acceso esa
     // cuenta es ver otros buzones"); la ruta de envío igual comprueba que el
     // buzón usado sea el suyo.
-    return NextResponse.json({ ok: true, buzones, puedeGestionar: a.superadmin, puedeEnviar: a.superadmin || a.accesoCompleto });
+    return NextResponse.json({ ok: true, buzones, puedeGestionar: a.superadmin, puedeEnviar: a.superadmin || a.accesoCompleto, comercial: a.comercial });
   } catch (error) {
     return NextResponse.json({ ok: false, error: error instanceof Error ? error.message : "Error desconocido" }, { status: 502 });
   }
