@@ -7,6 +7,7 @@ import {
   SearchNormal1,
   DocumentText,
   Receipt,
+  Send2,
   Eye,
   Bank,
   ExportSquare,
@@ -238,7 +239,7 @@ function urlPreviewDrive(url: string): string {
  * descargándolo sin más contexto. "Descargar" y "Copiar enlace" quedan
  * arriba, en la cabecera del propio visor.
  */
-function FacturaBadge({ f }: { f: FacturaCliente }) {
+function FacturaBadge({ f, onEnviar }: { f: FacturaCliente; onEnviar?: () => void }) {
   const [abierta, setAbierta] = useState(false);
   const contenido = (
     <>
@@ -278,6 +279,11 @@ function FacturaBadge({ f }: { f: FacturaCliente }) {
               <Button size="sm" variant="secondary" className="gap-1.5" onClick={copiarEnlace}>
                 <Copy className="size-3.5" /> Copiar enlace
               </Button>
+              {onEnviar && (
+                <Button size="sm" className="gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => { setAbierta(false); onEnviar(); }} title="Enviar esta factura al cliente por correo (se puede corregir el correo)">
+                  <Send2 className="size-3.5" /> Enviar por correo
+                </Button>
+              )}
               <Button variant="ghost" size="icon-sm" className="text-primary-foreground hover:bg-white/15 hover:text-primary-foreground" onClick={() => setAbierta(false)}>
                 <CloseCircle className="size-4" />
               </Button>
@@ -951,7 +957,7 @@ export default function FacturasClientesPage() {
                           </TableCell>
                           <TableCell>
                             <div className="flex items-center gap-1.5">
-                              <FacturaBadge f={f} />
+                              <FacturaBadge f={f} onEnviar={f.historica ? undefined : () => setFacturaAcciones(f)} />
                               {f.historica && (
                                 <span
                                   className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
@@ -967,6 +973,7 @@ export default function FacturasClientesPage() {
                           </TableCell>
                           <TableCell className="max-w-[260px] truncate text-sm">
                             <span className="block truncate" title={f.cliente}>{f.cliente || "—"}</span>
+                            {f.email && <span className="block max-w-[260px] truncate text-[11px] text-muted-foreground" title={`Correo de la factura: ${f.email}`}>{f.email}</span>}
                             {f.motivo && (
                               <span className="block max-w-[260px] truncate text-[11px] font-medium text-amber-700 dark:text-amber-400" title={f.motivo}>
                                 Motivo: {f.motivo}
@@ -1009,9 +1016,14 @@ export default function FacturasClientesPage() {
                           <TableCell className="text-nowrap">
                             <VerBoton f={f} onVer={setResguardoDetalle} onVerAlquiler={abrirAlquilerEquipo} onVerVenta={setVentaVerId} cargandoAlquiler={cargandoAlquilerEquipo} />
                             {!f.historica && (
-                              <Button variant="outline" size="icon-sm" title="Detalle de factura" onClick={() => setFacturaAcciones(f)}>
-                                <DocumentText className="size-3.5" />
-                              </Button>
+                              <>
+                                <Button variant="outline" size="icon-sm" className="mr-1" title="Enviar por correo (se puede corregir el correo del cliente)" onClick={() => setFacturaAcciones(f)}>
+                                  <Send2 className="size-3.5" />
+                                </Button>
+                                <Button variant="outline" size="icon-sm" title="Detalle de factura" onClick={() => setFacturaAcciones(f)}>
+                                  <DocumentText className="size-3.5" />
+                                </Button>
+                              </>
                             )}
                           </TableCell>
                         </TableRow>
