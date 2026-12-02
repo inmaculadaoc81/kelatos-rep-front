@@ -33,6 +33,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { AnadirFotosRecogida } from "./anadir-fotos-recogida";
+import { ReenviarResguardoDialog } from "./reenviar-resguardo-dialog";
 import { useConfirm } from "@/components/confirm-provider";
 import { EliminarRegistroDialog } from "@/components/eliminar-registro-dialog";
 import { useEsSuperadmin } from "@/hooks/use-es-superadmin";
@@ -404,6 +405,7 @@ export function DetalleReparacionDialog({
   const [editarPedidoAbierto, setEditarPedidoAbierto] = useState(false);
   const [recepcionAbierta, setRecepcionAbierta] = useState(false);
   const [imprimiendoResguardo, setImprimiendoResguardo] = useState(false);
+  const [reenviarAbierto, setReenviarAbierto] = useState(false);
   const [imprimiendoEtiqueta, setImprimiendoEtiqueta] = useState(false);
   const [eliminarAbierto, setEliminarAbierto] = useState(false);
   const [garantiaNuevaAbierta, setGarantiaNuevaAbierta] = useState(false);
@@ -1112,6 +1114,11 @@ export function DetalleReparacionDialog({
           <Button variant="outline" className="gap-1.5" disabled={imprimiendoResguardo} onClick={imprimirResguardo}>
             <Printer className="size-4" /> {imprimiendoResguardo ? "Generando..." : "Imprimir resguardo"}
           </Button>
+          {detalle && (
+            <Button variant="outline" className="gap-1.5" onClick={() => setReenviarAbierto(true)} title="Vuelve a enviar al cliente el correo con la hoja de recepción en PDF y las fotos">
+              <Send2 className="size-4" /> Enviar resguardo por correo
+            </Button>
+          )}
           <Button variant="outline" className="gap-1.5" disabled={imprimiendoEtiqueta} onClick={imprimirEtiqueta} title="Etiqueta física para pegar en el equipo (datos de Kelatos + código de barras)">
             <ScanBarcode className="size-4" /> {imprimiendoEtiqueta ? "Imprimiendo..." : "Imprimir etiqueta"}
           </Button>
@@ -1134,6 +1141,16 @@ export function DetalleReparacionDialog({
           open={garantiaNuevaAbierta}
           onOpenChange={setGarantiaNuevaAbierta}
           onCreado={() => { onOpenChange(false); onActualizado?.(); }}
+        />
+      )}
+
+      {detalle && (
+        <ReenviarResguardoDialog
+          open={reenviarAbierto}
+          onOpenChange={setReenviarAbierto}
+          resguardo={String(detalle.resguardo)}
+          emailActual={detalle.cliente.email || ""}
+          alEnviar={() => { actualizarTodo(); onActualizado?.(); }}
         />
       )}
 
