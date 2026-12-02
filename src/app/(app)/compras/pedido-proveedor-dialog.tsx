@@ -96,6 +96,8 @@ interface LineaPedidoEditable {
   /** El total del documento lleva el IVA sumado y las líneas no (ASWO): tasa, y portes gravados si los hay. */
   ivaEnTotal: number;
   portes: number;
+  /** El coste de la línea ya lleva el IVA y su parte de los portes (albarán ASWO: precios sin IVA, total con IVA). */
+  costeConIva?: boolean;
   /** El precio que sale en la web es el de TODAS las unidades juntas (eBay: «USD72,35» junto a «Cantidad: 2»); el de cada una es ese ÷ cantidad. */
   precioDeLinea: number | null;
   /** Descuento del pedido (€) sobre esta línea: cantidad × precio − descuento = lo que se pagó. El precio por unidad no cambia. */
@@ -195,7 +197,9 @@ function NotaTotalPedido({ l, moneda, unica = true }: { l: LineaPedidoEditable; 
   if (l.ivaEnTotal > 0 && l.totalPedido) {
     return (
       <p className="text-[11px] text-emerald-700 sm:col-span-2 dark:text-emerald-400">
-        {l.cantidad} × {eurFmt(l.costo)} sin IVA{l.portes > 0 ? " (portes repartidos)" : ""} + IVA {Math.round(l.ivaEnTotal * 100)} % = total del pedido {eurFmt(l.totalPedido)} ✓ El coste se guarda <strong>sin IVA</strong>.
+        {l.costeConIva
+          ? <>{l.cantidad} × {eurFmt(l.costo)} <strong>con IVA</strong> ({Math.round(l.ivaEnTotal * 100)} %){l.portes > 0 ? " y portes repartidos" : ""} ✓ El coste se guarda <strong>con IVA</strong>.</>
+          : <>{l.cantidad} × {eurFmt(l.costo)} sin IVA{l.portes > 0 ? " (portes repartidos)" : ""} + IVA {Math.round(l.ivaEnTotal * 100)} % = total del pedido {eurFmt(l.totalPedido)} ✓ El coste se guarda <strong>sin IVA</strong>.</>}
       </p>
     );
   }
@@ -372,6 +376,18 @@ function categoriaPorNombre(nombre: string): string {
   if (/dyson/.test(n)) return "DYSON";
   if (/cargador|adaptador|alimentaci[oó]n|fuente/.test(n)) return "CARGADOR";
   return "OTRO";
+}
+
+/** Albarán con IVA aparte (ASWO: precios sin IVA y total con IVA + portes): el coste de cada pieza se guarda CON IVA y con su parte de los portes,
+ *  repartidos en proporción al importe de cada línea, de modo que las líneas suman el total del pedido. Petición del equipo, 2026-12-02. */
+function conIvaYPortes(ls: LineaPedidoEditable[]): LineaPedidoEditable[] {
+  const g = ls.find((x) => x.ivaEnTotal > 0 && x.totalPedido);
+  if (!g) return ls;
+  const suma = ls.filter((x) => x.ivaEnTotal > 0).reduce((n, x) => n + x.costeInterno * x.cantidad, 0);
+  if (!(suma > 0)) return ls;
+  const f = g.totalPedido! / suma;
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  return ls.map((x) => (x.ivaEnTotal > 0 ? { ...x, costo: r2(x.costo * f), costeInterno: r2(x.costeInterno * f), costeConIva: true } : x));
 }
 
 function lineaDesdeOcr(l0: LineaPedidoProveedorLeida, numeroPedidoGlobal: string | null): LineaPedidoEditable {
@@ -963,12 +979,13 @@ export function PedidoProveedorDialog({ open, onOpenChange, onRegistrado }: {
       }
       if (lineasNuevas.length < lineasLeidas.length) toast.info(`Se juntaron ${lineasLeidas.length - lineasNuevas.length} líneas repetidas sumando la cantidad. Revisa que sea correcto.`);
       if (data.avisos?.length) toast.warning(data.avisos.join(" · "));
-      setLineas(lineasNuevas);
+      const lineasConIva = conIvaYPortes(lineasNuevas);
+      setLineas(lineasConIva);
       if (data.documentoEsFactura && llegada === "aun_no") {
         toast.info("Parece una factura o albarán. Si la mercancía ya llegó al local, marca «Ya llegó» en las líneas (o en la casilla de arriba).");
       }
-      void buscarRecepciones(lineasNuevas);
-      void buscarDuplicados(lineasNuevas);
+      void buscarRecepciones(lineasConIva);
+      void buscarDuplicados(lineasConIva);
       setNumeroPedidoGlobal(data.numeroPedidoGlobal || null);
       setProveedorIdSugerido(data.proveedorIdSugerido ?? null);
       // El campo Proveedor pasa a mostrar el que se ha detectado de verdad (antes se quedaba con lo escrito, p. ej. ASWO, aunque fuera Wallapop).
@@ -1625,7 +1642,14 @@ export function PedidoProveedorDialog({ open, onOpenChange, onRegistrado }: {
                 const eur = (n: number) => n.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
                 // ASWO: precios sin IVA y total con IVA. No hay nada que repartir mientras los costes sigan cuadrando.
                 const conIva = lineas.find((x) => x.ivaEnTotal > 0);
-                if (conIva && Math.abs((suma + conIva.portes) * (1 + conIva.ivaEnTotal) - total) <= Math.max(0.05, lineas.length * 0.01)) {
+                if (conIva?.costeConIva && lineas.every((x) => x.costeConIva || !(x.ivaEnTotal > 0)) && cuadra) {
+                  return (
+                    <p className="rounded-md border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-400">
+                      ✓ Cuadra con el total del pedido ({eur(total)}): el coste de cada pieza ya <strong>lleva el IVA ({Math.round(conIva.ivaEnTotal * 100)} %)</strong>{conIva.portes > 0 ? ` y su parte de los portes (${eur(conIva.portes)})` : ""}. Los costes se guardan <strong>con IVA</strong>.
+                    </p>
+                  );
+                }
+                if (conIva && !conIva.costeConIva && Math.abs((suma + conIva.portes) * (1 + conIva.ivaEnTotal) - total) <= Math.max(0.05, lineas.length * 0.01)) {
                   return (
                     <p className="rounded-md border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-400">
                       ✓ Cuadra: las líneas suman {eur(suma)} sin IVA{conIva.portes > 0 ? ` + portes ${eur(conIva.portes)} (no repartidos en los costes)` : ""} + IVA {Math.round(conIva.ivaEnTotal * 100)} % = {eur(total)}. Los costes se guardan sin IVA.
@@ -1770,8 +1794,8 @@ export function PedidoProveedorDialog({ open, onOpenChange, onRegistrado }: {
                                       const cantidad = Math.max(1, Number(e.target.value) || 1);
                                       // Si el precio salió del total del pedido, al cambiar la cantidad se reparte de nuevo (Total ÷ cantidad).
                                       if (l.ivaEnTotal > 0 && l.totalPedido && l.precioDelTotal) {
-                                        // El total lleva IVA: el coste por unidad se reparte sin él.
-                                        const unidad = Math.round((l.totalPedido / (1 + l.ivaEnTotal) / cantidad) * 100) / 100;
+                                        // El total lleva IVA: el coste por unidad se guarda con él (portes incluidos) si la línea ya está en «con IVA».
+                                        const unidad = Math.round((l.costeConIva ? l.totalPedido / cantidad : l.totalPedido / (1 + l.ivaEnTotal) / cantidad) * 100) / 100;
                                         actualizar(i, { cantidad, costo: unidad, costeInterno: unidad });
                                       } else if (l.precioListado && l.totalPedido && l.precioDelTotal) {
                                         // El precio de cada unidad es fijo (el de la web): lo que cambia con la cantidad es el descuento.
