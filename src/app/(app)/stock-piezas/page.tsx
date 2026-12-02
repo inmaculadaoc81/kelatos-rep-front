@@ -26,6 +26,8 @@ import { ResumenStock } from "./resumen-stock";
 import { PasarAStockDialog, CAT_RESERVADA, CAT_DEVOLUCION } from "./pasar-a-stock-dialog";
 import { CompatibilidadDialog } from "./panel-compatibilidad";
 import { ConsolidarDialog } from "./consolidar-dialog";
+import { CompatibleConDialog } from "./compatible-con-dialog";
+import { usePuedeCorregirCompatibilidad } from "@/hooks/use-es-superadmin";
 import { BuscadorCompatibilidad, useBusquedaCompatibilidad } from "./buscador-compatibilidad";
 import { NIVELES } from "@/lib/compatibilidad";
 
@@ -99,6 +101,8 @@ export default function StockPiezasPage() {
   const [seleccion, setSeleccion] = useState<Set<string>>(new Set());
   const [soloRepetidas, setSoloRepetidas] = useState(false);
   const [juntando, setJuntando] = useState(false);
+  const [marcandoCompatibles, setMarcandoCompatibles] = useState(false);
+  const puedeCorregirCompat = usePuedeCorregirCompatibilidad();
 
   async function cargar() {
     setCargando(true);
@@ -226,6 +230,11 @@ export default function StockPiezasPage() {
             Juntar en una
           </Button>
           {seleccion.size < 2 && <span className="text-xs text-muted-foreground">Marca al menos otra pieza que sea la misma.</span>}
+          {puedeCorregirCompat && (
+            <Button size="sm" variant="outline" onClick={() => setMarcandoCompatibles(true)} title="Marca las piezas seleccionadas como compatibles con un equipo (para que salgan al buscar por compatibilidad)">
+              Es compatible con…
+            </Button>
+          )}
           <Button size="sm" variant="ghost" onClick={() => setSeleccion(new Set())}>Quitar selección</Button>
         </div>
       )}
@@ -391,6 +400,8 @@ export default function StockPiezasPage() {
           </TableBody>
         </Table>
       </div>
+
+      <CompatibleConDialog referencias={seleccionadas.map((p) => p.referencia)} inicial={compat.texto} open={marcandoCompatibles} onOpenChange={setMarcandoCompatibles} onHecho={() => { setSeleccion(new Set()); compat.repetir(); }} />
 
       <ConsolidarDialog piezas={seleccionadas} open={juntando} onOpenChange={setJuntando} onHecho={() => { setSeleccion(new Set()); setSoloRepetidas(false); cargar(); }} />
 

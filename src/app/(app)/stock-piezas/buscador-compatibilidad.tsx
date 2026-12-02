@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { CloseCircle, Refresh2, SearchNormal1 } from "@/lib/icons";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { usePuedeCorregirCompatibilidad } from "@/hooks/use-es-superadmin";
+import { EquivalenciasDialog } from "./equivalencias-dialog";
 import type { ResultadoCompatibilidad } from "@/lib/compatibilidad";
 
 /** Búsqueda «¿qué piezas sirven para este equipo?». `resultados` es null mientras no se busca. */
@@ -49,6 +52,8 @@ export function useBusquedaCompatibilidad() {
 }
 
 export function BuscadorCompatibilidad({ compat, encontradas }: { compat: ReturnType<typeof useBusquedaCompatibilidad>; encontradas: number }) {
+  const puedeCorregir = usePuedeCorregirCompatibilidad();
+  const [equivalencias, setEquivalencias] = useState(false);
   return (
     <div className="mb-3 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-2">
@@ -65,6 +70,11 @@ export function BuscadorCompatibilidad({ compat, encontradas }: { compat: Return
           )}
         </div>
         {compat.buscando && <Refresh2 className="size-4 animate-spin text-muted-foreground" />}
+        {puedeCorregir && (
+          <Button type="button" size="sm" variant="outline" className="ml-auto h-8" onClick={() => setEquivalencias(true)} title="Modelos que sirven igual, p. ej. V10 = V11 = V16">
+            Equivalencias de modelos
+          </Button>
+        )}
         {!compat.buscando && compat.resultados && (
           <span role="status" className="text-sm text-muted-foreground">
             {encontradas === 1 ? "1 pieza compatible" : `${encontradas} piezas compatibles`}
@@ -72,9 +82,10 @@ export function BuscadorCompatibilidad({ compat, encontradas }: { compat: Return
         )}
       </div>
       {compat.error && <p className="mt-1 text-xs text-destructive">{compat.error}</p>}
+      <EquivalenciasDialog open={equivalencias} onOpenChange={setEquivalencias} onGuardado={compat.repetir} />
       {compat.resultados && (
         <p className="mt-1.5 text-xs text-muted-foreground">
-          Salen primero las más fiables. Lo marcado como «sin verificar» hay que comprobarlo. No se incluyen por modelo las piezas genéricas (memorias, discos…).
+          Salen primero las más fiables. Lo marcado como «sin verificar» hay que comprobarlo. Si falta alguna pieza, márcala en la lista y pulsa «Es compatible con…». No se incluyen por modelo las piezas genéricas (memorias, discos…).
           {compat.sinAnalizar > 0 && ` Quedan ${compat.sinAnalizar} piezas por analizar: la lista puede estar incompleta.`}
         </p>
       )}
