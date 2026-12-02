@@ -109,7 +109,7 @@ export default function EstadisticasPage() {
   const rango = (a: string, b: string) => { setDesde(a); setHasta(b); };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4">
+    <div className="space-y-4">
       <div>
         <h1 className="text-xl font-semibold">{admin ? "Estadísticas comerciales" : "Mis estadísticas"}</h1>
         <p className="text-sm text-muted-foreground">Cómo van las llamadas y en qué estado están los contactos.</p>

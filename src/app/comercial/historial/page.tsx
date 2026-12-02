@@ -126,7 +126,7 @@ export default function HistorialPage() {
   const hayFiltros = !!(desde || hasta || llamada || resultado || buscar);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-4">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h1 className="text-xl font-semibold">{admin ? "Llamadas de los agentes" : "Mis llamadas"}</h1>

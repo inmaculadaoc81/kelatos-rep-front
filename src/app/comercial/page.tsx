@@ -87,7 +87,7 @@ export default function HoyPage() {
   const totalEnCola = (porEstado.pendiente ?? 0) + (porEstado.volver_a_llamar ?? 0) + (porEstado.no_contesta ?? 0) + (porEstado.interesado ?? 0);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold">{admin ? "Hoy" : `Hola, ${nombre.split(" ")[0]}`}</h1>

@@ -14,7 +14,7 @@ const mensajeDe = (e: unknown) => (e instanceof Error ? e.message : "No se pudo 
 /** Ajustes del panel Comercial (solo administradores): objetivos, plantillas de correo y números bloqueados. */
 export default function AjustesPage() {
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="space-y-6">
       <div>
         <h1 className="text-xl font-semibold">Ajustes</h1>
         <p className="text-sm text-muted-foreground">Objetivos de cada agente, plantillas de correo y teléfonos a los que no se puede llamar.</p>

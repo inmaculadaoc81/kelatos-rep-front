@@ -58,7 +58,7 @@ export default function VentasPage() {
   const visibles = (datos?.ventas || []).filter((v) => !filtro || v.fase === filtro);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold">{admin ? "Ventas y comisión" : "Mis ventas y comisión"}</h1>

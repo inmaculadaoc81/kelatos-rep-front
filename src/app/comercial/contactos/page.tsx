@@ -81,7 +81,7 @@ export default function ContactosPage() {
   const irA = (p: number) => { setPagina(p); void cargar(p); };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h1 className="text-xl font-semibold">Contactos</h1>

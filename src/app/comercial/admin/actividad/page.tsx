@@ -44,7 +44,7 @@ export default function ActividadPage() {
   const suma = (k: keyof ActividadAgente) => (filas ?? []).reduce((t, f) => t + (Number(f[k]) || 0), 0);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
+    <div className="space-y-4">
       <div>
         <h1 className="text-xl font-semibold">Actividad de los agentes</h1>
         <p className="text-sm text-muted-foreground">Lo que ha hecho cada persona en el periodo elegido. El detalle por estados y por horas está en <Link href="/comercial/estadisticas" className="text-primary hover:underline">Estadísticas</Link>.</p>

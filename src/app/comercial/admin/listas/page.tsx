@@ -58,7 +58,7 @@ export default function ListasPage() {
   const activos = agentes.filter((a) => a.activo);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
+    <div className="space-y-5">
       <div>
         <h1 className="text-xl font-semibold">Listas e importación</h1>
         <p className="text-sm text-muted-foreground">Importa las bases de datos de empresas, asigna cada lista a un agente y sigue su avance.</p>

@@ -56,7 +56,7 @@ export default function AgentesPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="space-y-4">
       <div>
         <h1 className="text-xl font-semibold">Agentes</h1>
         <p className="text-sm text-muted-foreground">Las personas que llaman desde su ordenador. Entran con su cuenta de Google y solo ven este panel: no tienen acceso al resto del dashboard ni a las transcripciones.</p>
