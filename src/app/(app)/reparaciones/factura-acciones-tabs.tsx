@@ -426,6 +426,15 @@ export function FacturaAccionesTabs({
           totalFactura={d.totalConIva}
           clienteEmailDefault={d.clienteEmailDefault}
           confirmarAntesDeEnviar={esTicket}
+          guardarEmail={async (nuevo) => {
+            const r = await fetch(`/api/reparaciones/${detalle.resguardo}/cliente`, {
+              method: "PATCH", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ nombre: detalle.cliente.nombre, telefono: detalle.cliente.telefono || "", email: nuevo, dniCif: detalle.dniCif || "", direccionEnvio: detalle.cliente.direccion || "" }),
+            });
+            const j = await r.json().catch(() => ({}));
+            if (!r.ok || j.ok === false) throw new Error(j.error || "No se pudo guardar");
+            onActualizado();
+          }}
           motivoRectificativa={
             tipoBase === "rectificativa" || tipoBase === "rectificativa_revision"
               ? detalle.motivoRectificativa
@@ -525,7 +534,10 @@ export function TabPdfEnviar({
   motivoRectificativa,
   confirmarAntesDeEnviar,
   cuerpoExtra,
+  guardarEmail,
 }: {
+  /** Si se pasa, al enviar a un correo corregido aparece la casilla «Guardar este correo en la ficha» y, al enviar, se llama a esta función. */
+  guardarEmail?: (nuevo: string) => Promise<void>;
   /** Campos extra que se mandan junto a tipo/emailDestino (p. ej. el número de la factura concreta que se ve). */
   cuerpoExtra?: Record<string, unknown>;
   /** null/undefined = sin ruta de envío por correo todavía construida para
@@ -544,15 +556,18 @@ export function TabPdfEnviar({
       confirmación explícita justo antes de disparar el envío real. */
   confirmarAntesDeEnviar?: boolean;
 }) {
-  const [emailDestino, setEmailDestino] = useState("");
+  // El correo del cliente sale ya escrito y se puede corregir aquí mismo (si el cliente se equivocó al ponerlo, no hay que buscar dónde editarlo).
+  const [emailDestino, setEmailDestino] = useState(clienteEmailDefault);
+  const [guardar, setGuardar] = useState(true);
   const [enviando, setEnviando] = useState(false);
   const confirmar = useConfirm();
-  const emailFinal = emailDestino.trim() || clienteEmailDefault;
+  const emailFinal = emailDestino.trim();
+  const cambiado = emailFinal.toLowerCase() !== (clienteEmailDefault || "").trim().toLowerCase();
 
   async function enviar() {
     if (!enviarUrl) return;
-    if (!esEmailValido(emailDestino)) return toast.error("El email no tiene un formato válido");
-    if (!emailFinal) return toast.error("No hay ningún correo de destino disponible");
+    if (!emailFinal) return toast.error("Escribe el correo del cliente");
+    if (!esEmailValido(emailFinal)) return toast.error("El email no tiene un formato válido (revisa puntos dobles, espacios o la terminación)");
     if (confirmarAntesDeEnviar) {
       const ok = await confirmar(`¿Enviar el ticket ${numeroFactura} a ${emailFinal}?`);
       if (!ok) return;
@@ -568,6 +583,10 @@ export function TabPdfEnviar({
       if (!data.ok) throw new Error(data.error || "Error desconocido");
       if (!data.enviado) throw new Error(data.motivo === "facturas_deshabilitado" ? "El envío de facturas por correo está deshabilitado por ahora." : (data.motivo || "No se pudo enviar"));
       toast.success(`${confirmarAntesDeEnviar ? "Ticket" : "Factura"} enviad${confirmarAntesDeEnviar ? "o" : "a"} a ${emailFinal}`);
+      if (cambiado && guardar && guardarEmail) {
+        try { await guardarEmail(emailFinal); toast.success("Correo guardado en la ficha del cliente"); }
+        catch (e2) { toast.error("Se envió, pero no se pudo guardar el correo en la ficha: " + (e2 instanceof Error ? e2.message : "error")); }
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Error desconocido");
     } finally {
@@ -593,9 +612,17 @@ export function TabPdfEnviar({
         </div>
       )}
 
-      {enviarUrl && confirmarAntesDeEnviar && (
-        <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400">
-          Se enviará a: <strong>{emailFinal || "—"}</strong>
+      {enviarUrl && (
+        <div className="space-y-1.5">
+          <Label htmlFor="emailAlt" className="text-xs font-medium text-muted-foreground">Correo del cliente</Label>
+          <Input id="emailAlt" type="email" placeholder="correo@ejemplo.com" value={emailDestino} onChange={(e) => setEmailDestino(e.target.value)} />
+          <p className="text-xs text-muted-foreground">Si el cliente se equivocó al escribirlo, corrígelo aquí y se envía a la dirección nueva.</p>
+          {cambiado && guardarEmail && (
+            <label className="flex items-start gap-2 pt-1 text-xs">
+              <input type="checkbox" className="mt-0.5" checked={guardar} onChange={(e) => setGuardar(e.target.checked)} />
+              <span>Guardar este correo en la ficha del cliente (para que no vuelva a salir el antiguo).</span>
+            </label>
+          )}
         </div>
       )}
 
@@ -612,13 +639,6 @@ export function TabPdfEnviar({
         )}
       </div>
 
-      {enviarUrl && (
-        <div className="space-y-1.5">
-          <Label htmlFor="emailAlt" className="text-xs text-muted-foreground">Enviar a otro correo (opcional)</Label>
-          <Input id="emailAlt" type="email" placeholder={clienteEmailDefault || "correo@ejemplo.com"} value={emailDestino} onChange={(e) => setEmailDestino(e.target.value)} />
-          <p className="text-xs text-muted-foreground">Si está vacío se usa el email del cliente.</p>
-        </div>
-      )}
     </div>
   );
 }

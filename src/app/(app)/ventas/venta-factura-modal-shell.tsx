@@ -95,6 +95,15 @@ export function VentaFacturaModalShell({
                 urlFactura={venta.urlFactura}
                 totalFactura={totalConIva}
                 clienteEmailDefault={clienteEmailDefault}
+                guardarEmail={async (nuevo) => {
+                  const r = await fetch(`/api/ventas/${venta.ventaId}`, {
+                    method: "PATCH", headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ clienteNombre: venta.clienteNombre, clienteTelefono: venta.clienteTelefono, clienteEmail: nuevo, observaciones: venta.observaciones || "", estado: venta.estado, estadoPago: venta.estadoPago }),
+                  });
+                  const j = await r.json().catch(() => ({}));
+                  if (!r.ok || j.ok === false) throw new Error(j.error || "No se pudo guardar");
+                  onActualizado();
+                }}
                 motivoRectificativa=""
               />
             </TabsContent>
