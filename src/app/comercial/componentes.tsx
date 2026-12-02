@@ -16,6 +16,21 @@ import {
   ENLACE_CALCOM, type AgenteComercial, type Contacto, type Gestion, type LlamadaContacto, type Reunion, type ResultadoLlamada,
 } from "@/lib/comercial";
 import { useComercial } from "./contexto";
+import { useEsSuperadmin } from "@/hooks/use-es-superadmin";
+import { DetalleLlamadaContenido } from "../(app)/llamadas/detalle-llamada";
+
+/** Audio y transcripción de una llamada: solo superadmins (el agente nunca los ve). */
+function EscucharLlamada({ id }: { id: string }) {
+  const superadmin = useEsSuperadmin();
+  const [abierto, setAbierto] = useState(false);
+  if (!superadmin) return null;
+  return (
+    <div className="mt-1.5">
+      <Button variant="outline" size="sm" className="h-7 text-xs" aria-expanded={abierto} onClick={() => setAbierto((a) => !a)}>{abierto ? "Cerrar" : "Escuchar y leer"}</Button>
+      {abierto && <div className="mt-2 border-t pt-2"><DetalleLlamadaContenido id={id} /></div>}
+    </div>
+  );
+}
 import { CamposVenta, CorreoDialog, CorreosDelContacto, NoLlamarDialog, SeguimientoDialog } from "./ficha-extras";
 
 export function InsigniaEstado({ estado }: { estado: string }) {
@@ -332,6 +347,7 @@ export function FichaContacto({ id, onCambio, onCerrar }: { id: string; onCambio
                   {g?.resultado && <span className="rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary">{ETIQUETA_RESULTADO[g.resultado] || g.resultado}</span>}
                 </div>
                 {l && <p className="mt-1 flex items-center gap-1.5"><Call className="size-3.5 shrink-0 text-muted-foreground" /> Llamada: {textoLlamada(l)}</p>}
+                {l && l.estado !== "en_curso" && <EscucharLlamada id={String(l.id)} />}
                 {!g && l && l.estado !== "en_curso" && (
                   <div className="mt-1.5 flex flex-wrap items-center gap-2">
                     <span className="text-xs text-amber-700 dark:text-amber-400">Falta anotar el resultado</span>
