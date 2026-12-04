@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Refresh2, TickCircle, CloseCircle, DocumentText, Calendar, Clock, Warning2, InfoCircle, Send2 } from "@/lib/icons";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -178,7 +178,7 @@ type Paso = "pregunta" | "puntual" | "ajuste" | "resumen";
  * generar ningún documento — igual que el original).
  */
 export function DevolverAlquilerDialog({
-  equipo,
+  equipo: equipoProp,
   open,
   onOpenChange,
   onDevuelto,
@@ -188,6 +188,11 @@ export function DevolverAlquilerDialog({
   onOpenChange: (open: boolean) => void;
   onDevuelto: () => void;
 }) {
+  // Al cerrar, la página pone el equipo a null mientras el modal sigue animando su salida: si el contenido cambiaba de golpe a «Sin alquiler activo»,
+  // se desmontaba un modal abierto y quedaba un segundo modal (o la pantalla bloqueada) que obligaba a recargar. Se conserva el último equipo.
+  const ultimoEquipo = useRef<Equipo | null>(null);
+  if (equipoProp) ultimoEquipo.current = equipoProp;
+  const equipo = equipoProp ?? ultimoEquipo.current;
   const [paso, setPaso] = useState<Paso>("pregunta");
   const [estadoDevolucion, setEstadoDevolucion] = useState<EstadoDevolucionEquipo>("BUENO");
   const [descuentoDanos, setDescuentoDanos] = useState(0);
