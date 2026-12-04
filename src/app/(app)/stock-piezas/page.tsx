@@ -26,6 +26,7 @@ import { ResumenStock } from "./resumen-stock";
 import { PasarAStockDialog, CAT_RESERVADA, CAT_DEVOLUCION } from "./pasar-a-stock-dialog";
 import { CompatibilidadDialog } from "./panel-compatibilidad";
 import { ConsolidarDialog } from "./consolidar-dialog";
+import { ReservarDialog } from "./reservar-dialog";
 import { CompatibleConDialog } from "./compatible-con-dialog";
 import { usePuedeCorregirCompatibilidad } from "@/hooks/use-es-superadmin";
 import { BuscadorCompatibilidad, useBusquedaCompatibilidad } from "./buscador-compatibilidad";
@@ -100,6 +101,8 @@ export default function StockPiezasPage() {
   const puedeEditarPiezas = usePuedeEditarPiezas();
   const [seleccion, setSeleccion] = useState<Set<string>>(new Set());
   const [soloRepetidas, setSoloRepetidas] = useState(false);
+  const [sinPrecio, setSinPrecio] = useState<"" | "compra" | "venta" | "ambos">("");
+  const [reservando, setReservando] = useState<StockPieza | null>(null);
   const [juntando, setJuntando] = useState(false);
   const [marcandoCompatibles, setMarcandoCompatibles] = useState(false);
   const puedeCorregirCompat = usePuedeCorregirCompatibilidad();
@@ -136,6 +139,10 @@ export default function StockPiezasPage() {
     let lista = piezas;
     if (soloRepetidas) lista = lista.filter((p) => repetidas.has(p.referencia));
     if (soloBajo) lista = lista.filter((p) => p.stockBajo);
+    // Piezas con el precio de compra y/o de venta sin rellenar (petición de Ricardo, 2026-12-03: todas deben tener los dos).
+    if (sinPrecio === "compra") lista = lista.filter((p) => !(p.costeInterno > 0));
+    else if (sinPrecio === "venta") lista = lista.filter((p) => !(p.precioCliente > 0));
+    else if (sinPrecio === "ambos") lista = lista.filter((p) => !(p.costeInterno > 0) && !(p.precioCliente > 0));
     if (categoria) lista = lista.filter((p) => p.categoria === categoria);
     // Cada palabra escrita debe aparecer en algún campo de la pieza (incluida la categoría, que suele llevar la marca:
     // «Thermomix»), sin distinguir mayúsculas ni acentos: así «thermomix tm31» o «cuchilla thermomix» también la encuentran.
@@ -154,7 +161,13 @@ export default function StockPiezasPage() {
       lista = lista.filter((p) => orden.has(p.referencia)).sort((a, b) => orden.get(a.referencia)! - orden.get(b.referencia)!);
     }
     return lista;
-  }, [piezas, busqueda, categoria, soloBajo, soloRepetidas, repetidas, compat.resultados]);
+  }, [piezas, busqueda, categoria, soloBajo, sinPrecio, soloRepetidas, repetidas, compat.resultados]);
+
+  const conteoSinPrecio = useMemo(() => ({
+    compra: piezas.filter((p) => !(p.costeInterno > 0)).length,
+    venta: piezas.filter((p) => !(p.precioCliente > 0)).length,
+    ambos: piezas.filter((p) => !(p.costeInterno > 0) && !(p.precioCliente > 0)).length,
+  }), [piezas]);
 
   return (
     <div className="p-6">
@@ -212,6 +225,17 @@ export default function StockPiezasPage() {
           <Checkbox checked={soloBajo} onCheckedChange={(v) => setSoloBajo(v === true)} />
           Solo stock bajo
         </label>
+        <Select value={sinPrecio || "__todos__"} onValueChange={(v) => setSinPrecio(!v || v === "__todos__" ? "" : (v as "compra" | "venta" | "ambos"))}>
+          <SelectTrigger className="w-56" title="Piezas con el precio de compra o de venta sin rellenar">
+            <SelectValue>{(v: string) => (v === "__todos__" ? "Precios: todas" : v === "compra" ? `Sin precio de compra (${conteoSinPrecio.compra})` : v === "venta" ? `Sin precio de venta (${conteoSinPrecio.venta})` : `Sin ningún precio (${conteoSinPrecio.ambos})`)}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__todos__">Precios: todas</SelectItem>
+            <SelectItem value="compra">Sin precio de compra ({conteoSinPrecio.compra})</SelectItem>
+            <SelectItem value="venta">Sin precio de venta ({conteoSinPrecio.venta})</SelectItem>
+            <SelectItem value="ambos">Sin ningún precio ({conteoSinPrecio.ambos})</SelectItem>
+          </SelectContent>
+        </Select>
         {puedeEditarPiezas && repetidas.size > 0 && (
           <label className="flex cursor-pointer items-center gap-2 text-sm" title="Piezas que parecen la misma, creadas varias veces (mismo tipo, mismo coste y nombres muy parecidos)">
             <Checkbox checked={soloRepetidas} onCheckedChange={(v) => setSoloRepetidas(v === true)} />
@@ -336,7 +360,7 @@ export default function StockPiezasPage() {
                     {p.stockMinimo > 0 && <span className="text-xs text-muted-foreground" title="Stock mínimo"> / {p.stockMinimo}</span>}
                     {(p.stockReservado || 0) > 0 && (
                       <span className={`block text-[10px] font-medium ${p.stockDisponible - (p.stockReservado || 0) <= 0 ? "text-destructive" : "text-amber-700 dark:text-amber-300"}`} title="Reservadas: ya asignadas a reparaciones en curso con presupuesto aceptado. Libres = en almacén − reservadas">
-                        {p.stockReservado} reserv. · {Math.max(0, p.stockDisponible - (p.stockReservado || 0))} libres
+                        {p.stockReservado} reserv.{(p.stockReservadoPedidos || 0) > 0 ? ` (${p.stockReservadoPedidos} para pedidos de clientes)` : ""} · {Math.max(0, p.stockDisponible - (p.stockReservado || 0))} libres
                       </span>
                     )}
                   </TableCell>
@@ -369,6 +393,17 @@ export default function StockPiezasPage() {
                       >
                         <Edit2 className="size-3.5" />
                       </Button>
+                      {p.categoria !== CAT_RESERVADA && p.categoria !== CAT_DEVOLUCION && (p.stockDisponible > 0 || (p.stockReservadoPedidos || 0) > 0) && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2 text-xs"
+                          title="Reservar esta pieza para un pedido de cliente que está esperando (reparación o venta): deja de contar como stock libre"
+                          onClick={() => setReservando(p)}
+                        >
+                          Reservar
+                        </Button>
+                      )}
                       {((p.categoria === CAT_RESERVADA && p.stockDisponible > 0) || p.categoria === CAT_DEVOLUCION) && (
                         <Button
                           size="sm"
@@ -404,6 +439,8 @@ export default function StockPiezasPage() {
       <CompatibleConDialog referencias={seleccionadas.map((p) => p.referencia)} inicial={compat.texto} open={marcandoCompatibles} onOpenChange={setMarcandoCompatibles} onHecho={() => { setSeleccion(new Set()); compat.repetir(); }} />
 
       <ConsolidarDialog piezas={seleccionadas} open={juntando} onOpenChange={setJuntando} onHecho={() => { setSeleccion(new Set()); setSoloRepetidas(false); cargar(); }} />
+
+      <ReservarDialog referencia={reservando?.referencia ?? null} nombre={reservando?.nombre} onOpenChange={(o) => { if (!o) setReservando(null); }} onHecho={cargar} />
 
       <PasarAStockDialog pieza={pasandoAStock} categorias={categorias} onOpenChange={(o) => { if (!o) setPasandoAStock(null); }} onHecho={cargar} />
 

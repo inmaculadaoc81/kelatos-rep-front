@@ -33,6 +33,7 @@ interface FilaStockPiezaSql {
   stock_disponible: number | null;
   /** Unidades asignadas a reparaciones en curso (presupuesto aceptado, aún sin descontar). */
   stock_reservado?: number | null;
+  stock_reservado_pedidos?: number | null;
   stock_minimo: number | null;
   proveedor: string | null;
   categoria: string | null;
@@ -65,6 +66,8 @@ export interface StockPieza {
   stockDisponible: number;
   /** Unidades ya asignadas a reparaciones en curso: están en el almacén pero no se pueden usar para otra cosa. */
   stockReservado?: number;
+  /** Parte de las reservadas que es para pedidos de clientes en espera (reparaciones y ventas). */
+  stockReservadoPedidos?: number;
   stockMinimo: number;
   proveedor: string;
   categoria: string;
@@ -226,6 +229,7 @@ export function mapearStockPieza(row: FilaStockPiezaSql): StockPieza {
     totalCliente: (precioCliente + manoObra) * 1.21,
     stockDisponible,
     stockReservado: numero(row.stock_reservado),
+    stockReservadoPedidos: numero(row.stock_reservado_pedidos),
     stockMinimo,
     proveedor: row.proveedor || "",
     categoria: row.categoria || "",

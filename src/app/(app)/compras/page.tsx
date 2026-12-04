@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ReservarDialog } from "../stock-piezas/reservar-dialog";
 import { DetalleReparacionDialogLazy as DetalleReparacionDialog } from "../reparaciones/detalle-dialog-lazy";
 import { DetalleVentaDialog } from "../ventas/detalle-venta-dialog";
 import { FacturaRecibidaFormDialog } from "../facturas-recibidas/factura-recibida-form-dialog";
@@ -126,6 +127,7 @@ export default function ComprasPage() {
   const puedeSubirPedidoIA = sesionCargada && puedeIA;
   const [resguardoDetalle, setResguardoDetalle] = useState<string | null>(null);
   const [ventaDetalleId, setVentaDetalleId] = useState<string | null>(null);
+  const [reservaEntrada, setReservaEntrada] = useState<{ referencia: string; nombre?: string } | null>(null);
   const [piezaHistorial, setPiezaHistorial] = useState<CompraFila | null>(null);
   const [carpetaJustificantes, setCarpetaJustificantes] = useState<string | null>(null);
   const [borradorFactura, setBorradorFactura] = useState<CompraFila | null>(null);
@@ -269,6 +271,11 @@ export default function ComprasPage() {
       if (!data.ok) throw new Error(data.error || "Error desconocido");
       toast.success("Pedido recibido: unidades sumadas al stock");
       cargar();
+      // Aviso: si hay pedidos de clientes en espera de esta pieza, se ofrece reservarla para ellos.
+      try {
+        const cand = await fetch(`/api/stock-reservas/candidatos?referencia=${encodeURIComponent(c.piezaId)}`).then((r) => r.json());
+        if (cand.ok && cand.candidatos?.length > 0) setReservaEntrada({ referencia: c.piezaId, nombre: c.equipoModelo });
+      } catch { /* el aviso es opcional */ }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Error desconocido");
     } finally {
@@ -744,6 +751,7 @@ export default function ComprasPage() {
         onRegistrado={cargar}
       />
 
+      <ReservarDialog referencia={reservaEntrada?.referencia ?? null} nombre={reservaEntrada?.nombre} entrada onOpenChange={(o) => { if (!o) setReservaEntrada(null); }} />
       <HistorialPiezaDialog
         referencia={piezaHistorial?.piezaId ?? null}
         nombre={piezaHistorial?.equipoModelo ?? ""}
