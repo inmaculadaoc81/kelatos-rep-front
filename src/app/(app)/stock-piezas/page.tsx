@@ -333,6 +333,7 @@ export default function StockPiezasPage() {
                             </button>
                           )}
                           {p.categoria === CAT_RESERVADA && p.stockDisponible > 0 && <span className="shrink-0 rounded bg-amber-500/15 px-1.5 text-[10px] font-medium text-amber-700 dark:text-amber-300" title="Está en el almacén pero reservada para una reparación: no está disponible para otras">Reservada · no disponible</span>}
+                          {p.categoria === CAT_RESERVADA && p.reservadaCliente && <span className="shrink-0 rounded bg-sky-500/15 px-1.5 text-[10px] font-medium text-sky-700 dark:text-sky-300" title={`Reservada para ${p.reservadaCliente} (${p.reservadaPedido || ""})`}>Para {p.reservadaCliente}{p.reservadaPedido ? ` · ${p.reservadaPedido}` : ""}</span>}
                           {p.categoria === CAT_DEVOLUCION && <span className="shrink-0 rounded bg-red-500/15 px-1.5 text-[10px] font-medium text-red-700 dark:text-red-300" title="En devolución al proveedor: no está disponible">En devolución · no disponible</span>}
                           {unicos.length > 0 && <span className="min-w-0 truncate text-xs text-muted-foreground">{unicos.join(" · ")}</span>}
                         </div>

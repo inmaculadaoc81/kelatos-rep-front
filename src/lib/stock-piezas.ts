@@ -34,6 +34,8 @@ interface FilaStockPiezaSql {
   /** Unidades asignadas a reparaciones en curso (presupuesto aceptado, aún sin descontar). */
   stock_reservado?: number | null;
   stock_reservado_pedidos?: number | null;
+  reservada_cliente?: string | null;
+  origen_resguardo?: string | null;
   stock_minimo: number | null;
   proveedor: string | null;
   categoria: string | null;
@@ -68,6 +70,9 @@ export interface StockPieza {
   stockReservado?: number;
   /** Parte de las reservadas que es para pedidos de clientes en espera (reparaciones y ventas). */
   stockReservadoPedidos?: number;
+  /** Pieza «COMPRA POR PEDIDO»: cliente para el que está reservada y su pedido (V-n = venta n; si no, resguardo). */
+  reservadaCliente?: string;
+  reservadaPedido?: string;
   stockMinimo: number;
   proveedor: string;
   categoria: string;
@@ -230,6 +235,8 @@ export function mapearStockPieza(row: FilaStockPiezaSql): StockPieza {
     stockDisponible,
     stockReservado: numero(row.stock_reservado),
     stockReservadoPedidos: numero(row.stock_reservado_pedidos),
+    reservadaCliente: row.reservada_cliente || undefined,
+    reservadaPedido: row.origen_resguardo ? (String(row.origen_resguardo).startsWith("V-") ? `Venta ${String(row.origen_resguardo).slice(2)}` : `Resguardo ${row.origen_resguardo}`) : undefined,
     stockMinimo,
     proveedor: row.proveedor || "",
     categoria: row.categoria || "",
