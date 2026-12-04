@@ -6,9 +6,11 @@ import { usePathname } from "next/navigation";
 import type { Session } from "next-auth";
 import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarTrigger } from "@/components/ui/sidebar";
 import { ItemDirecto, type ItemNavegacionBase } from "@/components/sidebar-grupo-colapsable";
-import { Category, Clock, Calendar, DocumentText, Profile2User, Chart, DocumentUpload, SearchNormal1, Global, Money, Setting2, Sms } from "@/lib/icons";
+import { Message, Category, Clock, Calendar, DocumentText, Profile2User, Chart, DocumentUpload, SearchNormal1, Global, Money, Setting2, Sms } from "@/lib/icons";
 import { NavUser } from "../(app)/nav-user";
+import { esComercialConWhatsapp } from "@/lib/whatsapp-acceso-lista";
 
+const WHATSAPP: ItemNavegacionBase = { label: "WhatsApp (Automatizaciones)", href: "/whatsapp/bandeja", icon: Message };
 const HOY: ItemNavegacionBase = { label: "Hoy", href: "/comercial", icon: Category, exacto: true };
 const CONTACTOS: ItemNavegacionBase = { label: "Contactos", href: "/comercial/contactos", icon: SearchNormal1 };
 const HISTORIAL: ItemNavegacionBase = { label: "Mis llamadas", href: "/comercial/historial", icon: Clock };
@@ -52,6 +54,7 @@ export function ComercialSidebar({ session, admin }: { session: Session | null; 
               <ItemDirecto item={REUNIONES} pathname={pathname} />
               <ItemDirecto item={REUNIONES_CONTACTOS} pathname={pathname} />
               <ItemDirecto item={CORREO} pathname={pathname} />
+              {esComercialConWhatsapp(session?.user?.email) && <ItemDirecto item={WHATSAPP} pathname={pathname} />}
               <ItemDirecto item={VENTAS} pathname={pathname} />
               <ItemDirecto item={ESTADISTICAS} pathname={pathname} />
               <ItemDirecto item={GUION} pathname={pathname} />

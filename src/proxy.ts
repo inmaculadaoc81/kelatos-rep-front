@@ -1,4 +1,5 @@
 import { auth, esDominioKelatos } from "@/auth";
+import { esComercialConWhatsapp } from "@/lib/whatsapp-acceso-lista";
 import { NextResponse } from "next/server";
 import { esSuperadmin, puedeVerTransferencias, puedeVerEfectivoSoloLectura, aterrizaEnFichaje, esCuentaEmpleadosRestringida, COOKIE_IR_DASHBOARD } from "@/lib/superadmin";
 import { puedeVerEquiposEntregados } from "@/lib/equipos-entregados";
@@ -39,7 +40,9 @@ export default auth(async (req) => {
   ) {
     const ruta = req.nextUrl.pathname;
     const permitida = ruta === "/comercial" || ruta.startsWith("/comercial/") || ruta.startsWith("/api/comercial/") || ruta.startsWith("/api/telefonia/") ||
-      /^\/api\/mails\/(mensajes|adjuntos|imagen|imagen-token|buzones)(\/|$)/.test(ruta);
+      /^\/api\/mails\/(mensajes|adjuntos|imagen|imagen-token|buzones)(\/|$)/.test(ruta) ||
+      // Alexander atiende además la bandeja de WhatsApp «Automatizaciones n8n» (cada ruta de API limita a esa bandeja).
+      (esComercialConWhatsapp(req.auth.user.email) && (ruta === "/whatsapp/bandeja" || /^\/api\/whatsapp\/(catalogo|contadores|conversaciones)(\/|$)/.test(ruta)));
     // Si además está dado de alta para fichar, tiene su fichaje como cualquier empleado (con su buzón y el chat interno), nunca el panel de Asistencia.
     // Al entrar cae en el fichaje. Petición del usuario, 2026-11-30.
     const ficha = req.auth.user.asistenciaEmpleadoId != null;
