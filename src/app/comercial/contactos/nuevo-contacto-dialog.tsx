@@ -13,7 +13,7 @@ const VACIO = { empresa: "", telefono: "", telefono2: "", contacto: "", cargo: "
 const CLASE_SELECT = "h-9 w-full rounded-md border bg-background px-2 text-sm";
 
 /** Alta de un contacto uno a uno. Un agente lo crea para sí mismo; un administrador puede elegir lista y agente. */
-export function NuevoContactoDialog({ onCerrar, onCreado, telefonoInicial = "" }: { onCerrar: () => void; onCreado: (id: string) => void; telefonoInicial?: string }) {
+export function NuevoContactoDialog({ onCerrar, onCreado, telefonoInicial = "" }: { onCerrar: () => void; onCreado: (id: string, empresa: string) => void; telefonoInicial?: string }) {
   const { admin } = useComercial();
   const [datos, setDatos] = useState({ ...VACIO, telefono: telefonoInicial });
   const [listaId, setListaId] = useState("");
@@ -40,7 +40,7 @@ export function NuevoContactoDialog({ onCerrar, onCreado, telefonoInicial = "" }
     try {
       const r = await apiComercial<{ id: string }>("contactos", { metodo: "POST", cuerpo: { ...datos, listaId: listaId ? Number(listaId) : undefined, asignadoA: asignadoA || undefined } });
       toast.success("Contacto añadido");
-      onCreado(r.id);
+      onCreado(r.id, datos.empresa.trim());
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo guardar");
     } finally {

@@ -270,7 +270,7 @@ export default function HistorialPage() {
         <NuevoContactoDialog
           telefonoInicial={altaManual.telefono}
           onCerrar={() => setAltaManual(null)}
-          onCreado={(id) => { const a = altaManual; setAltaManual(null); setAnotando({ id, empresa: "", telefono: a.telefono, llamadaId: a.llamadaId, contestada: a.contestada }); void cargar(pagina); }}
+          onCreado={(id, empresa) => { const a = altaManual; setAltaManual(null); setAnotando({ id, empresa, telefono: a.telefono, llamadaId: a.llamadaId, contestada: a.contestada }); void cargar(pagina); }}
         />
       )}
       {ficha && <FichaDialog id={ficha} onCerrar={() => setFicha(null)} onCambio={() => void cargar(pagina)} />}
