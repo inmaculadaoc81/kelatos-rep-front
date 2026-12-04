@@ -9,11 +9,11 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
 
   const { id } = await params;
   try {
-    const resultado = await kelatosApiPost<{ ok: boolean; pedido: Record<string, unknown> }>(
+    const resultado = await kelatosApiPost<{ ok: boolean; pedido: Record<string, unknown>; reservadas?: { pedidoRef: string; cliente: string | null; descripcion: string }[] }>(
       `/v1/stock-piezas/pedidos/${encodeURIComponent(id)}/recibido`,
       { usuario }
     );
-    return NextResponse.json({ ok: true, pedido: resultado.pedido });
+    return NextResponse.json({ ok: true, pedido: resultado.pedido, reservadas: resultado.reservadas ?? [] });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Error desconocido";
     return NextResponse.json({ ok: false, error: message }, { status: 502 });

@@ -269,7 +269,8 @@ export default function ComprasPage() {
       const res = await fetch(`/api/stock-piezas/pedidos/${encodeURIComponent(c.pedidoId.replace(/^STK-/, ""))}/recibido`, { method: "POST" });
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || "Error desconocido");
-      toast.success("Pedido recibido: unidades sumadas al stock");
+      const auto = (data.reservadas || []) as { pedidoRef: string; cliente: string | null; descripcion: string }[];
+      toast.success(auto.length ? `Pedido recibido y reservado automáticamente para: ${auto.map((a) => `${a.cliente || a.pedidoRef} (${a.descripcion})`).join(", ")}` : "Pedido recibido: unidades sumadas al stock", auto.length ? { duration: 10000 } : undefined);
       cargar();
       // Aviso: si hay pedidos de clientes en espera de esta pieza, se ofrece reservarla para ellos.
       try {
