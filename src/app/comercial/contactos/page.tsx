@@ -40,6 +40,7 @@ export default function ContactosPage() {
   const [estado, setEstado] = useState("");
   const [sector, setSector] = useState("");
   const [ciudad, setCiudad] = useState("");
+  const [zona, setZona] = useState("");
   const [pagina, setPagina] = useState(1);
   const [datos, setDatos] = useState<{ total: number; conteos?: Record<string, number>; contactos: Contacto[] } | null>(null);
   const [anadiendo, setAnadiendo] = useState(false);
@@ -55,7 +56,7 @@ export default function ContactosPage() {
     setCargando(true); setError(null);
     try {
       const d = await apiComercial<{ total: number; conteos?: Record<string, number>; contactos: Contacto[] }>("contactos", {
-        params: { agente: admin ? agente : email, q: q.trim(), estado, sector, ciudad: ciudad.trim(), limit: POR_PAGINA, offset: (pag - 1) * POR_PAGINA },
+        params: { agente: admin ? agente : email, q: q.trim(), estado, sector, ciudad: ciudad.trim(), zona, limit: POR_PAGINA, offset: (pag - 1) * POR_PAGINA },
       });
       if (turno.current === mio) setDatos(d);
     } catch (e) {
@@ -63,7 +64,7 @@ export default function ContactosPage() {
     } finally {
       if (turno.current === mio) setCargando(false);
     }
-  }, [admin, agente, email, q, estado, sector, ciudad]);
+  }, [admin, agente, email, q, estado, sector, ciudad, zona]);
 
   useEffect(() => {
     const t = setTimeout(() => { setPagina(1); void cargar(1); }, 350);
@@ -116,6 +117,15 @@ export default function ContactosPage() {
           <Input placeholder="Buscar empresa, teléfono, ciudad…" className="w-72 pl-8" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <FiltrosSectorCiudad agente={admin ? agente : email} sector={sector} ciudad={ciudad} onSector={setSector} onCiudad={setCiudad} />
+        <div>
+          <label htmlFor="cZona" className="mb-1 block text-xs text-muted-foreground">Zona</label>
+          <select id="cZona" className="h-9 rounded-md border bg-background px-2 text-sm" value={zona} onChange={(e) => setZona(e.target.value)}>
+            <option value="">Todas</option>
+            <option value="latam">LATAM</option>
+            <option value="espana">España</option>
+            <option value="otros">Otros países</option>
+          </select>
+        </div>
         <div>
           <label className="mb-1 block text-xs text-muted-foreground">Estado</label>
           <Select value={estado || TODOS} onValueChange={(v) => setEstado(!v || v === TODOS ? "" : v)}>

@@ -34,6 +34,7 @@ export default function HistorialPage() {
   const [llamada, setLlamada] = useState("");
   const [resultado, setResultado] = useState("");
   const [buscar, setBuscar] = useState("");
+  const [zona, setZona] = useState("");
   const [pagina, setPagina] = useState(1);
   const [datos, setDatos] = useState<{ total: number; llamadas: LlamadaHistorial[] } | null>(null);
   const [cargando, setCargando] = useState(true);
@@ -45,8 +46,8 @@ export default function HistorialPage() {
   const turno = useRef(0);
 
   const filtros = useCallback(
-    () => ({ agente: admin ? agente : email, desde, hasta, llamada, resultado, q: buscar.trim() }),
-    [admin, agente, email, desde, hasta, llamada, resultado, buscar]
+    () => ({ agente: admin ? agente : email, desde, hasta, llamada, resultado, q: buscar.trim(), zona }),
+    [admin, agente, email, desde, hasta, llamada, resultado, buscar, zona]
   );
 
   const cargar = useCallback(async (pag: number) => {
@@ -123,7 +124,7 @@ export default function HistorialPage() {
   const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
   const irA = (p: number) => { setPagina(p); void cargar(p); };
   const columnas = admin ? 9 : 8;
-  const hayFiltros = !!(desde || hasta || llamada || resultado || buscar);
+  const hayFiltros = !!(desde || hasta || llamada || resultado || buscar || zona);
 
   return (
     <div className="space-y-4">
@@ -151,6 +152,15 @@ export default function HistorialPage() {
           <Input id="hBuscar" className="w-52" placeholder="Empresa o teléfono" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
         </div>
         <div>
+          <label htmlFor="hZona" className="mb-1 block text-xs text-muted-foreground">Zona</label>
+          <select id="hZona" className={CLASE_SELECT} value={zona} onChange={(e) => setZona(e.target.value)}>
+            <option value="">Todas</option>
+            <option value="latam">LATAM</option>
+            <option value="espana">España</option>
+            <option value="otros">Otros países</option>
+          </select>
+        </div>
+        <div>
           <label htmlFor="hLlamada" className="mb-1 block text-xs text-muted-foreground">Cómo acabó</label>
           <select id="hLlamada" className={CLASE_SELECT} value={llamada} onChange={(e) => setLlamada(e.target.value)}>
             <option value="">Todas</option>
@@ -173,7 +183,7 @@ export default function HistorialPage() {
           <label htmlFor="hHasta" className="mb-1 block text-xs text-muted-foreground">Hasta</label>
           <Input id="hHasta" type="date" className="w-40" value={hasta} onChange={(e) => setHasta(e.target.value)} />
         </div>
-        {hayFiltros && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => { setDesde(""); setHasta(""); setLlamada(""); setResultado(""); setBuscar(""); }}>Quitar filtros</Button>}
+        {hayFiltros && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => { setDesde(""); setHasta(""); setLlamada(""); setResultado(""); setBuscar(""); setZona(""); }}>Quitar filtros</Button>}
         {datos && <span className="ml-auto inline-flex items-center rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary">{total === 1 ? "1 llamada" : `${total.toLocaleString("es-ES")} llamadas`}</span>}
       </div>
 
