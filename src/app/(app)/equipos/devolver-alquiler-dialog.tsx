@@ -269,7 +269,12 @@ export function DevolverAlquilerDialog({
   // fianza — misma fórmula que devRecalcularAjuste() (_calcTarifario sobre
   // el nº de días absoluto, con signo según retraso/adelanto), reutilizando
   // calcularAjustePorDias() ya usado más arriba para la liquidación puntual.
-  const { diasDiferencia: diasDiffAjuste, ajusteImporte: ajusteImporteAjuste } = calcularAjustePorDias(fechaAjuste, alq.fechaFinPrevista, tarifas);
+  const { diasDiferencia: diasDiffAjuste } = calcularAjustePorDias(fechaAjuste, alq.fechaFinPrevista, tarifas);
+  // En este panel el alquiler se regulariza con una rectificativa + una factura nueva: lo que cambia en la fianza es SOLO la diferencia entre
+  // la factura nueva y la original (sin IVA), no el valor de los días no usados con la tarifa de semana/mes (daba 96,80 € de «abono» en vez de 24,20 €:
+  // un alquiler de 1 semana devuelto a los 3 días devolvía 896,80 € en pantalla cuando lo correcto es 800 + 24,20 = 824,20 €).
+  // Positivo = retraso (se descuenta de la fianza), negativo = adelanto (se suma).
+  const ajusteImporteAjuste = Math.round((liquidacionAjuste.subtotal - (alq.totalPrevisto || 0) / 1.21) * 100) / 100;
   const fianzaDevolverAjuste = Math.max(0, fianzaCobrada - ajusteImporteAjuste);
 
   function cerrar(o: boolean) {
