@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { apiComercial, duracionCorta, ETIQUETA_LLAMADA, ETIQUETA_RESULTADO, fechaHoraCorta, type LlamadaHistorial } from "@/lib/comercial";
 import { useSoftphone, type ResumenFinLlamada } from "../../(app)/softphone";
 import { useComercial } from "../contexto";
+import { NuevoContactoDialog } from "../contactos/nuevo-contacto-dialog";
 import { FichaDialog, ResultadoDialog, SelectorAgente } from "../componentes";
 
 const POR_PAGINA = 30;
@@ -42,6 +43,8 @@ export default function HistorialPage() {
   const [ficha, setFicha] = useState<string | null>(null);
   const [anotando, setAnotando] = useState<{ id: string; empresa: string; telefono: string; llamadaId: string | null; contestada: boolean } | null>(null);
   const [exportando, setExportando] = useState(false);
+  // Número marcado a mano que contestaron: para anotar el resultado primero hay que darlo de alta como contacto.
+  const [altaManual, setAltaManual] = useState<{ telefono: string; llamadaId: string; contestada: boolean } | null>(null);
   // Si dos cargas se cruzan, solo vale la última.
   const turno = useRef(0);
 
@@ -232,6 +235,15 @@ export default function HistorialPage() {
                     >
                       Registrar resultado
                     </Button>
+                  ) : l.estado === "contestada" && l.telefono ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-xs text-amber-700 dark:text-amber-400"
+                      onClick={(e) => { e.stopPropagation(); setAltaManual({ telefono: l.telefono!, llamadaId: l.id, contestada: true }); }}
+                    >
+                      Registrar resultado
+                    </Button>
                   ) : <span className="text-muted-foreground">—</span>}
                 </TableCell>
                 <TableCell className="max-w-xs text-sm text-muted-foreground"><span className="line-clamp-2">{l.nota || "—"}</span></TableCell>
@@ -254,6 +266,13 @@ export default function HistorialPage() {
         </div>
       )}
 
+      {altaManual && (
+        <NuevoContactoDialog
+          telefonoInicial={altaManual.telefono}
+          onCerrar={() => setAltaManual(null)}
+          onCreado={(id) => { const a = altaManual; setAltaManual(null); setAnotando({ id, empresa: "", telefono: a.telefono, llamadaId: a.llamadaId, contestada: a.contestada }); void cargar(pagina); }}
+        />
+      )}
       {ficha && <FichaDialog id={ficha} onCerrar={() => setFicha(null)} onCambio={() => void cargar(pagina)} />}
       {anotando && (
         <ResultadoDialog

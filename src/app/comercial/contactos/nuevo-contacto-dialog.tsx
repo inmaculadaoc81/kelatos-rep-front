@@ -13,9 +13,9 @@ const VACIO = { empresa: "", telefono: "", telefono2: "", contacto: "", cargo: "
 const CLASE_SELECT = "h-9 w-full rounded-md border bg-background px-2 text-sm";
 
 /** Alta de un contacto uno a uno. Un agente lo crea para sí mismo; un administrador puede elegir lista y agente. */
-export function NuevoContactoDialog({ onCerrar, onCreado }: { onCerrar: () => void; onCreado: (id: string) => void }) {
+export function NuevoContactoDialog({ onCerrar, onCreado, telefonoInicial = "" }: { onCerrar: () => void; onCreado: (id: string) => void; telefonoInicial?: string }) {
   const { admin } = useComercial();
-  const [datos, setDatos] = useState(VACIO);
+  const [datos, setDatos] = useState({ ...VACIO, telefono: telefonoInicial });
   const [listaId, setListaId] = useState("");
   const [asignadoA, setAsignadoA] = useState("");
   const [listas, setListas] = useState<ListaComercial[]>([]);
