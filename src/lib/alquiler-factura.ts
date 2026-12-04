@@ -148,6 +148,8 @@ export type SolicitudFacturaAlquiler =
       banco?: string;
       fianza: number;
       equipoNombre: string;
+      /** Penalizaciones (importe SIN IVA) que se descuentan de la fianza y salen como líneas de la factura. */
+      penalizaciones?: { concepto: string; importe: number }[];
     }
   | {
       /** Reproduce _apiGenerarDevolucionAlquilerModal() del original — el
@@ -194,6 +196,7 @@ export type SolicitudFacturaAlquiler =
       banco?: string;
       equipoNombre: string;
       duracionReal: DuracionReal;
+      penalizaciones?: { concepto: string; importe: number }[];
       /** Estado de la nueva factura (Cobrada/Pendiente) — si no se manda,
           cae al estado_factura ya guardado en el alquiler. */
       estadoFactura?: string;

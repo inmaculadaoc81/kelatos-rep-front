@@ -132,6 +132,13 @@ export async function POST(
     const { alquiler: a } = await kelatosApiGet<{ ok: boolean; alquiler: FilaAlquilerSql }>(`/v1/alquileres/${encodeURIComponent(id)}`);
 
     const tarifas = { precioDia: num(a.precio_dia), precioSemana: num(a.precio_semana), precioMes: num(a.precio_mes) };
+    // Penalizaciones de la devolución (cargador perdido, funda, pantalla rota…): importe SIN IVA; salen como líneas de la factura y se descuentan de la fianza.
+    const penalizaciones = (Array.isArray((solicitud as { penalizaciones?: unknown }).penalizaciones) ? ((solicitud as { penalizaciones: unknown[] }).penalizaciones) : [])
+      .map((p) => ({ concepto: String((p as { concepto?: unknown })?.concepto ?? "").replace(/\s+/g, " ").trim().slice(0, 80), importe: Math.round((Number((p as { importe?: unknown })?.importe) || 0) * 100) / 100 }))
+      .filter((p) => p.concepto && p.importe > 0 && p.importe < 5000)
+      .slice(0, 10);
+    const lineasPenalizacion: LineaFacturaAlquiler[] = penalizaciones.map((p) => ({ descripcion: `Penalización: ${p.concepto}`, cantidad: 1, precio: p.importe }));
+    const penalizacionesNeto = Math.round(penalizaciones.reduce((t, p) => t + p.importe, 0) * 100) / 100;
     const numOriginal = (a.numero_factura || "").trim();
     const fechaHoy = fechaHoyEs();
 
@@ -252,8 +259,8 @@ export async function POST(
       const doc = await generarUnDocumento({
         tipo: "alquiler_rectificativa_fianza",
         requestId: solicitud.requestId,
-        lineasParaReserva: [{ descripcion: "Devolución fianza", cantidad: 1, precio: fianza }],
-        lineasParaPdf: [],
+        lineasParaReserva: [{ descripcion: "Devolución fianza", cantidad: 1, precio: fianza }, ...lineasPenalizacion],
+        lineasParaPdf: [...lineasPenalizacion],
         fianza: -fianza,
         fianzaDescripcion: `Devolución fianza — ${solicitud.equipoNombre}`,
         rectificaDe: `Rectifica La factura ${numOriginal}${fechaOrig ? ` emitida el ${fechaOrig}` : ""}`,
@@ -266,7 +273,7 @@ export async function POST(
         urlPdf: doc.url,
         alquilerId: id,
         columnas: {
-          numero_factura_rectificativa: doc.numero, url_factura_rectificativa: doc.url, total_factura_rectificativa: -fianzaConIva(fianza),
+          numero_factura_rectificativa: doc.numero, url_factura_rectificativa: doc.url, total_factura_rectificativa: -(fianzaConIva(fianza) - Math.round(penalizacionesNeto * 1.21 * 100) / 100),
           cliente_factura: JSON.stringify(solicitud.cliente),
           ...columnasFormaPagoRectificativa(),
         },
@@ -428,7 +435,7 @@ export async function POST(
     });
 
     const { meses: mesesReal, semanas: semanasReal, dias: diasReal } = solicitud.duracionReal;
-    const lineasNueva = [...lineasAlquiler(solicitud.equipoNombre, mesesReal, semanasReal, diasReal, 1, tarifas), ...lineasLogisticaInformativas(a)];
+    const lineasNueva = [...lineasAlquiler(solicitud.equipoNombre, mesesReal, semanasReal, diasReal, 1, tarifas), ...lineasPenalizacion, ...lineasLogisticaInformativas(a)];
     const docNueva = await generarUnDocumento({
       tipo: "alquiler_ajuste_nueva",
       requestId: requestIdNueva,
@@ -441,7 +448,7 @@ export async function POST(
     });
 
     const totalNuevo = docNueva.total;
-    const fianzaDevuelta = Math.max(0, fianza);
+    const fianzaDevuelta = Math.max(0, fianza - penalizacionesNeto);
     const yaTieneInicialORectificativa = !!(a.numero_factura_inicial || "").trim() || !!(a.numero_factura_rectificativa || "").trim();
     const totalInicialPrevio = num(a.total_factura_inicial) || num(a.total_cobrado) || 0;
 

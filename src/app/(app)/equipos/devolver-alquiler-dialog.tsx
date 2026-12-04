@@ -156,6 +156,39 @@ function TarjetaDevolucionFianza({
   );
 }
 
+type Penalizacion = { concepto: string; importe: string };
+const PENALIZACIONES_RAPIDAS = ["Cargador perdido", "Funda no entregada", "Pantalla rota", "Equipo dañado"];
+const IVA_PEN = 1.21;
+const penNeto = (p: Penalizacion) => Math.round(((parseFloat(String(p.importe).replace(",", ".")) || 0) / IVA_PEN) * 100) / 100;
+const penValida = (p: Penalizacion) => p.concepto.trim().length > 0 && penNeto(p) > 0;
+
+/**
+ * Penalizaciones de la devolución (cargador perdido, funda sin entregar, pantalla rota…): cada una con su concepto y su importe CON IVA
+ * (lo que paga el cliente). Se descuentan de la fianza y salen como líneas en la factura, para que quede constancia (petición de Iván y Eloy, 2026-12-04).
+ */
+function EditorPenalizaciones({ valor, onChange }: { valor: Penalizacion[]; onChange: (v: Penalizacion[]) => void }) {
+  const cambiar = (i: number, campo: keyof Penalizacion, v: string) => onChange(valor.map((p, j) => (j === i ? { ...p, [campo]: v } : p)));
+  return (
+    <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
+      <p className="flex items-center gap-1.5 text-sm font-semibold"><Warning2 className="size-4 text-amber-600" /> Penalizaciones <span className="text-xs font-normal text-muted-foreground">(se descuentan de la fianza y salen en la factura)</span></p>
+      {valor.map((p, i) => (
+        <div key={i} className="flex items-center gap-2">
+          <Input className="h-8 flex-1" placeholder="Concepto (ej: cargador perdido)" value={p.concepto} onChange={(e) => cambiar(i, "concepto", e.target.value)} />
+          <Input className="h-8 w-28" type="number" min={0} step="0.01" placeholder="€ con IVA" value={p.importe} onChange={(e) => cambiar(i, "importe", e.target.value)} />
+          <Button type="button" variant="ghost" size="icon-sm" onClick={() => onChange(valor.filter((_, j) => j !== i))} title="Quitar"><CloseCircle className="size-4" /></Button>
+        </div>
+      ))}
+      <div className="flex flex-wrap gap-1.5">
+        {PENALIZACIONES_RAPIDAS.map((c) => (
+          <Button key={c} type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => onChange([...valor, { concepto: c, importe: "" }])}>+ {c}</Button>
+        ))}
+        <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => onChange([...valor, { concepto: "", importe: "" }])}>+ Otra</Button>
+      </div>
+      {valor.some((p) => p.concepto.trim() && !(penNeto(p) > 0)) && <p className="text-xs text-destructive">Pon el importe de cada penalización (con IVA).</p>}
+    </div>
+  );
+}
+
 function NotaLogistica({ icono, titulo, detalle }: { icono: React.ReactNode; titulo: string; detalle: string }) {
   return (
     <div className="flex items-start gap-1.5 rounded-md bg-primary/5 px-2.5 py-1.5 text-xs text-muted-foreground">
@@ -195,7 +228,9 @@ export function DevolverAlquilerDialog({
   const equipo = equipoProp ?? ultimoEquipo.current;
   const [paso, setPaso] = useState<Paso>("pregunta");
   const [estadoDevolucion, setEstadoDevolucion] = useState<EstadoDevolucionEquipo>("BUENO");
-  const [descuentoDanos, setDescuentoDanos] = useState(0);
+  const [penalizaciones, setPenalizaciones] = useState<Penalizacion[]>([]);
+  // Duración real escrita a mano en el panel «No»: sustituye a la calculada por la fecha (p. ej. devuelve otra persona y se cobran los días que estuvo).
+  const [duracionManual, setDuracionManual] = useState<{ meses: number; semanas: number; dias: number } | null>(null);
   const [fechaAjuste, setFechaAjuste] = useState(new Date().toISOString().slice(0, 10));
   const [email, setEmail] = useState("");
   const [metodo, setMetodo] = useState("");
@@ -227,7 +262,8 @@ export function DevolverAlquilerDialog({
     if (open && alq) {
       setPaso("pregunta");
       setEstadoDevolucion("BUENO");
-      setDescuentoDanos(0);
+      setPenalizaciones([]);
+      setDuracionManual(null);
       setFechaAjuste(new Date().toISOString().slice(0, 10));
       setEmail(alq.clienteEmail || "");
       setMetodo("");
@@ -260,8 +296,12 @@ export function DevolverAlquilerDialog({
 
   const tarifas = { precioDia: alq.precioDia, precioSemana: alq.precioSemana, precioMes: alq.precioMes };
   const fechaPuntual = alq.fechaFinPrevista ? alq.fechaFinPrevista.slice(0, 10) : new Date().toISOString().slice(0, 10);
+  const penValidas = penalizaciones.filter(penValida);
+  const descuentoDanos = Math.round(penValidas.reduce((t, p) => t + penNeto(p), 0) * 100) / 100;
+  const penalizacionesBody = penValidas.map((p) => ({ concepto: p.concepto.trim(), importe: penNeto(p) }));
   const liquidacion = calcularLiquidacionPuntual(fechaPuntual, alq.fechaFinPrevista, alq.fianzaCobrada, descuentoDanos, tarifas);
-  const duracionReal = alq.fechaInicio ? calcularDuracionDesdeFechas(alq.fechaInicio.slice(0, 10), fechaAjuste) : { meses: 0, semanas: 0, dias: 0 };
+  const duracionCalculada = alq.fechaInicio ? calcularDuracionDesdeFechas(alq.fechaInicio.slice(0, 10), fechaAjuste) : { meses: 0, semanas: 0, dias: 0 };
+  const duracionReal = duracionManual ?? duracionCalculada;
   const liquidacionAjuste = calcularLiquidacionAjuste(duracionReal, tarifas);
   const hayFianza = alq.fianzaCobrada > 0;
   const equipoNombre = `${equipo.marca} ${equipo.modelo}`.trim();
@@ -280,7 +320,7 @@ export function DevolverAlquilerDialog({
   // un alquiler de 1 semana devuelto a los 3 días devolvía 896,80 € en pantalla cuando lo correcto es 800 + 24,20 = 824,20 €).
   // Positivo = retraso (se descuenta de la fianza), negativo = adelanto (se suma).
   const ajusteImporteAjuste = Math.round((liquidacionAjuste.subtotal - (alq.totalPrevisto || 0) / 1.21) * 100) / 100;
-  const fianzaDevolverAjuste = Math.max(0, fianzaCobrada - ajusteImporteAjuste);
+  const fianzaDevolverAjuste = Math.max(0, fianzaCobrada - ajusteImporteAjuste - descuentoDanos);
 
   function cerrar(o: boolean) {
     if (enviando) return;
@@ -339,6 +379,7 @@ export function DevolverAlquilerDialog({
             banco: metodo === "tarjeta" ? banco : "",
             fianza: fianzaCobrada,
             equipoNombre,
+            penalizaciones: penalizacionesBody,
           }),
         });
         const data = await res.json();
@@ -390,6 +431,7 @@ export function DevolverAlquilerDialog({
           equipoNombre,
           duracionReal,
           estadoFactura: estado,
+          penalizaciones: penalizacionesBody,
         }),
       });
       const data = await res.json();
@@ -402,7 +444,7 @@ export function DevolverAlquilerDialog({
       await registrarDevolucion({
         fechaDevolucion: fechaAjuste,
         estadoDevolucion: "BUENO",
-        descuentoDanos: 0,
+        descuentoDanos,
         fianzaDevuelta: data.fianzaDevuelta || 0,
         totalCobrado: data.totalNuevo || 0,
         diasDiferencia: 0,
@@ -503,13 +545,7 @@ export function DevolverAlquilerDialog({
                 </div>
               </div>
 
-              {estadoDevolucion !== "BUENO" && (
-                <div className="space-y-1.5">
-                  <Label htmlFor="descuentoDanos">Importe por daños (€) — se descontará de la fianza</Label>
-                  <Input id="descuentoDanos" type="number" min={0} step="0.01" value={descuentoDanos} onChange={(e) => setDescuentoDanos(parseFloat(e.target.value) || 0)} />
-                  <p className="text-xs text-muted-foreground">Ejemplo: si se rompió la pantalla y el coste es 80€, pon 80</p>
-                </div>
-              )}
+              <EditorPenalizaciones valor={penalizaciones} onChange={setPenalizaciones} />
 
               <div className="rounded-lg border bg-muted/30 p-3">
                 <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold"><DocumentText className="size-4" /> Liquidación</p>
@@ -612,13 +648,18 @@ export function DevolverAlquilerDialog({
                 <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold"><Clock className="size-4 text-primary" /> Duración real</p>
                 <div className="space-y-1.5">
                   <Label htmlFor="fechaAjuste">Fecha devolución real *</Label>
-                  <Input id="fechaAjuste" type="date" value={fechaAjuste} min={alq.fechaInicio?.slice(0, 10)} onChange={(e) => setFechaAjuste(e.target.value)} />
+                  <Input id="fechaAjuste" type="date" value={fechaAjuste} min={alq.fechaInicio?.slice(0, 10)} onChange={(e) => { setFechaAjuste(e.target.value); setDuracionManual(null); }} />
                 </div>
                 <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs text-muted-foreground">
-                  <div><p>Meses</p><p className="font-semibold text-foreground">{duracionReal.meses}</p></div>
-                  <div><p>Semanas</p><p className="font-semibold text-foreground">{duracionReal.semanas}</p></div>
-                  <div><p>Días</p><p className="font-semibold text-foreground">{duracionReal.dias}</p></div>
+                  {(["meses", "semanas", "dias"] as const).map((k) => (
+                    <div key={k}>
+                      <p>{k === "meses" ? "Meses" : k === "semanas" ? "Semanas" : "Días"}</p>
+                      <Input className="mx-auto mt-0.5 h-8 w-20 text-center font-semibold" type="number" min={0} step={1} value={duracionReal[k]}
+                        onChange={(e) => setDuracionManual({ ...duracionReal, [k]: Math.max(0, parseInt(e.target.value, 10) || 0) })} />
+                    </div>
+                  ))}
                 </div>
+                <p className="mt-1.5 text-center text-[11px] text-muted-foreground">Se calcula con la fecha, pero puedes cambiar los meses, semanas y días que estuvo alquilado.</p>
                 <div className="mt-2 grid grid-cols-3 gap-2 border-t pt-2 text-center text-xs text-muted-foreground">
                   <div><p>Subtotal</p><p className="font-semibold text-foreground">{euros(liquidacionAjuste.subtotal)}</p></div>
                   <div><p>IVA (21%)</p><p className="font-semibold text-foreground">{euros(liquidacionAjuste.iva)}</p></div>
@@ -629,10 +670,11 @@ export function DevolverAlquilerDialog({
               <div className="space-y-2">
                 <p className="flex items-center gap-1.5 text-sm font-semibold"><DocumentText className="size-4 text-primary" /> Facturación</p>
                 <div className="space-y-2">
-                  <TarjetaAjusteDias numeroFactura={alq.numeroFactura} totalOriginal={alq.totalPrevisto} totalNuevo={liquidacionAjuste.total} diasDiferencia={diasDiffAjuste} />
+                  <EditorPenalizaciones valor={penalizaciones} onChange={setPenalizaciones} />
+                  <TarjetaAjusteDias numeroFactura={alq.numeroFactura} totalOriginal={alq.totalPrevisto} totalNuevo={Math.round((liquidacionAjuste.total + descuentoDanos * 1.21) * 100) / 100} diasDiferencia={diasDiffAjuste} />
                   <TarjetaDevolucionFianza
                     fianzaCobrada={alq.fianzaCobrada}
-                    descuentoDanos={0}
+                    descuentoDanos={descuentoDanos}
                     ajusteImporte={ajusteImporteAjuste}
                     fianzaDevolver={fianzaDevolverAjuste}
                     incluidaEnRectificativa
