@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import type { Session } from "next-auth";
 import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarTrigger } from "@/components/ui/sidebar";
 import { ItemDirecto, type ItemNavegacionBase } from "@/components/sidebar-grupo-colapsable";
-import { Message, Category, Clock, Calendar, DocumentText, Profile2User, Chart, DocumentUpload, SearchNormal1, Global, Money, Setting2, Sms } from "@/lib/icons";
+import { Message, Category, Clock, Calendar, DocumentText, Profile2User, Chart, DocumentUpload, SearchNormal1, Global, Money, Setting2, Sms, Tag } from "@/lib/icons";
 import { NavUser } from "../(app)/nav-user";
 import { esComercialConWhatsapp } from "@/lib/whatsapp-acceso-lista";
 
@@ -20,6 +20,7 @@ const REUNIONES_CONTACTOS: ItemNavegacionBase = { label: "Reuniones de contactos
 const CORREO: ItemNavegacionBase = { label: "Correo", href: "/comercial/correo", icon: Sms };
 const GUION: ItemNavegacionBase = { label: "Mi guion de llamada", href: "/comercial/guion", icon: DocumentText };
 const RECURSOS: ItemNavegacionBase = { label: "Mis recursos", href: "/comercial/recursos", icon: Global };
+const PRECIOS: ItemNavegacionBase = { label: "Precios de automatizaciones", href: "/comercial/precios", icon: Tag };
 const VENTAS: ItemNavegacionBase = { label: "Ventas y comisión", href: "/comercial/ventas", icon: Money };
 const AJUSTES: ItemNavegacionBase = { label: "Ajustes", href: "/comercial/admin/ajustes", icon: Setting2 };
 const LISTAS: ItemNavegacionBase = { label: "Listas e importación", href: "/comercial/admin/listas", icon: DocumentUpload };
@@ -59,6 +60,7 @@ export function ComercialSidebar({ session, admin }: { session: Session | null; 
               <ItemDirecto item={ESTADISTICAS} pathname={pathname} />
               <ItemDirecto item={GUION} pathname={pathname} />
               <ItemDirecto item={RECURSOS} pathname={pathname} />
+              <ItemDirecto item={PRECIOS} pathname={pathname} />
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
