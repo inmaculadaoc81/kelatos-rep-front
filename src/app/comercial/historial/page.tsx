@@ -235,14 +235,14 @@ export default function HistorialPage() {
                     >
                       Registrar resultado
                     </Button>
-                  ) : l.estado === "contestada" && l.telefono ? (
+                  ) : l.telefono ? (
                     <Button
                       size="sm"
                       variant="outline"
                       className="h-7 text-xs text-amber-700 dark:text-amber-400"
-                      onClick={(e) => { e.stopPropagation(); setAltaManual({ telefono: l.telefono!, llamadaId: l.id, contestada: true }); }}
+                      onClick={(e) => { e.stopPropagation(); setAltaManual({ telefono: l.telefono!, llamadaId: l.id, contestada: l.estado === "contestada" }); }}
                     >
-                      Registrar resultado
+                      {l.estado === "contestada" ? "Registrar resultado" : "Añadir empresa"}
                     </Button>
                   ) : <span className="text-muted-foreground">—</span>}
                 </TableCell>
