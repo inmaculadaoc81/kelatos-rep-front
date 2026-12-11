@@ -200,10 +200,14 @@ const ESTADO_ESTILO: Record<string, { bg: string; color: string; dot: string }> 
   Pendiente: { bg: "rgba(108,117,125,.1)", color: "#5a6268", dot: "" },
   Anulada: { bg: "rgba(220,53,69,.11)", color: "#842029", dot: "#dc3545" },
   "Devolución": { bg: "rgba(25,135,84,.13)", color: "#146c43", dot: "#198754" },
+  Rectificada: { bg: "rgba(255,193,7,.18)", color: "#664d03", dot: "#ffc107" },
 };
 
 function EstadoBadge({ f, onClick }: { f: FacturaCliente; onClick?: () => void }) {
-  const estado = estadoFacturaDerivado(f);
+  const derivado = estadoFacturaDerivado(f);
+  // «Devolución» es solo para importes negativos (la rectificativa). La factura original, positiva, que ya tiene su rectificativa se muestra «Rectificada»
+  // (en la base sigue guardada como «Devolución»: los filtros y los totales no cambian). Petición del equipo, 2026-12-11.
+  const estado = derivado === "Devolución" && f.tipo !== "rectificativa" && !(f.total < 0) ? "Rectificada" : derivado;
   const estilo = ESTADO_ESTILO[estado] ?? ESTADO_ESTILO.Pendiente;
   const clicable = !!onClick && estado === "Pendiente";
   return (
