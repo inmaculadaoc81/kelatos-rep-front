@@ -231,6 +231,9 @@ export function ComprasMovil({ nombre }: { nombre: string }) {
     });
 
   async function exportarExcel() {
+    // Doble confirmación: el archivo lleva clientes y precios y se queda guardado en el teléfono.
+    if (!window.confirm(`¿Descargar el Excel de compras?${hayFiltros ? " Solo los pedidos de los filtros puestos." : " Todos los pedidos."}`)) return;
+    if (!window.confirm("Confirma otra vez: el archivo con clientes y precios se guardará en este teléfono.")) return;
     setExportando(true);
     try {
       const n = await exportarComprasExcel(parametros(1, 2000));
