@@ -23,6 +23,8 @@ function FormularioRecogidaInterno() {
   const [datos, setDatos] = useState<DatosRecogida | null>(null);
   const [nombre, setNombre] = useState("");
   const [error, setError] = useState("");
+  // Puntuación de satisfacción (1-5), opcional: no bloquea la recogida.
+  const [satisfaccion, setSatisfaccion] = useState<number | null>(null);
   const [enviando, setEnviando] = useState(false);
   // Bloqueo inmediato contra doble clic: el estado `enviando` tarda en reflejarse y dos clics seguidos
   // entraban antes de que el botón se desactivara (se subían dos veces la firma y las fotos).
@@ -171,7 +173,7 @@ function FormularioRecogidaInterno() {
       const res = await fetch("/api/formulario-recogida", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ resguardo, token, nombre, firmaBase64, fotos }),
+        body: JSON.stringify({ resguardo, token, nombre, firmaBase64, fotos, satisfaccion }),
         signal: controlador.signal,
       });
       const data = await res.json();
@@ -277,6 +279,19 @@ function FormularioRecogidaInterno() {
               </div>
             )}
 
+            <div role="group" aria-label="Satisfacción del cliente" style={{ marginTop: 20 }}>
+              <span style={estilos.label}>
+                ¿Cómo valora nuestro servicio? <span style={{ color: "#6b7280", fontWeight: "normal" }}>(1 = muy malo, 5 = excelente)</span>
+              </span>
+              <div style={{ display: "flex", gap: 8 }}>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button key={n} type="button" aria-pressed={satisfaccion === n} onClick={() => setSatisfaccion(satisfaccion === n ? null : n)} style={{ ...estilos.btnPuntos, ...(satisfaccion === n ? estilos.btnPuntosActivo : {}) }}>
+                    {n}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <label style={{ ...estilos.label, marginTop: 20 }}>
               Firma <span style={{ color: "#6b7280", fontWeight: "normal" }}>(dibuje con el dedo o el ratón)</span>
             </label>
@@ -353,6 +368,8 @@ const estilos: Record<string, React.CSSProperties> = {
     position: "absolute", top: 4, right: 4, width: 20, height: 20, borderRadius: "50%",
     background: "rgba(0,0,0,.6)", color: "#fff", border: "none", lineHeight: 1, cursor: "pointer", fontSize: "1rem",
   },
+  btnPuntos: { flex: 1, border: "1.5px solid #d1d5db", borderRadius: 8, background: "#fff", padding: "12px 0", fontSize: "1.1rem", fontWeight: "bold", color: "#374151", cursor: "pointer" },
+  btnPuntosActivo: { background: "#1768ea", borderColor: "#1768ea", color: "#fff" },
   btnClear: { background: "none", border: "1px solid #d1d5db", borderRadius: 6, padding: "5px 14px", fontSize: ".8rem", color: "#6b7280", cursor: "pointer" },
   btnSubmit: { width: "100%", background: "#1768ea", color: "#fff", border: "none", borderRadius: 8, padding: 14, fontSize: "1rem", fontWeight: "bold", cursor: "pointer" },
 };

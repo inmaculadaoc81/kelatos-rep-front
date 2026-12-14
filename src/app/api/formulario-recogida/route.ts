@@ -30,9 +30,9 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const { resguardo, token, nombre, firmaBase64, fotos } = (await req.json()) as {
+  const { resguardo, token, nombre, firmaBase64, fotos, satisfaccion } = (await req.json()) as {
     resguardo: string; token: string; nombre: string; firmaBase64?: string;
-    fotos?: { base64: string; mime: string }[];
+    fotos?: { base64: string; mime: string }[]; satisfaccion?: number | null;
   };
 
   const validacion = validarTokenRecogida(resguardo, token);
@@ -65,6 +65,7 @@ export async function POST(req: Request) {
         firmaUrl: archivos.firmaUrl,
         fotosUrl: archivos.fotoUrl || "",
         fecha: new Date().toISOString().slice(0, 10),
+        satisfaccion: satisfaccion ?? null,
       }
     );
 
