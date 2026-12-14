@@ -219,7 +219,7 @@ function DetalleSolicitud({ id, onClose, onCambiada }: { id: number | null; onCl
                 <Fila etiqueta="Prefiere" valor={s.contacto_preferido} />
                 <Fila etiqueta="Idioma / país" valor={[d.idioma, d.pais].filter(Boolean).join(" · ")} />
                 <div className="flex flex-wrap gap-2 pt-3">
-                  <a className={botonContacto} href={`mailto:${s.email}?subject=${encodeURIComponent(`Tu solicitud de reciclaje ${s.referencia}`)}`}>Correo</a>
+                  {s.email && <a className={botonContacto} href={`mailto:${s.email}?subject=${encodeURIComponent(`Tu solicitud de reciclaje ${s.referencia}`)}`}>Correo</a>}
                   <a className={botonContacto} href={`tel:${s.telefono}`}>Llamar</a>
                   <a className={botonContacto} href={wa} target="_blank" rel="noopener noreferrer">WhatsApp</a>
                 </div>
