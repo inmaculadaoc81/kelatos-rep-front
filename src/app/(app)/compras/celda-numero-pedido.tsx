@@ -46,7 +46,7 @@ export function CeldaNumeroPedido({ pedidoId, numero, onGuardado }: { pedidoId: 
         className="group/num -mx-1.5 flex min-h-8 min-w-24 cursor-text items-center gap-1.5 rounded-md border border-transparent px-1.5 text-left hover:border-input hover:bg-background"
       >
         <span>{numero || "—"}</span>
-        <Edit2 className="size-3 text-muted-foreground opacity-0 group-hover/num:opacity-100 group-focus-visible/num:opacity-100" />
+        <Edit2 className="size-3 text-muted-foreground opacity-0 [@media(hover:none)]:opacity-100 group-hover/num:opacity-100 group-focus-visible/num:opacity-100" />
       </button>
     );
   }

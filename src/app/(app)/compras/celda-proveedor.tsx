@@ -47,7 +47,7 @@ export function CeldaProveedor({ pedidoId, nombre, proveedores, onGuardado, chil
         <PopoverTrigger render={<button type="button" title="Clic para cambiar el proveedor" aria-label={`Cambiar el proveedor de ${pedidoId}`}
           className="group/prov -mx-1.5 flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md border border-transparent px-1.5 text-left hover:border-input hover:bg-background" />}>
           <span className="inline-flex flex-col items-start gap-0.5">{children}</span>
-          <Edit2 className="size-3 shrink-0 text-muted-foreground opacity-0 group-hover/prov:opacity-100 group-focus-visible/prov:opacity-100" />
+          <Edit2 className="size-3 shrink-0 text-muted-foreground opacity-0 [@media(hover:none)]:opacity-100 group-hover/prov:opacity-100 group-focus-visible/prov:opacity-100" />
         </PopoverTrigger>
         <PopoverContent align="start" className="w-64 space-y-2 p-2">
           <p className="text-xs font-medium text-muted-foreground">Proveedor de {pedidoId} · ahora: {nombre || "sin proveedor"}</p>

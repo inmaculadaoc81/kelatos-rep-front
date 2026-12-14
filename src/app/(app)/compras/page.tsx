@@ -17,6 +17,7 @@ import { BotonJustificante } from "./boton-justificante";
 import { CeldaNumeroPedido } from "./celda-numero-pedido";
 import { CeldaProveedor } from "./celda-proveedor";
 import { FiltroProveedor } from "./filtro-proveedor";
+import { FILAS_POR_PAGINA_OPCIONES, TARJETAS, Vista, exportarComprasExcel, fechaCorta, fechaHoraCorta, parametrosCompras, quien, siguienteEstado } from "./compartido";
 import { useEsSuperadmin, usePuedeSubirPedidoIA } from "@/hooks/use-es-superadmin";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,51 +28,6 @@ import { toast } from "sonner";
 import { CompraFila, ESTADOS_PLATAFORMA, ESTILO_BADGE_ESTADO, ESTILO_BADGE_PLATAFORMA, KPIS_COMPRAS_VACIOS, KpisCompras, colorProveedor, esPlataformaSinFactura, precioLegible, urlArchivoDrive, urlCarpetaDrive } from "@/lib/compras";
 import type { Proveedor } from "@/app/api/proveedores/route";
 import type { Empleado } from "@/app/api/empleados/route";
-
-const FILAS_POR_PAGINA_OPCIONES = ["15", "20", "30", "40", "50", "100"];
-
-type Vista = "" | "Pendiente" | "Pedido" | "En Tránsito" | "Recibido" | "Cancelado" | "con_problema" | "retrasado" | "sin_cliente";
-
-const TARJETAS: { clave: keyof KpisCompras; etiqueta: string; vista: Vista; icono: typeof Truck; color: string }[] = [
-  { clave: "total", etiqueta: "Todos", vista: "", icono: Category, color: "bg-slate-500/10 text-slate-600 dark:text-slate-300" },
-  { clave: "pendiente", etiqueta: "Pendiente", vista: "Pendiente", icono: Clock, color: "bg-slate-500/10 text-slate-600 dark:text-slate-300" },
-  { clave: "pedido", etiqueta: "Pedido", vista: "Pedido", icono: MoneySend, color: "bg-sky-500/10 text-sky-700 dark:text-sky-400" },
-  { clave: "en_transito", etiqueta: "En Tránsito", vista: "En Tránsito", icono: Truck, color: "bg-amber-500/10 text-amber-700 dark:text-amber-400" },
-  { clave: "recibido", etiqueta: "Recibido", vista: "Recibido", icono: TickCircle, color: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" },
-  { clave: "cancelado", etiqueta: "Cancelado", vista: "Cancelado", icono: CloseCircle, color: "bg-zinc-500/10 text-zinc-600 dark:text-zinc-400" },
-  { clave: "con_problema", etiqueta: "Con problema", vista: "con_problema", icono: Warning2, color: "bg-red-500/10 text-red-700 dark:text-red-400" },
-  { clave: "retrasado", etiqueta: "Retrasados", vista: "retrasado", icono: Timer1, color: "bg-orange-500/10 text-orange-700 dark:text-orange-400" },
-  { clave: "sin_cliente", etiqueta: "Sin cliente", vista: "sin_cliente", icono: Warning2, color: "bg-fuchsia-500/10 text-fuchsia-700 dark:text-fuchsia-400" },
-];
-
-function fechaCorta(iso: string | null): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString("es-ES", { timeZone: "Europe/Madrid", day: "2-digit", month: "2-digit", year: "numeric" });
-}
-
-/** Nombre legible de quien hizo algo: de «ricardo@kelatos.com» → «Ricardo»; los nombres sin correo se dejan tal cual. */
-function quien(valor: string): string {
-  const v = (valor || "").trim();
-  if (!v) return "";
-  if (!v.includes("@")) return v;
-  const local = v.split("@")[0].split(/[.\-_]/)[0];
-  return local ? local.charAt(0).toUpperCase() + local.slice(1) : v;
-}
-
-function fechaHoraCorta(iso: string | null): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "" : d.toLocaleString("es-ES", { timeZone: "Europe/Madrid", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-}
-
-/** Siguiente estado sugerido para el botón rápido de la fila (mismo criterio que accion-requerida.tsx). */
-function siguienteEstado(estado: string): { estado: string; etiqueta: string; icono: typeof Truck } | null {
-  if (estado === "Pedido") return { estado: "En Tránsito", etiqueta: "En tránsito", icono: Truck };
-  if (estado === "En Tránsito") return { estado: "Recibido", etiqueta: "Recibido", icono: TickCircle };
-  if (estado === "Pendiente") return { estado: "Pedido", etiqueta: "Pedido", icono: MoneySend };
-  return null;
-}
 
 /** Barra de desplazamiento horizontal ARRIBA de la tabla (con botones), para no tener que bajar hasta el final de una tabla larga para ver las columnas de la derecha. */
 function BarraDesplazamientoSuperior({ contenedor }: { contenedor: React.RefObject<HTMLDivElement | null> }) {
@@ -163,28 +119,9 @@ export default function ComprasPage() {
   async function exportarExcel() {
     setExportando(true);
     try {
-      const res = await fetch(`/api/compras?${parametros(1, 2000).toString()}`);
-      const data = await res.json();
-      if (!data.ok) throw new Error(data.error || "Error");
-      const filas: CompraFila[] = data.compras;
-      if (filas.length === 0) { toast.error("No hay pedidos con estos filtros"); return; }
-      const fecha = (iso: string | null) => { if (!iso) return ""; const d = new Date(iso); return Number.isNaN(d.getTime()) ? "" : d; };
-      const negrita = (v: string) => ({ value: v, fontWeight: "bold" as const });
-      const cab = ["Pedido", "Origen", "Resguardo / Venta", "Cliente", "Equipo", "Proveedor", "Plataforma", "Descripción", "Nº de pedido", "Precio total (€)", "Comprado por", "Creado por", "Fecha pedido", "Fecha estimada", "Fecha recepción", "Estado", "Estado plataforma", "Verificado por", "Fecha verificación", "Recibido por", "Problema", "Enlace"].map(negrita);
-      const cel = (v: string | number | Date, extra: Record<string, unknown> = {}) => (v === "" ? null : { value: v, ...extra });
-      const { default: writeExcelFile } = await import("write-excel-file/browser");
-      const datos = [
-        cab,
-        ...filas.map((c) => [
-          cel(c.pedidoId), cel(c.origen === "venta" ? "Venta" : c.origen === "stock" ? "Stock" : "Reparación"), cel(c.resguardo), cel(c.clienteNombre), cel(c.equipoModelo),
-          cel(c.proveedorNombre || c.proveedorOtro), cel(c.plataforma), cel(c.descripcion), cel(c.numeroPedido),
-          c.costo === null ? null : { value: c.costo, format: "#,##0.00" }, cel(c.compradoPor), cel(c.creadoPor),
-          cel(fecha(c.fechaPedido), { format: "dd/mm/yyyy" }), cel(fecha(c.fechaEstimada), { format: "dd/mm/yyyy" }), cel(fecha(c.fechaRecepcion), { format: "dd/mm/yyyy" }),
-          cel(c.estado), cel(c.estadoPlataforma), cel(c.estadoPlataformaPor), cel(fecha(c.estadoPlataformaEn), { format: "dd/mm/yyyy hh:mm" }), cel(c.recibidoPor), cel(c.problemaTipo), cel(c.enlace),
-        ]),
-      ];
-      await writeExcelFile(datos as never, { columns: [12, 11, 14, 24, 28, 16, 14, 36, 22, 11, 14, 13, 13, 14, 14, 16, 24, 17, 24, 14, 40].map((width) => ({ width })) }).toFile(`pedidos-compras-${new Date().toISOString().slice(0, 10)}.xlsx`);
-      toast.success(`Exportados ${filas.length} pedidos`);
+      const n = await exportarComprasExcel(parametros(1, 2000));
+      if (n === 0) toast.error("No hay pedidos con estos filtros");
+      else toast.success(`Exportados ${n} pedidos`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "No se pudo exportar");
     } finally {
@@ -209,20 +146,7 @@ export default function ComprasPage() {
   }, []);
 
   const parametros = useCallback(
-    (pag: number, porPagina: number) => {
-      const p = new URLSearchParams({ pagina: String(pag), porPagina: String(porPagina) });
-      if (vista === "con_problema") p.set("estado", "Problema,Pieza Rota,Pieza Defectuosa,Pieza No Válida");
-      else if (vista === "retrasado") p.set("retrasado", "true");
-      else if (vista === "sin_cliente") p.set("sinCliente", "true");
-      else if (vista) p.set("estado", vista);
-      if (proveedorIds.length) p.set("proveedorId", proveedorIds.join(","));
-      if (compradoPor) p.set("compradoPor", compradoPor);
-      if (fechaDesde) p.set("fechaDesde", fechaDesde);
-      if (fechaHasta) p.set("fechaHasta", fechaHasta);
-      if (orden) p.set("orden", orden);
-      if (busquedaAplicada.trim()) p.set("busqueda", busquedaAplicada.trim());
-      return p;
-    },
+    (pag: number, porPagina: number) => parametrosCompras({ vista, proveedorIds, compradoPor, fechaDesde, fechaHasta, orden, busqueda: busquedaAplicada }, pag, porPagina),
     [vista, proveedorIds, compradoPor, fechaDesde, fechaHasta, orden, busquedaAplicada]
   );
 
