@@ -18,6 +18,9 @@ import { puedeVerExtractorDiscos } from "@/lib/extractor-discos-acceso";
  */
 export default auth(async (req) => {
   const isAuthed = !!req.auth?.user;
+  // App móvil de compras: tiene su propia pantalla de entrada (con «Recordarme»).
+  if (!isAuthed && req.nextUrl.pathname === "/movil/entrar") return NextResponse.next();
+  if (!isAuthed && req.nextUrl.pathname.startsWith("/movil")) return NextResponse.redirect(new URL("/movil/entrar", req.nextUrl.origin));
   if (!isAuthed) {
     const loginUrl = new URL("/login", req.nextUrl.origin);
     return NextResponse.redirect(loginUrl);

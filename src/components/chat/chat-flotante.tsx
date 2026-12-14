@@ -30,7 +30,7 @@ interface Persona { email: string; nombre: string }
 type Vista = { tipo: "burbuja" } | { tipo: "lista" } | { tipo: "nuevo" } | { tipo: "conversacion"; con: string; nombre: string };
 
 // Páginas que ven los clientes (o sin sesión): allí no hay chat.
-const RUTAS_SIN_CHAT = /^\/(login|acceso-restringido|presupuesto\/|(formulario|formulario-recogida|formulario-entrega-venta|valoracion|encuesta)(\/|$))/;
+const RUTAS_SIN_CHAT = /^\/(movil|login|acceso-restringido|presupuesto\/|(formulario|formulario-recogida|formulario-entrega-venta|valoracion|encuesta)(\/|$))/;
 
 const CLAVE_MINIMIZADO = "kelatos-chat-minimizado-hasta:";
 
