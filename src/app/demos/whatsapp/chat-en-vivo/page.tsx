@@ -1,0 +1,149 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Cpu, Flash, Refresh2, Send2 } from "@/lib/icons";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+import { useNegocioDemo } from "../../negocio-demo";
+
+type Burbuja = { de: "cliente" | "bot"; texto: string; hora: string };
+type Evento = { texto: string; hora: string };
+
+const hora = () => new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const quitarTildes = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+
+/** Chat en vivo SIMULADO: un cliente inventado escribe (guion o texto libre) y el asistente contesta mientras se ve qué hace el sistema. */
+export default function DemoChatEnVivoPage() {
+  const { negocio } = useNegocioDemo();
+  const [burbujas, setBurbujas] = useState<Burbuja[]>([]);
+  const [eventos, setEventos] = useState<Evento[]>([]);
+  const [escribiendo, setEscribiendo] = useState(false);
+  const [texto, setTexto] = useState("");
+  const [paso, setPaso] = useState(0);
+  const [ocupado, setOcupado] = useState(false);
+  const [auto, setAuto] = useState(false);
+  const cancelar = useRef(0);
+  const finChat = useRef<HTMLDivElement>(null);
+
+  const reiniciar = useCallback(() => {
+    cancelar.current += 1;
+    setBurbujas([]); setEventos([]); setEscribiendo(false); setTexto(""); setPaso(0); setOcupado(false); setAuto(false);
+  }, []);
+  // Al cambiar de negocio se vuelve a empezar la conversación.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { reiniciar(); }, [negocio, reiniciar]);
+  useEffect(() => { finChat.current?.scrollIntoView({ block: "end" }); }, [burbujas, escribiendo]);
+
+  /** El cliente dice algo y el asistente responde, registrando los pasos internos uno a uno. */
+  const turno = useCallback(async (cliente: string, respuesta: string, log: string[]) => {
+    const id = cancelar.current;
+    setOcupado(true);
+    setBurbujas((b) => [...b, { de: "cliente", texto: cliente, hora: hora() }]);
+    for (const paso of log) {
+      await espera(650);
+      if (id !== cancelar.current) return;
+      setEventos((e) => [...e, { texto: paso, hora: hora() }]);
+    }
+    setEscribiendo(true);
+    await espera(900);
+    if (id !== cancelar.current) return;
+    setEscribiendo(false);
+    setBurbujas((b) => [...b, { de: "bot", texto: respuesta, hora: hora() }]);
+    setEventos((e) => [...e, { texto: "Respuesta enviada al cliente", hora: hora() }]);
+    setOcupado(false);
+  }, []);
+
+  const siguiente = useCallback(async () => {
+    if (ocupado || paso >= negocio.guion.length) return;
+    const p = negocio.guion[paso];
+    setPaso((n) => n + 1);
+    await turno(p.cliente, p.bot, p.log);
+  }, [ocupado, paso, negocio, turno]);
+
+  // Modo automático: encadena el guion completo (útil para grabar el vídeo).
+  useEffect(() => {
+    if (!auto || ocupado) return;
+    if (paso >= negocio.guion.length) { // eslint-disable-next-line react-hooks/set-state-in-effect
+      setAuto(false); return;
+    }
+    const t = setTimeout(() => { void siguiente(); }, paso === 0 ? 400 : 1400);
+    return () => clearTimeout(t);
+  }, [auto, ocupado, paso, negocio, siguiente]);
+
+  const enviarLibre = async () => {
+    const t = texto.trim();
+    if (!t || ocupado) return;
+    setTexto("");
+    const q = quitarTildes(t);
+    const r = negocio.respuestas.find((x) => x.claves.some((c) => q.includes(quitarTildes(c))));
+    await turno(t, r ? r.texto : negocio.fallback, r ? r.log : ["Intención no reconocida", "Conversación pasada al equipo", "Aviso enviado al responsable"]);
+  };
+
+  const fin = paso >= negocio.guion.length;
+  return (
+    <div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="flex items-center gap-2 text-lg font-semibold"><Flash className="size-5" /> Chat en vivo</h1>
+          <p className="text-sm text-muted-foreground">Un cliente simulado de {negocio.nombre} escribe por WhatsApp y {negocio.botNombre} le atiende. A la derecha, lo que hace el sistema por detrás.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={reiniciar}><Refresh2 className="size-4" /> Reiniciar</Button>
+          <Button variant="outline" size="sm" disabled={ocupado || fin} onClick={() => void siguiente()}>Siguiente mensaje</Button>
+          <Button size="sm" className="gap-1.5" disabled={fin && !auto} onClick={() => { if (fin) return; setAuto((a) => !a); }}>
+            {auto ? "Pausar" : "Reproducir guion"}
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,26rem)_1fr]">
+        {/* Móvil simulado */}
+        <div className="mx-auto w-full max-w-sm overflow-hidden rounded-[2rem] border-4 border-neutral-800 bg-[#efeae2] shadow-xl">
+          <div className="flex items-center gap-3 bg-[#075e54] px-4 py-3 text-white">
+            <span className="flex size-9 items-center justify-center rounded-full bg-white/20 text-xs font-semibold">{negocio.logoIniciales}</span>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold">{negocio.nombre}</p>
+              <p className="text-[11px] text-white/80">{escribiendo ? "escribiendo…" : "en línea"}</p>
+            </div>
+          </div>
+          <div className="h-[28rem] space-y-2 overflow-y-auto px-3 py-3">
+            {burbujas.length === 0 && <p className="mt-16 text-center text-xs text-neutral-500">Pulsa «Reproducir guion» o escribe tu propio mensaje abajo</p>}
+            {burbujas.map((b, i) => (
+              <div key={i} className={cn("flex", b.de === "cliente" ? "justify-end" : "justify-start")}>
+                <div className={cn("max-w-[82%] rounded-xl px-3 py-1.5 text-sm text-neutral-900 shadow-sm", b.de === "cliente" ? "rounded-tr-sm bg-[#d9fdd3]" : "rounded-tl-sm bg-white")}>
+                  <p className="break-words whitespace-pre-wrap">{b.texto}</p>
+                  <p className="mt-0.5 text-right text-[10px] text-neutral-500">{b.hora.slice(0, 5)}</p>
+                </div>
+              </div>
+            ))}
+            {escribiendo && <div className="flex justify-start"><div className="rounded-xl rounded-tl-sm bg-white px-3 py-2 text-sm text-neutral-500 shadow-sm">· · ·</div></div>}
+            <div ref={finChat} />
+          </div>
+          <div className="flex items-center gap-2 bg-[#f0f0f0] px-3 py-2">
+            <Input className="h-9 rounded-full border-0 bg-white" placeholder={ocupado ? "Atendiendo…" : "Escribe como si fueras el cliente…"} value={texto} disabled={ocupado}
+              onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void enviarLibre(); }} />
+            <Button size="icon" className="size-9 shrink-0 rounded-full bg-[#075e54] hover:bg-[#054c44]" disabled={!texto.trim() || ocupado} onClick={() => void enviarLibre()} aria-label="Enviar"><Send2 className="size-4" /></Button>
+          </div>
+        </div>
+
+        {/* Qué hace el sistema */}
+        <div className="rounded-lg border bg-card p-4">
+          <p className="mb-1 flex items-center gap-2 text-sm font-semibold"><Cpu className="size-4" /> Lo que hace el sistema</p>
+          <p className="mb-3 text-xs text-muted-foreground">Cada mensaje activa un flujo automático: entiende al cliente, consulta datos del negocio y actúa.</p>
+          {eventos.length === 0 && <p className="text-xs text-muted-foreground">Todavía no ha pasado nada.</p>}
+          <ol className="space-y-1.5">
+            {eventos.map((e, i) => (
+              <li key={i} className="flex items-start gap-2 rounded-md border bg-muted/30 px-3 py-1.5 text-xs animate-in fade-in slide-in-from-bottom-1">
+                <span className="mt-0.5 size-1.5 shrink-0 rounded-full bg-emerald-500" />
+                <span className="flex-1">{e.texto}</span>
+                <span className="shrink-0 text-muted-foreground tabular-nums">{e.hora}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+    </div>
+  );
+}

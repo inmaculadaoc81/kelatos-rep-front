@@ -185,6 +185,10 @@ export default auth(async (req) => {
   ) {
     return NextResponse.redirect(new URL("/", req.nextUrl.origin));
   }
+  // Demos comerciales (datos simulados para vídeos y reuniones): solo administradores y superadmins.
+  if (req.nextUrl.pathname.startsWith("/demos") && !esAdminU) {
+    return NextResponse.redirect(new URL("/", req.nextUrl.origin));
+  }
   // Tareas — oculto para cuentas accesoCompleto (petición del usuario,
   // 2026-09-30: soporte@kelatos.com no debe tener este módulo). El menú ya
   // lo oculta (nav-user.tsx); aquí se cierra también la ruta directa, mismo

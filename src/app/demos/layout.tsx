@@ -1,0 +1,25 @@
+import { auth } from "@/auth";
+import { redirect } from "next/navigation";
+import { esSuperadmin } from "@/lib/superadmin";
+import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
+import { DemosSidebar } from "./sidebar";
+import { DemosHeader } from "./header";
+import { NegocioDemoProvider } from "./negocio-demo";
+
+// Demos comerciales (vídeos y reuniones): datos 100 % simulados, sin nada de la base real.
+// Solo administradores y superadmins (también se comprueba en src/proxy.ts).
+export default async function DemosLayout({ children }: { children: React.ReactNode }) {
+  const session = await auth();
+  if (!(session?.user?.role === "admin" || esSuperadmin(session?.user?.email))) redirect("/");
+  return (
+    <NegocioDemoProvider>
+      <SidebarProvider>
+        <DemosSidebar session={session} />
+        <SidebarInset>
+          <DemosHeader />
+          <main className="flex-1 bg-white p-6">{children}</main>
+        </SidebarInset>
+      </SidebarProvider>
+    </NegocioDemoProvider>
+  );
+}
