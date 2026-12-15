@@ -100,6 +100,7 @@ export default function CentroMailsPage() {
   const [puedeEnviar, setPuedeEnviar] = useState(false);
   // Cuenta de Comercial: ve solo el buzón de Comercial; puede leer, redactar y responder, pero no archivar, marcar spam/ofertas ni usar la papelera.
   const [comercial, setComercial] = useState(false);
+  const [firma, setFirma] = useState<string | null>(null); // nombre con el que firma el agente comercial
   const [redactar, setRedactar] = useState<{ abierto: boolean; n: number; borrador: BorradorCorreo }>({ abierto: false, n: 0, borrador: BORRADOR_VACIO });
   const [listo, setListo] = useState(false); // los filtros de la URL ya se leyeron
   const [buzonSel, setBuzonSel] = useState<number | null>(null);
@@ -167,6 +168,7 @@ export default function CentroMailsPage() {
         setBuzones(data.buzones as Buzon[]);
         setPuedeEnviar(!!data.puedeEnviar);
         setComercial(!!data.comercial);
+        setFirma(typeof data.firma === "string" ? data.firma : null);
       }
     } catch {
       /* la lista de buzones es secundaria: el centro sigue funcionando */
@@ -1053,6 +1055,7 @@ export default function CentroMailsPage() {
           onOpenChange={(o) => setRedactar((r) => ({ ...r, abierto: o }))}
           onEnviado={() => { cargar(); cargarBuzones(); recargarSeleccion(); }}
           cualquierBuzon={comercial}
+          firmaNombre={firma}
         />
       )}
 

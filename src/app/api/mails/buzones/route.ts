@@ -19,7 +19,12 @@ export async function GET() {
     // del usuario, 2026-09-30: "lo único que no tiene que tener acceso esa
     // cuenta es ver otros buzones"); la ruta de envío igual comprueba que el
     // buzón usado sea el suyo.
-    return NextResponse.json({ ok: true, buzones, puedeGestionar: a.superadmin, puedeEnviar: a.superadmin || a.accesoCompleto, comercial: a.comercial });
+    // Nombre con el que firma un agente comercial (el servidor lo añade solo al enviar): la ventana de redactar lo enseña en la vista previa del pie.
+    let firma: string | null = null;
+    if (a.comercial) {
+      try { firma = (await kelatosApiGet<{ ok: boolean; agente: { nombre?: string } | null }>("/v1/comercial/agente", { email: a.email })).agente?.nombre ?? null; } catch { /* sin nombre: la vista previa pone uno genérico */ }
+    }
+    return NextResponse.json({ ok: true, buzones, puedeGestionar: a.superadmin, puedeEnviar: a.superadmin || a.accesoCompleto, comercial: a.comercial, firma });
   } catch (error) {
     return NextResponse.json({ ok: false, error: error instanceof Error ? error.message : "Error desconocido" }, { status: 502 });
   }

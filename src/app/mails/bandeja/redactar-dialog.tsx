@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Send2, Paperclip2, CloseCircle, Warning2 } from "@/lib/icons";
+import { Send2, Paperclip2, CloseCircle, Warning2, Eye, EyeSlash } from "@/lib/icons";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -108,6 +108,7 @@ export function RedactarDialog({
   onOpenChange,
   onEnviado,
   cualquierBuzon = false,
+  firmaNombre = null,
 }: {
   buzones: Buzon[];
   borrador: BorradorCorreo;
@@ -116,6 +117,8 @@ export function RedactarDialog({
   onEnviado: () => void;
   /** Cuentas restringidas a su propio buzón (Comercial): un correo nuevo puede salir de ese buzón, no solo de Soporte. */
   cualquierBuzon?: boolean;
+  /** Nombre con el que firma un agente comercial (se añade solo al enviar). */
+  firmaNombre?: string | null;
 }) {
   // Un correo nuevo (o reenvío) solo sale desde Soporte; una respuesta sale del buzón del mensaje original.
   const esRespuestaInicial = borrador.respondeA !== null;
@@ -231,6 +234,9 @@ export function RedactarDialog({
   }
 
   const buzonElegido = activos.find((b) => b.id === f.buzonId);
+  // Un agente comercial que envía desde el buzón de Comercial: el servidor añade solo la firma y el pie. Se enseña aquí, fijo, para que vea qué sale.
+  const conPie = cualquierBuzon && buzonElegido?.email.toLowerCase() === "soporte@automatizacionesn8n.com";
+  const [verPie, setVerPie] = useState(true);
 
   return (
     <Dialog open={open} onOpenChange={(o) => !enviando && onOpenChange(o)}>
@@ -294,6 +300,28 @@ export function RedactarDialog({
             <Textarea id="rcTexto" rows={11} className="font-sans" value={f.texto} onChange={(e) => set("texto", e.target.value)} />
             <BotonMejorarRedaccion texto={f.texto} onCambiar={(t) => set("texto", t)} contexto={`Correo a un cliente. Asunto: ${f.asunto}`} deshabilitado={enviando} />
           </div>
+          {conPie && (
+            <div className="rounded-md border border-dashed bg-muted/40 p-3 text-xs text-muted-foreground">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-medium text-foreground">Se añade automáticamente al final de tu mensaje (no se puede editar)</span>
+                <Button type="button" variant="ghost" size="sm" className="h-7 gap-1.5 px-2" onClick={() => setVerPie((v) => !v)}>
+                  {verPie ? <EyeSlash className="size-4" /> : <Eye className="size-4" />} {verPie ? "Ocultar" : "Ver"}
+                </Button>
+              </div>
+              {verPie && (
+                <div className="mt-2 select-none space-y-2" aria-readonly="true">
+                  <p className="text-sm text-foreground">Un saludo,<br /><strong>{firmaNombre || "Tu nombre"}</strong></p>
+                  <div className="rounded bg-muted p-2.5 text-[11px] leading-4">
+                    <p className="text-sm font-semibold text-foreground">N8n Labs <span className="font-normal text-muted-foreground">— Automatización de procesos para empresas</span></p>
+                    <p>+34 623 201 011 · soporte@automatizacionesn8n.com · Calle Blasco de Garay 63, Local 2, 28015 Madrid</p>
+                    <p className="font-semibold text-sky-600">Visita nuestra web | Política de privacidad | Darme de baja</p>
+                    <p className="mt-1.5 text-[10px] leading-[14px]">Responsable: Affirma Technology Group S.L. (N8n Labs) · NIF B72990443 · Calle Blasco de Garay 63, Local 2, 28015 Madrid. Finalidad: contactar con su empresa para ofrecerle nuestros servicios. Base legal: interés legítimo (art. 6.1.f RGPD y art. 21 LSSI-CE). No cedemos sus datos a terceros salvo obligación legal. Derechos de acceso, rectificación, supresión, oposición, limitación y portabilidad: soporte@automatizacionesn8n.com; reclamaciones ante la AEPD (aepd.es). Si no desea recibir más correos, pulse «Darme de baja».</p>
+                    <p className="mt-1 text-[10px] leading-[14px]">Este mensaje está dirigido de manera exclusiva a su destinatario y puede contener información privada y confidencial. No lo reenvíe, copie o distribuya a terceros que no deban conocer su contenido. En caso de haberlo recibido por error, rogamos lo notifique al remitente y proceda a su borrado, así como al de cualquier documento que pudiera adjuntarse. Por favor tenga en cuenta que los correos enviados vía Internet no permiten garantizar la confidencialidad de los mensajes ni su transmisión de forma íntegra. Las opiniones expresadas en el presente correo pertenecen únicamente al remitente y no representan necesariamente la opinión de Affirma Technology Group S.L. (N8n Labs).</p>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
           <div className="space-y-1.5">
             <div className="flex items-center gap-2">
               <input ref={inputArchivo} type="file" multiple className="hidden" onChange={(e) => elegirArchivos(e.target.files)} />

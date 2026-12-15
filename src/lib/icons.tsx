@@ -76,6 +76,7 @@ export const Link2 = withDefaults(Iconsax.Link2);
 export const MinusCirlce = withDefaults(Iconsax.MinusCirlce);
 export const ExportSquare = withDefaults(Iconsax.ExportSquare);
 export const Eye = withDefaults(Iconsax.Eye);
+export const EyeSlash = withDefaults(Iconsax.EyeSlash);
 export const Maximize4 = withDefaults(Iconsax.Maximize4);
 export const MinusSquare = withDefaults(Iconsax.MinusSquare);
 export const Sun1 = withDefaults(Iconsax.Sun1);
