@@ -286,7 +286,7 @@ export function FichaContacto({ id, onCambio, onCerrar }: { id: string; onCambio
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => llamar(c)} disabled={ocupado || c.no_llamar} className="gap-1.5"><Call className="size-4" /> Llamar</Button>
           {c.telefono2 && <Button variant="outline" onClick={() => llamar(c, c.telefono2!)} disabled={ocupado || c.no_llamar} className="gap-1.5"><Call className="size-4" /> Otro teléfono</Button>}
-          <Button variant="outline" onClick={() => setVentana("correo")} disabled={c.no_llamar} className="gap-1.5"><Sms className="size-4" /> Enviar correo</Button>
+          <Button variant="outline" onClick={() => setVentana("correo")} disabled={c.no_llamar || c.baja_correo} title={c.baja_correo ? "Esta dirección se dio de baja del correo" : undefined} className="gap-1.5"><Sms className="size-4" /> Enviar correo</Button>
           <Button variant="outline" onClick={() => setRegistrando({})}>Registrar resultado / nota</Button>
           {c.estado !== "ganado" && <Button variant="outline" onClick={() => setVentana("seguimiento")}>Después de la reunión</Button>}
           <a
@@ -305,6 +305,11 @@ export function FichaContacto({ id, onCambio, onCerrar }: { id: string; onCambio
       {c.no_llamar && (
         <div role="alert" className="flex items-center gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">
           <Warning2 className="size-4 shrink-0" /> Pidió que no se le llame ni se le escriba más.
+        </div>
+      )}
+      {c.baja_correo && !c.no_llamar && (
+        <div role="alert" className="flex items-center gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">
+          <Warning2 className="size-4 shrink-0" /> Se dio de baja del correo: no se le puede escribir. Las llamadas siguen permitidas.
         </div>
       )}
       {c.estado === "perdido" && c.motivo_perdida && <p className="text-sm text-muted-foreground">Motivo de la pérdida: {c.motivo_perdida}</p>}

@@ -79,6 +79,8 @@ export interface Contacto {
   motivo_perdida?: string | null;
   /** Pidió que no se le llame ni se le escriba más. */
   no_llamar?: boolean;
+  /** Su correo está en la lista de bajas: no se le puede escribir. */
+  baja_correo?: boolean;
 }
 
 /** Llamada hecha a un contacto, tal como sale en su ficha. */

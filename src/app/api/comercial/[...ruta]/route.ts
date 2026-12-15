@@ -53,6 +53,7 @@ const REGLAS: Regla[] = [
   { metodo: "POST", patron: /^listas\/importar$/, admin: true },
   { metodo: "PATCH", patron: /^listas\/\d+$/, admin: true },
   { metodo: "GET", patron: /^actividad$/, admin: true },
+  { metodo: "GET", patron: /^bajas$/, admin: true },
   { metodo: "GET", patron: /^diario$/, admin: true },
   // guion y recursos personales: cada uno, los suyos
   { metodo: "PUT", patron: /^guion$/, admin: false },

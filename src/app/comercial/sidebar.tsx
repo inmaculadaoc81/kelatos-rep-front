@@ -26,6 +26,7 @@ const AJUSTES: ItemNavegacionBase = { label: "Ajustes", href: "/comercial/admin/
 const LISTAS: ItemNavegacionBase = { label: "Listas e importación", href: "/comercial/admin/listas", icon: DocumentUpload };
 const AGENTES: ItemNavegacionBase = { label: "Agentes", href: "/comercial/admin/agentes", icon: Profile2User };
 const CONTROL: ItemNavegacionBase = { label: "Control diario", href: "/comercial/admin/control", icon: Chart };
+const BAJAS: ItemNavegacionBase = { label: "Bajas de correo", href: "/comercial/admin/bajas", icon: Sms };
 const ACTIVIDAD: ItemNavegacionBase = { label: "Actividad", href: "/comercial/admin/actividad", icon: Chart };
 
 export function ComercialSidebar({ session, admin }: { session: Session | null; admin: boolean }) {
@@ -73,6 +74,7 @@ export function ComercialSidebar({ session, admin }: { session: Session | null; 
                 <ItemDirecto item={LISTAS} pathname={pathname} />
                 <ItemDirecto item={AGENTES} pathname={pathname} />
                 <ItemDirecto item={ACTIVIDAD} pathname={pathname} />
+                <ItemDirecto item={BAJAS} pathname={pathname} />
                 <ItemDirecto item={AJUSTES} pathname={pathname} />
               </SidebarMenu>
             </SidebarGroupContent>
