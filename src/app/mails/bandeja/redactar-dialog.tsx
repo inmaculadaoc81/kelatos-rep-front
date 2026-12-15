@@ -240,7 +240,7 @@ export function RedactarDialog({
             <Send2 className="size-5" /> {esRespuesta ? "Responder" : esReenvio ? "Reenviar" : "Nuevo correo"}
           </DialogTitle>
           <DialogDescription>
-            Se envía por SMTP desde el buzón elegido, como texto sin formato. Los enviados quedan en la carpeta Enviados.
+            Se envía por SMTP desde el buzón elegido. Si eres del equipo comercial y envías desde soporte@automatizacionesn8n.com, tu firma y el pie de la empresa se añaden solos al enviar. Los enviados quedan en la carpeta Enviados.
             {esReenvio && " Los adjuntos originales no se incluyen: descárgalos y vuelve a adjuntarlos si hacen falta."}
           </DialogDescription>
         </DialogHeader>
