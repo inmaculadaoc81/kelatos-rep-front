@@ -55,7 +55,7 @@ function borradorRespuesta(d: Pick<MensajeHilo, "id" | "buzon_id" | "asunto" | "
     responder, no encadena la conversación (respondeA: null) y no restringe
     la dirección del mensaje original. */
 function borradorReenvio(
-  d: Pick<MensajeHilo, "buzon_id" | "asunto" | "remitente" | "remitente_nombre" | "destinatarios" | "cuerpo_texto" | "fecha">
+  d: Pick<MensajeHilo, "id" | "adjuntos" | "buzon_id" | "asunto" | "remitente" | "remitente_nombre" | "destinatarios" | "cuerpo_texto" | "fecha">
 ): BorradorCorreo {
   const asunto = /^\s*fwd\s*:/i.test(d.asunto) ? d.asunto : `Fwd: ${d.asunto || ""}`.trim();
   const quien = d.remitente_nombre ? `${d.remitente_nombre} <${d.remitente}>` : d.remitente;
@@ -65,7 +65,7 @@ function borradorReenvio(
     .slice(0, 60)
     .join("\n");
   const cabecera = `---------- Mensaje reenviado ----------\nDe: ${quien}\nFecha: ${fechaLarga(d.fecha)}\nPara: ${d.destinatarios || "—"}\nAsunto: ${d.asunto || "(sin asunto)"}`;
-  return { buzonId: d.buzon_id, para: "", cc: "", asunto, texto: `\n\n${cabecera}\n\n${cita}`, respondeA: null, esReenvio: true };
+  return { buzonId: d.buzon_id, para: "", cc: "", asunto, texto: `\n\n${cabecera}\n\n${cita}`, respondeA: null, esReenvio: true, reenviaId: d.id, adjuntosOriginales: (d.adjuntos || []).filter((a) => a.guardado).map((a) => a.nombre) };
 }
 
 async function copiarAlPortapapeles(texto: string, etiqueta: string) {

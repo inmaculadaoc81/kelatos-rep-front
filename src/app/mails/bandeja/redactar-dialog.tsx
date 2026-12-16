@@ -23,6 +23,9 @@ export interface BorradorCorreo {
   /** Solo para el título del diálogo — un reenvío no encadena (respondeA
       va null, igual que un correo nuevo), así que hace falta distinguirlo. */
   esReenvio?: boolean;
+  /** Reenvío: id del mensaje original; el servidor añade sus adjuntos al enviar. */
+  reenviaId?: number;
+  adjuntosOriginales?: string[];
 }
 
 interface AdjuntoNuevo {
@@ -212,6 +215,7 @@ export function RedactarDialog({
           asunto: f.asunto,
           texto: f.texto,
           respondeA: f.respondeA,
+          reenviaId: esReenvio ? borrador.reenviaId : undefined,
           adjuntos: adjuntos.map(({ nombre, tipo, base64 }) => ({ nombre, tipo, base64 })),
           forzar,
         }),
@@ -247,7 +251,7 @@ export function RedactarDialog({
           </DialogTitle>
           <DialogDescription>
             Se envía por SMTP desde el buzón elegido. Si eres del equipo comercial y envías desde soporte@automatizacionesn8n.com, tu firma y el pie de la empresa se añaden solos al enviar. Los enviados quedan en la carpeta Enviados.
-            {esReenvio && " Los adjuntos originales no se incluyen: descárgalos y vuelve a adjuntarlos si hacen falta."}
+            {esReenvio && ((borrador.adjuntosOriginales?.length ?? 0) > 0 ? ` Se reenvían también los adjuntos originales: ${borrador.adjuntosOriginales!.join(", ")}.` : " El mensaje original no tiene adjuntos.")}
           </DialogDescription>
         </DialogHeader>
 

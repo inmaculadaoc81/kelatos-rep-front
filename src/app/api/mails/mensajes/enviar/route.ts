@@ -39,6 +39,7 @@ export async function POST(req: Request) {
         asunto: b.asunto,
         texto: b.texto,
         respondeA: b.respondeA,
+        reenviaId: b.reenviaId,
         adjuntos: b.adjuntos,
         forzar: b.forzar === true,
         usuario: a.email,
