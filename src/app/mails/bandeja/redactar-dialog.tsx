@@ -321,8 +321,8 @@ export function RedactarDialog({
                       <img src="https://automatizacionesn8n.com/logogeneral.png" alt="N8n Labs" width={56} height={56} className="size-14 shrink-0 rounded-lg" />
                       <div>
                         <p className="text-sm font-semibold text-foreground">N8n Labs <span className="font-normal text-muted-foreground">— Automatización de procesos para empresas</span></p>
-                        <p>+34 623 201 011 · soporte@automatizacionesn8n.com · Calle Blasco de Garay 63, Local 2, 28015 Madrid</p>
-                        <p className="font-semibold text-sky-600">Visita nuestra web | Política de privacidad | Darme de baja</p>
+                        <p>+34 696 66 05 98 · soporte@automatizacionesn8n.com · Calle Blasco de Garay 63, Local 2, 28015 Madrid</p>
+                        <p className="font-semibold text-sky-600"><a href="https://automatizacionesn8n.com" target="_blank" rel="noreferrer" className="hover:underline">Visita nuestra web</a> | <a href="https://automatizacionesn8n.com/politica-de-privacidad" target="_blank" rel="noreferrer" className="hover:underline">Política de privacidad</a> | Darme de baja</p>
                       </div>
                     </div>
                     <p className="mt-1.5 text-[10px] leading-[14px]">Responsable: Affirma Technology Group S.L. (N8n Labs) · NIF B72990443 · Calle Blasco de Garay 63, Local 2, 28015 Madrid. Finalidad: contactar con su empresa para ofrecerle nuestros servicios. Base legal: interés legítimo (art. 6.1.f RGPD y art. 21 LSSI-CE). No cedemos sus datos a terceros salvo obligación legal. Derechos de acceso, rectificación, supresión, oposición, limitación y portabilidad: soporte@automatizacionesn8n.com; reclamaciones ante la AEPD (aepd.es). Si no desea recibir más correos, pulse «Darme de baja».</p>
