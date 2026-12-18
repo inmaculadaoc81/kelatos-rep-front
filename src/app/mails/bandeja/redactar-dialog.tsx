@@ -135,6 +135,8 @@ export function RedactarDialog({
   // Direcciones que ya rebotaron: el backend avisa y hace falta confirmar para enviar igualmente.
   const [rebotadas, setRebotadas] = useState<string | null>(null);
   const [forzar, setForzar] = useState(false);
+  // «Envío de presupuesto»: el servidor manda una copia oculta (CCO) a Eloy; el cliente no ve nada.
+  const [presupuesto, setPresupuesto] = useState(false);
   const inputArchivo = useRef<HTMLInputElement>(null);
   const esRespuesta = borrador.respondeA !== null;
   const esReenvio = borrador.esReenvio === true;
@@ -218,6 +220,7 @@ export function RedactarDialog({
           reenviaId: esReenvio ? borrador.reenviaId : undefined,
           adjuntos: adjuntos.map(({ nombre, tipo, base64 }) => ({ nombre, tipo, base64 })),
           forzar,
+          presupuesto,
         }),
       });
       const data = await res.json();
@@ -270,6 +273,12 @@ export function RedactarDialog({
                 ))}
               </SelectContent>
             </Select>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" size="sm" variant={presupuesto ? "default" : "outline"} aria-pressed={presupuesto} onClick={() => setPresupuesto((v) => !v)}>
+              {presupuesto ? "✓ " : ""}Envío de presupuesto
+            </Button>
+            {presupuesto && <span className="text-xs text-muted-foreground">Al enviar, Eloy recibe una copia oculta. El cliente no la ve.</span>}
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">

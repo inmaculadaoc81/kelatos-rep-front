@@ -42,6 +42,7 @@ export async function POST(req: Request) {
         reenviaId: b.reenviaId,
         adjuntos: b.adjuntos,
         forzar: b.forzar === true,
+        presupuesto: b.presupuesto === true,
         usuario: a.email,
       }
     );
