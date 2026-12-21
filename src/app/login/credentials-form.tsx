@@ -5,6 +5,7 @@ import { signIn } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { esCuentaDeshabilitada, MENSAJE_CUENTA_DESHABILITADA } from "@/lib/dominio-kelatos";
 
 /** Formulario de email+contraseña — deliberadamente client-side con
     signIn() de next-auth/react en vez de un Server Action: la redirección
@@ -19,9 +20,11 @@ export function CredentialsForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState(false);
   const [entrando, setEntrando] = useState(false);
+  const deshabilitada = esCuentaDeshabilitada(email);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (deshabilitada) return;
     setEntrando(true);
     setError(false);
     try {
@@ -48,8 +51,9 @@ export function CredentialsForm() {
         <Label htmlFor="password">Contraseña</Label>
         <Input id="password" name="password" type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
       </div>
-      {error && <p className="text-xs text-destructive">Email o contraseña incorrectos.</p>}
-      <Button type="submit" className="w-full" disabled={entrando}>{entrando ? "Entrando…" : "Iniciar sesión"}</Button>
+      {deshabilitada && <p className="text-xs text-destructive">{MENSAJE_CUENTA_DESHABILITADA}</p>}
+      {error && !deshabilitada && <p className="text-xs text-destructive">Email o contraseña incorrectos.</p>}
+      <Button type="submit" className="w-full" disabled={entrando || deshabilitada}>{entrando ? "Entrando…" : "Iniciar sesión"}</Button>
     </form>
   );
 }

@@ -3,7 +3,7 @@ import Google from "next-auth/providers/google";
 import Credentials from "next-auth/providers/credentials";
 import type { RolUsuario } from "@/types/next-auth";
 import { kelatosApiGet, kelatosApiPost } from "@/lib/kelatos-api";
-import { esDominioKelatos, EMAILS_ADMIN } from "@/lib/dominio-kelatos";
+import { esDominioKelatos, EMAILS_ADMIN, esCuentaDeshabilitada } from "@/lib/dominio-kelatos";
 
 export { esDominioKelatos };
 
@@ -81,6 +81,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const email = typeof creds?.email === "string" ? creds.email.trim() : "";
         const password = typeof creds?.password === "string" ? creds.password : "";
         if (!email || !password) return null;
+        if (esCuentaDeshabilitada(email)) return null;
         try {
           // acceso_completo (migración 160) no se lee aquí: jwt() lo consulta
           // por su cuenta vía buscarEmpleadoAsistencia(), igual para Google
@@ -99,7 +100,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
-    async signIn({ account, profile }) {
+    async signIn({ account, profile, user }) {
+      // Cuenta compartida del mostrador, ya sin uso como usuario.
+      if (esCuentaDeshabilitada(profile?.email || user?.email)) return "/login?error=cuenta-deshabilitada";
       // El Credentials provider ya validó email+contraseña dentro de
       // authorize() — si llegó hasta aquí, es un empleado activo real.
       if (account?.provider === "credentials") return true;
@@ -153,6 +156,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
     async session({ session, token }) {
       const email = session.user?.email || "";
+      // Cierra también las sesiones que ya estuvieran abiertas con esta cuenta.
+      if (esCuentaDeshabilitada(email)) {
+        session.user = undefined as unknown as typeof session.user;
+        return session;
+      }
       // Login por credenciales nunca cuenta como "del dominio" aunque el
       // email tenga forma @kelatos.com — es la vía pensada solo para
       // empleados sin cuenta de Gmail real, deben quedar confinados al

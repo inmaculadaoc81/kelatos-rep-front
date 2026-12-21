@@ -14,3 +14,17 @@ export function esDominioKelatos(email: string): boolean {
   const e = email.toLowerCase();
   return e.endsWith(`@${DOMINIO_ADMIN}`) || EMAILS_ADMIN.has(e);
 }
+
+/**
+ * Cuentas que ya no se usan como usuario del dashboard (2026-12-21):
+ * soporte@kelatos.com era la cuenta compartida del mostrador; ahora cada
+ * persona entra con la suya (Iván, Romer, Ricardo). El buzón de correo
+ * soporte@kelatos.com sigue funcionando — solo se bloquea el inicio de sesión.
+ */
+export const CUENTAS_DESHABILITADAS = new Set(["soporte@kelatos.com"]);
+export const MENSAJE_CUENTA_DESHABILITADA =
+  "Esta cuenta (soporte@kelatos.com) está deshabilitada. Inicia sesión con la cuenta de usuario que te corresponde: Iván, Romer o Ricardo.";
+
+export function esCuentaDeshabilitada(email: string | null | undefined): boolean {
+  return !!email && CUENTAS_DESHABILITADAS.has(email.trim().toLowerCase());
+}

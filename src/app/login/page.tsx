@@ -2,6 +2,7 @@ import Image from "next/image";
 import { signIn } from "@/auth";
 import { Button } from "@/components/ui/button";
 import { CredentialsForm } from "./credentials-form";
+import { MENSAJE_CUENTA_DESHABILITADA } from "@/lib/dominio-kelatos";
 
 function IconoGoogle() {
   return (
@@ -40,7 +41,8 @@ export default async function LoginPage({
   searchParams: Promise<{ error?: string }>;
 }) {
   const { error } = await searchParams;
-  const errorDominio = !!error;
+  const cuentaDeshabilitada = error === "cuenta-deshabilitada";
+  const errorDominio = !!error && !cuentaDeshabilitada;
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/30 p-6">
@@ -51,7 +53,13 @@ export default async function LoginPage({
           </div>
         </div>
 
-        {errorDominio ? (
+        {cuentaDeshabilitada ? (
+          <>
+            <div className="mb-4 text-4xl">🔒</div>
+            <h2 className="mb-2 text-xl font-semibold">Cuenta deshabilitada</h2>
+            <p className="mb-6 text-sm text-muted-foreground">{MENSAJE_CUENTA_DESHABILITADA}</p>
+          </>
+        ) : errorDominio ? (
           <>
             <div className="mb-4 text-4xl">⛔</div>
             <h2 className="mb-2 text-xl font-semibold">Sin acceso</h2>
