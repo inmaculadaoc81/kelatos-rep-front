@@ -691,7 +691,7 @@ export function expandirFacturas(row: FilaReparacionFacturadaSql): FacturaClient
       formaPagoDesglose: Array.isArray(row.forma_pago_ticket_mensajeria_desglose)
         ? row.forma_pago_ticket_mensajeria_desglose.map((d) => ({ forma: d.forma, monto: num(d.monto), banco: d.banco }))
         : null,
-      estadoFactura: row.estado_ticket_mensajeria === "Pendiente" ? "Pendiente" : "Cobrada",
+      estadoFactura: estadoDeTicket(row.estado_ticket_mensajeria),
       tipo: "mensajeria",
       esTicket: true,
     });
@@ -740,7 +740,7 @@ export function expandirFacturas(row: FilaReparacionFacturadaSql): FacturaClient
       formaPagoDesglose: Array.isArray(row.forma_pago_ticket_anticipo_desglose)
         ? row.forma_pago_ticket_anticipo_desglose.map((d) => ({ forma: d.forma, monto: num(d.monto), banco: d.banco }))
         : null,
-      estadoFactura: row.estado_ticket_anticipo === "Pendiente" ? "Pendiente" : "Cobrada",
+      estadoFactura: estadoDeTicket(row.estado_ticket_anticipo),
       tipo: "anticipo",
       esTicket: true,
     });
@@ -855,7 +855,7 @@ export function expandirFacturas(row: FilaReparacionFacturadaSql): FacturaClient
       formaPagoDesglose: Array.isArray(row.forma_pago_ticket_desglose)
         ? row.forma_pago_ticket_desglose.map((d) => ({ forma: d.forma, monto: num(d.monto), banco: d.banco }))
         : null,
-      estadoFactura: row.estado_ticket === "Pendiente" ? "Pendiente" : "Cobrada",
+      estadoFactura: estadoDeTicket(row.estado_ticket),
       tipo: "ticket",
       motivo: texto(row.motivo_ticket_negativo),
     });
@@ -897,7 +897,7 @@ export function expandirFacturas(row: FilaReparacionFacturadaSql): FacturaClient
       fecha: row.fecha_ticket_corregida,
       formaPago: texto(row.forma_pago_ticket),
       banco: texto(row.banco_ticket),
-      estadoFactura: row.estado_ticket_corregida === "Pendiente" ? "Pendiente" : "Cobrada",
+      estadoFactura: estadoDeTicket(row.estado_ticket_corregida),
       tipo: "corregida",
       tipoOriginal: "ticket",
     });
@@ -917,7 +917,7 @@ export function expandirFacturas(row: FilaReparacionFacturadaSql): FacturaClient
       fecha: row.fecha_ticket_revision,
       formaPago: texto(row.forma_pago_ticket_revision),
       banco: texto(row.banco_ticket_revision),
-      estadoFactura: row.estado_ticket_revision === "Pendiente" ? "Pendiente" : "Cobrada",
+      estadoFactura: estadoDeTicket(row.estado_ticket_revision),
       tipo: "revision",
       esTicket: true,
       motivo: texto(row.motivo_ticket_revision_negativo),
@@ -956,7 +956,7 @@ export function expandirFacturas(row: FilaReparacionFacturadaSql): FacturaClient
       fecha: row.fecha_ticket_revision_corregida,
       formaPago: texto(row.forma_pago_ticket_revision),
       banco: texto(row.banco_ticket_revision),
-      estadoFactura: row.estado_ticket_revision_corregida === "Pendiente" ? "Pendiente" : "Cobrada",
+      estadoFactura: estadoDeTicket(row.estado_ticket_revision_corregida),
       tipo: "corregida",
       tipoOriginal: "ticket_revision",
     });
@@ -1407,6 +1407,14 @@ interface FilaTicketManualSql {
   motivo_ticket_rectificativa?: string | null;
 }
 
+/** Estado guardado de un ticket → estado que se muestra. «Devolución» (ticket de importe negativo) se respeta: antes todo lo que no era «Pendiente» se enseñaba como «Cobrada». */
+function estadoDeTicket(v: unknown): string {
+  const e = String(v ?? "").trim();
+  if (e === "Pendiente") return "Pendiente";
+  if (/^devoluci[oó]n$/i.test(e)) return "Devolución";
+  return "Cobrada";
+}
+
 /** Documento de importe negativo que no lleva número de rectificativa: una
     factura manual o un ticket manual negativo. Es una devolución, no un cobro. */
 export function esDevolucionNegativa(f: Pick<FacturaCliente, "tipo" | "total" | "esTicketManual">): boolean {
@@ -1446,7 +1454,7 @@ export function expandirTicketsManuales(filas: FilaTicketManualSql[]): FacturaCl
       fecha: row.fecha_ticket || row.fecha_creacion,
       formaPago: texto(row.forma_pago_ticket),
       banco: texto(row.banco_ticket),
-      estadoFactura: row.estado_ticket === "Pendiente" ? "Pendiente" : "Cobrada",
+      estadoFactura: estadoDeTicket(row.estado_ticket),
       tipo: "ticket",
       motivo: texto(row.motivo_ticket_negativo),
       sinMovimientoCaja: totalT < 0 && /no se cobr/i.test(texto(row.motivo_ticket_negativo)) ? true : undefined,
@@ -1479,7 +1487,7 @@ export function expandirTicketsManuales(filas: FilaTicketManualSql[]): FacturaCl
         fecha: row.fecha_ticket_corregida,
         formaPago: texto(row.forma_pago_ticket),
         banco: texto(row.banco_ticket),
-        estadoFactura: row.estado_ticket_corregida === "Pendiente" ? "Pendiente" : "Cobrada",
+        estadoFactura: estadoDeTicket(row.estado_ticket_corregida),
         tipo: "corregida",
         tipoOriginal: "ticket",
       });
@@ -1620,7 +1628,7 @@ export function expandirVenta(row: FilaVentaSql): FacturaCliente[] {
       fecha: row.fecha_ticket,
       formaPago: texto(row.forma_pago_ticket),
       banco: texto(row.banco_ticket),
-      estadoFactura: row.estado_ticket === "Pendiente" ? "Pendiente" : "Cobrada",
+      estadoFactura: estadoDeTicket(row.estado_ticket),
       tipo: "ticket",
       motivo: texto(row.motivo_ticket_negativo),
     });
@@ -1652,7 +1660,7 @@ export function expandirVenta(row: FilaVentaSql): FacturaCliente[] {
         fecha: row.fecha_ticket_corregida,
         formaPago: texto(row.forma_pago_ticket),
         banco: texto(row.banco_ticket),
-        estadoFactura: row.estado_ticket_corregida === "Pendiente" ? "Pendiente" : "Cobrada",
+        estadoFactura: estadoDeTicket(row.estado_ticket_corregida),
         tipo: "corregida",
         tipoOriginal: "venta_ticket",
       });
