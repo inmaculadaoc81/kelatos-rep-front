@@ -38,7 +38,7 @@ interface LeadInstagram {
   fecha_comentario?: string;
   perfil?: string;
 }
-interface Respuesta { ok: boolean; origen: string | null; importado: string | null; leads: LeadInstagram[] }
+interface Respuesta { ok: boolean; origen: string | null; importado: string | null; actualizado_en: string | null; leads: LeadInstagram[] }
 
 const colorNota = (n: number) => (n >= 60 ? "bg-green-500/10 text-green-700 dark:text-green-400" : n >= 30 ? "bg-amber-500/10 text-amber-700 dark:text-amber-400" : "bg-slate-500/10 text-slate-600 dark:text-slate-300");
 
@@ -120,7 +120,7 @@ export default function LeadsInstagramPage() {
               <option value="nota">Mejor nota primero</option>
               <option value="reciente">Comentario más reciente</option>
             </select>
-            <span className="ml-auto text-xs text-muted-foreground">{lista.length} de {datos.leads.length} · {conContacto} con email o teléfono{datos.importado ? ` · importado el ${datos.importado.split("-").reverse().join("/")}` : ""}</span>
+            <span className="ml-auto text-xs text-muted-foreground">{lista.length} de {datos.leads.length} · {conContacto} con email o teléfono{datos.actualizado_en ? ` · actualizado ${new Date(datos.actualizado_en).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} (se actualiza sola cada 30 min)` : ""}</span>
           </div>
 
           <div className="overflow-x-auto rounded-xl border bg-card shadow-sm">
