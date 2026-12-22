@@ -18,7 +18,7 @@ interface Trabajo {
 interface Trabajador { visto: string | null; conectado: boolean; ocupado: boolean; perfiles: Record<string, { hechos: number; max: number }> }
 interface Comentarista {
   id: number; usuario: string; nombre: string | null; comentario: string | null; n_comentarios: number; fecha: string | null; enlace_comentario: string | null; pidio_clave: boolean;
-  privada: boolean; tipo: string | null; pais: string | null; nota: number; interesante: boolean; motivo: string | null; lead_creado: boolean; info_estado: string | null; info_error?: string | null;
+  privada: boolean; tipo: string | null; pais: string | null; nota: number; interesante: boolean; motivo: string | null; lead_creado: boolean; descartado?: boolean; info_estado: string | null; info_error?: string | null;
   info: InfoContacto;
 }
 
@@ -43,7 +43,7 @@ export default function ReelsViralesPage() {
   const [error, setError] = useState<string | null>(null);
   const [abierto, setAbierto] = useState<number | null>(null);
   const [detalle, setDetalle] = useState<{ trabajo: Trabajo; comentaristas: Comentarista[] } | null>(null);
-  const [filtro, setFiltro] = useState<"interesantes" | "otros" | "todos">("interesantes");
+  const [filtro, setFiltro] = useState<"interesantes" | "descartados" | "otros" | "todos">("interesantes");
   const [ocupado, setOcupado] = useState<number | null>(null);
   const [fichaId, setFichaId] = useState<number | null>(null);
 
@@ -84,10 +84,10 @@ export default function ReelsViralesPage() {
     finally { setEnviando(false); }
   }
 
-  async function accion(ruta: string, id: number, ok: string) {
+  async function accion(ruta: string, id: number, ok: string, cuerpo?: Record<string, unknown>) {
     setOcupado(id);
     try {
-      const d = await apiComercial<{ ya_existia?: boolean }>(ruta, { metodo: "POST" });
+      const d = await apiComercial<{ ya_existia?: boolean }>(ruta, { metodo: "POST", ...(cuerpo ? { cuerpo } : {}) });
       toast.success(d.ya_existia ? "Ese contacto ya estaba en Leads de Instagram" : ok);
       await cargar();
     } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo"); }
@@ -104,8 +104,10 @@ export default function ReelsViralesPage() {
   }
 
   const restantes = trabajador ? Object.values(trabajador.perfiles).reduce((s, p) => s + Math.max(0, p.max - p.hechos), 0) : null;
-  const lista = (detalle?.comentaristas ?? []).filter((c) => (filtro === "todos" ? true : filtro === "interesantes" ? c.interesante : !c.interesante));
-  const nInt = (detalle?.comentaristas ?? []).filter((c) => c.interesante).length;
+  const todos = detalle?.comentaristas ?? [];
+  const lista = todos.filter((c) => (filtro === "todos" ? true : filtro === "descartados" ? !!c.descartado : filtro === "interesantes" ? c.interesante && !c.descartado : !c.interesante && !c.descartado));
+  const nInt = todos.filter((c) => c.interesante && !c.descartado).length;
+  const nDesc = todos.filter((c) => c.descartado).length;
 
   return (
     <div className="space-y-4 p-4">
@@ -188,9 +190,9 @@ export default function ReelsViralesPage() {
               try { const d = await apiComercial<{ en_cola: number }>(`ig/trabajos/${abierto}/enriquecer-todos`, { metodo: "POST", cuerpo: { max: 40 } }); toast.success(d.en_cola ? `Buscando datos de ${d.en_cola} contactos` : "No hay más interesantes sin datos"); await cargar(); }
               catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo"); }
             }}>Buscar datos de los interesantes (hasta 40)</Button>
-            {(["interesantes", "otros", "todos"] as const).map((f) => (
+            {(["interesantes", "descartados", "otros", "todos"] as const).map((f) => (
               <Button key={f} size="sm" variant={filtro === f ? "default" : "outline"} className="h-7 text-xs" onClick={() => setFiltro(f)}>
-                {f === "interesantes" ? `Interesantes (${nInt})` : f === "otros" ? `No interesantes (${(detalle?.comentaristas.length ?? 0) - nInt})` : "Todos"}
+                {f === "interesantes" ? `Interesantes (${nInt})` : f === "descartados" ? `Descartados (${nDesc})` : f === "otros" ? `No interesantes (${todos.length - todos.filter((c) => c.interesante).length - todos.filter((c) => !c.interesante && c.descartado).length})` : "Todos"}
               </Button>
             ))}
           </div>
@@ -226,6 +228,9 @@ export default function ReelsViralesPage() {
                         <td className="px-3 py-2">
                           <div className="flex flex-col items-end gap-1">
                             <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setFichaId(c.id)}>Ver ficha</Button>
+                            {!c.lead_creado && (c.descartado
+                              ? <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" disabled={ocupado === c.id} onClick={() => accion(`ig/contactos/${c.id}/descartar`, c.id, "Recuperado", { descartar: false })}>Recuperar</Button>
+                              : <Button size="sm" variant="ghost" className="h-6 px-2 text-xs text-muted-foreground" disabled={ocupado === c.id} onClick={() => accion(`ig/contactos/${c.id}/descartar`, c.id, "Descartado: lo encuentras en la pestaña «Descartados»", { descartar: true })}>Descartar</Button>)}
                             {!c.lead_creado && !tieneInfo && !i.personal && c.info_estado !== "pendiente" && c.info_estado !== "en_curso" && (
                               <Button size="sm" variant="outline" className="h-6 px-2 text-xs" disabled={ocupado === c.id} onClick={() => accion(`ig/contactos/${c.id}/enriquecer`, c.id, "Buscando información…")}>Buscar información</Button>
                             )}
@@ -271,6 +276,9 @@ export default function ReelsViralesPage() {
                         {!tieneInfo && !i.personal && c.info_estado !== "pendiente" && c.info_estado !== "en_curso" && <p className="text-muted-foreground">Todavía no se ha buscado información de este contacto.</p>}
                       </div>
                       <div className="flex flex-wrap items-center justify-end gap-2">
+                        {!c.lead_creado && (c.descartado
+                          ? <Button size="sm" variant="outline" disabled={ocupado === c.id} onClick={() => accion(`ig/contactos/${c.id}/descartar`, c.id, "Recuperado", { descartar: false })}>Recuperar</Button>
+                          : <Button size="sm" variant="outline" disabled={ocupado === c.id} onClick={() => { void accion(`ig/contactos/${c.id}/descartar`, c.id, "Descartado: lo encuentras en la pestaña «Descartados»", { descartar: true }); setFichaId(null); }}>Descartar</Button>)}
                         {!c.lead_creado && !tieneInfo && !i.personal && c.info_estado !== "pendiente" && c.info_estado !== "en_curso" && (
                           <Button size="sm" variant="outline" disabled={ocupado === c.id} onClick={() => accion(`ig/contactos/${c.id}/enriquecer`, c.id, "Buscando información…")}>Buscar información</Button>
                         )}
