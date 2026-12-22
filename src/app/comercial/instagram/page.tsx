@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Copy, SearchNormal1 } from "@/lib/icons";
+import { ArrowDown2, Copy, SearchNormal1 } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -57,36 +57,82 @@ function fechaOrden(f?: string): number {
   return m ? new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5]).getTime() : 0;
 }
 
+const numSeguidores = (s?: string) => parseInt((s || "").replace(/\./g, "").replace(/,.*$/, ""), 10) || 0;
+const fmtMiles = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+
+type Col = "nota" | "cuenta" | "tipo" | "pais" | "contacto" | "comento" | "reel" | "seguidores" | "fecha";
+const COLUMNAS: { k: Col; t: string }[] = [
+  { k: "nota", t: "Nota" }, { k: "cuenta", t: "Cuenta" }, { k: "tipo", t: "Tipo / nicho" }, { k: "pais", t: "País" },
+  { k: "contacto", t: "Contacto" }, { k: "comento", t: "Comentó" }, { k: "reel", t: "Reel" }, { k: "seguidores", t: "Seguidores" }, { k: "fecha", t: "Fecha" },
+];
+const valorCol = (l: LeadInstagram, k: Col): string | number => {
+  switch (k) {
+    case "nota": return l.nota;
+    case "cuenta": return (l.nombre || l.usuario).toLowerCase();
+    case "tipo": return (l.tipo || "").toLowerCase();
+    case "pais": return (l.pais || "").toLowerCase();
+    case "contacto": return (l.email || l.telefono || "").toLowerCase();
+    case "comento": return (l.comentario || "").toLowerCase();
+    case "reel": return (l.creador || "").toLowerCase();
+    case "seguidores": return numSeguidores(l.seguidores);
+    case "fecha": return fechaOrden(l.fecha_comentario);
+  }
+};
+
 /** Cuentas de Instagram que comentaron una palabra en los reels de las marcas de automatizaciones (hoja «Leads_Instagram_Kelatos»). Solo lectura. */
 export default function LeadsInstagramPage() {
   const [datos, setDatos] = useState<Respuesta | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [buscar, setBuscar] = useState("");
   const [creador, setCreador] = useState("");
+  const [pais, setPais] = useState("");
+  const [tipo, setTipo] = useState("");
   const [soloContacto, setSoloContacto] = useState(false);
-  const [orden, setOrden] = useState<"nota" | "reciente">("nota");
+  const [soloPalabra, setSoloPalabra] = useState(false);
+  const [orden, setOrden] = useState<{ col: Col; asc: boolean }>({ col: "nota", asc: false });
+  const [porPagina, setPorPagina] = useState(25);
+  const [pagina, setPagina] = useState(1);
   const [abierto, setAbierto] = useState<LeadInstagram | null>(null);
 
   useEffect(() => {
     let vivo = true;
-    apiComercial<Respuesta>("leads-instagram")
-      .then((d) => { if (vivo) setDatos(d); })
+    const cargar = () => apiComercial<Respuesta>("leads-instagram")
+      .then((d) => { if (vivo) { setDatos(d); setError(null); } })
       .catch((e) => { if (vivo) setError(e instanceof Error ? e.message : "No se pudo cargar"); });
-    return () => { vivo = false; };
+    cargar();
+    const t = setInterval(cargar, 5 * 60 * 1000); // la hoja se sincroniza cada 30 min en el servidor; aquí solo se vuelve a leer lo ya sincronizado
+    return () => { vivo = false; clearInterval(t); };
   }, []);
 
-  const creadores = useMemo(() => [...new Set((datos?.leads ?? []).map((l) => l.creador).filter(Boolean) as string[])], [datos]);
+  const unicos = (f: (l: LeadInstagram) => string | undefined) => [...new Set((datos?.leads ?? []).map(f).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b, "es"));
+  const creadores = useMemo(() => unicos((l) => l.creador), [datos]); // eslint-disable-line react-hooks/exhaustive-deps
+  const paises = useMemo(() => unicos((l) => l.pais), [datos]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tipos = useMemo(() => unicos((l) => l.tipo), [datos]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const lista = useMemo(() => {
+  const filtrados = useMemo(() => {
     const q = buscar.trim().toLowerCase();
     const f = (datos?.leads ?? []).filter((l) => {
       if (creador && l.creador !== creador) return false;
+      if (pais && l.pais !== pais) return false;
+      if (tipo && l.tipo !== tipo) return false;
       if (soloContacto && !(l.email || l.telefono || l.whatsapp)) return false;
+      if (soloPalabra && l.pidio_palabra !== "sí") return false;
       if (!q) return true;
       return [l.usuario, l.nombre, l.pais, l.nicho, l.tipo, l.comentario, l.email, l.telefono, l.bio].some((v) => (v || "").toLowerCase().includes(q));
     });
-    return f.sort((a, b) => (orden === "nota" ? b.nota - a.nota || a.n - b.n : fechaOrden(b.fecha_comentario) - fechaOrden(a.fecha_comentario)));
-  }, [datos, buscar, creador, soloContacto, orden]);
+    const dir = orden.asc ? 1 : -1;
+    return f.sort((a, b) => {
+      const x = valorCol(a, orden.col), y = valorCol(b, orden.col);
+      const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "es");
+      return c * dir || a.n - b.n;
+    });
+  }, [datos, buscar, creador, pais, tipo, soloContacto, soloPalabra, orden]);
+
+  useEffect(() => { setPagina(1); }, [buscar, creador, pais, tipo, soloContacto, soloPalabra, orden, porPagina]);
+  const totalPaginas = Math.max(1, Math.ceil(filtrados.length / porPagina));
+  const paginaActual = Math.min(pagina, totalPaginas);
+  const lista = filtrados.slice((paginaActual - 1) * porPagina, paginaActual * porPagina);
+  const ordenarPor = (col: Col) => setOrden((o) => (o.col === col ? { col, asc: !o.asc } : { col, asc: col !== "nota" && col !== "seguidores" && col !== "fecha" }));
 
   async function copiar(texto: string) {
     try { await navigator.clipboard.writeText(texto); toast.success("Copiado"); } catch { toast.error("No se pudo copiar"); }
@@ -111,24 +157,35 @@ export default function LeadsInstagramPage() {
               <SearchNormal1 className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input className="pl-8" placeholder="Buscar por usuario, nombre, país…" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
             </div>
-            <select className="h-9 rounded-md border border-input bg-background px-2 text-sm" value={creador} onChange={(e) => setCreador(e.target.value)}>
+            <select className="h-9 rounded-md border border-input bg-background px-2 text-sm" value={creador} onChange={(e) => setCreador(e.target.value)} aria-label="Reel">
               <option value="">Todos los reels</option>
               {creadores.map((c) => <option key={c} value={c}>@{c}</option>)}
             </select>
-            <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={soloContacto} onChange={(e) => setSoloContacto(e.target.checked)} /> Solo con email o teléfono</label>
-            <select className="h-9 rounded-md border border-input bg-background px-2 text-sm" value={orden} onChange={(e) => setOrden(e.target.value as "nota" | "reciente")}>
-              <option value="nota">Mejor nota primero</option>
-              <option value="reciente">Comentario más reciente</option>
+            <select className="h-9 rounded-md border border-input bg-background px-2 text-sm" value={pais} onChange={(e) => setPais(e.target.value)} aria-label="País">
+              <option value="">Todos los países</option>
+              {paises.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
-            <span className="ml-auto text-xs text-muted-foreground">{lista.length} de {datos.leads.length} · {conContacto} con email o teléfono{datos.actualizado_en ? ` · actualizado ${new Date(datos.actualizado_en).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} (se actualiza sola cada 30 min)` : ""}</span>
+            <select className="h-9 max-w-52 rounded-md border border-input bg-background px-2 text-sm" value={tipo} onChange={(e) => setTipo(e.target.value)} aria-label="Tipo de cuenta">
+              <option value="">Todos los tipos</option>
+              {tipos.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={soloContacto} onChange={(e) => setSoloContacto(e.target.checked)} /> Con email o teléfono</label>
+            <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={soloPalabra} onChange={(e) => setSoloPalabra(e.target.checked)} /> Pidió la palabra</label>
+            <span className="ml-auto text-xs text-muted-foreground">{filtrados.length} de {datos.leads.length} · {conContacto} con email o teléfono{datos.actualizado_en ? ` · actualizado ${new Date(datos.actualizado_en).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} (se actualiza sola cada 30 min)` : ""}</span>
           </div>
 
           <div className="overflow-x-auto rounded-xl border bg-card shadow-sm">
             <table className="w-full text-sm">
               <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
                 <tr>
-                  <th className="px-3 py-2">Nota</th><th className="px-3 py-2">Cuenta</th><th className="px-3 py-2">Tipo / nicho</th><th className="px-3 py-2">País</th>
-                  <th className="px-3 py-2">Contacto</th><th className="px-3 py-2">Comentó</th><th className="px-3 py-2">Reel</th><th className="px-3 py-2">Seguidores</th><th className="px-3 py-2">Fecha</th>
+                  {COLUMNAS.map(({ k, t }) => (
+                    <th key={k} className="px-3 py-2" aria-sort={orden.col === k ? (orden.asc ? "ascending" : "descending") : "none"}>
+                      <button type="button" className={cn("inline-flex items-center gap-1 hover:text-foreground", orden.col === k && "font-semibold text-foreground")} onClick={() => ordenarPor(k)}>
+                        {t}
+                        {orden.col === k ? (orden.asc ? <ArrowDown2 className="size-3 rotate-180" /> : <ArrowDown2 className="size-3" />) : <span className="inline-flex flex-col opacity-40"><ArrowDown2 className="-mb-1 size-2.5 rotate-180" /><ArrowDown2 className="size-2.5" /></span>}
+                      </button>
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -141,13 +198,29 @@ export default function LeadsInstagramPage() {
                     <td className="max-w-52 px-3 py-2"><div className="truncate">{l.email || "—"}</div><div className="text-xs text-muted-foreground">{l.telefono || ""}</div></td>
                     <td className="px-3 py-2">{l.comentario || "—"}{l.pidio_palabra === "sí" && <span className="ml-1 text-xs text-green-600">✓ palabra</span>}</td>
                     <td className="whitespace-nowrap px-3 py-2">{l.creador ? `@${l.creador}` : "—"}</td>
-                    <td className="whitespace-nowrap px-3 py-2 tabular-nums">{l.seguidores || "—"}</td>
+                    <td className="whitespace-nowrap px-3 py-2 tabular-nums">{l.seguidores ? fmtMiles(numSeguidores(l.seguidores)) : "—"}</td>
                     <td className="whitespace-nowrap px-3 py-2 text-xs">{l.fecha_comentario || "—"}</td>
                   </tr>
                 ))}
                 {!lista.length && <tr><td colSpan={9} className="px-3 py-8 text-center text-muted-foreground">No hay leads con esos filtros.</td></tr>}
               </tbody>
             </table>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <label className="flex items-center gap-2 text-muted-foreground">
+              Mostrar
+              <select className="h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground" value={porPagina} onChange={(e) => setPorPagina(Number(e.target.value))}>
+                {[10, 25, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+              por página
+            </label>
+            <div className="flex items-center gap-2">
+              <span className="text-muted-foreground">{filtrados.length ? `${(paginaActual - 1) * porPagina + 1}–${Math.min(paginaActual * porPagina, filtrados.length)} de ${filtrados.length}` : "0 resultados"}</span>
+              <Button size="sm" variant="outline" disabled={paginaActual <= 1} onClick={() => setPagina(paginaActual - 1)}>Anterior</Button>
+              <span className="tabular-nums text-muted-foreground">Página {paginaActual} de {totalPaginas}</span>
+              <Button size="sm" variant="outline" disabled={paginaActual >= totalPaginas} onClick={() => setPagina(paginaActual + 1)}>Siguiente</Button>
+            </div>
           </div>
         </>
       )}
@@ -170,7 +243,7 @@ export default function LeadsInstagramPage() {
                 <Dato etiqueta="Dirección" valor={abierto.direccion} />
                 <Dato etiqueta="Otros emails" valor={abierto.otros_emails} />
                 <Dato etiqueta="Otros teléfonos" valor={abierto.otros_telefonos} />
-                <Dato etiqueta="Seguidores" valor={abierto.seguidores} />
+                <Dato etiqueta="Seguidores" valor={abierto.seguidores ? fmtMiles(numSeguidores(abierto.seguidores)) : undefined} />
                 <Dato etiqueta="Cómo contactar" valor={abierto.contactar} />
                 <Dato etiqueta="Comentó" valor={abierto.comentario} />
                 <Dato etiqueta="Fecha del comentario" valor={abierto.fecha_comentario} />
