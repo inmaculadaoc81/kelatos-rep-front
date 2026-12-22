@@ -13,7 +13,7 @@ import { CampanaAvisos } from "./avisos";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 
 /** Pasa lo que escriba la persona (600 123 456, 0034…, +51…) a formato internacional; sin prefijo se entiende España. */
-function aInternacional(texto: string): string | null {
+export function aInternacional(texto: string): string | null {
   const t = texto.trim();
   let d = t.replace(/\D/g, "");
   // Venezuela escrito como en su país (0412 5773496, con o sin «+»): el 0 inicial se cambia por el 58.

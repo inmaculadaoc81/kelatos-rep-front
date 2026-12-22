@@ -1,4 +1,9 @@
 import type { ReactNode } from "react";
+import { toast } from "sonner";
+import { Call } from "@/lib/icons";
+import { Button } from "@/components/ui/button";
+import { useSoftphone } from "../(app)/softphone";
+import { aInternacional } from "./header";
 
 export interface InfoContacto {
   emails?: { email: string; valido: boolean; tipo: string }[]; telefonos?: string[]; personas?: { nombre: string; cargo: string }[]; seguidores?: number; categoria?: string; personal?: boolean; aviso?: string;
@@ -43,8 +48,8 @@ export function FichaContacto({ i }: { i: InfoContacto }) {
             ))}
           </Fila>
         )}
-        {tels2.length > 0 && <Fila et="Teléfono">{tels2.slice(0, 4).map((t) => <div key={t}><a className="hover:underline" href={`tel:${t.replace(/\s/g, "")}`}>{t}</a></div>)}</Fila>}
-        {i.whatsapp && <Fila et="WhatsApp"><a className="hover:underline" href={i.whatsapp.startsWith("http") ? i.whatsapp : `https://wa.me/${soloDigitos(i.whatsapp)}`} target="_blank" rel="noreferrer">{numWa(i.whatsapp)}</a></Fila>}
+        {tels2.length > 0 && <Fila et="Teléfono">{tels2.slice(0, 4).map((t) => <div key={t}><a className="hover:underline" href={`tel:${t.replace(/\s/g, "")}`}>{t}</a><BotonLlamar tel={t} i={i} nombre={i.empresa} /></div>)}</Fila>}
+        {i.whatsapp && <Fila et="WhatsApp"><a className="hover:underline" href={i.whatsapp.startsWith("http") ? i.whatsapp : `https://wa.me/${soloDigitos(i.whatsapp)}`} target="_blank" rel="noreferrer">{numWa(i.whatsapp)}</a><BotonLlamar tel={numWa(i.whatsapp)} i={i} nombre={i.empresa} /></Fila>}
         {redes.map((r) => <Fila key={r.t} et={r.t}><a className="hover:underline" href={urlWeb(r.u)} target="_blank" rel="noreferrer">{r.u.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a></Fila>)}
         {(i.direccion || i.ciudad) && <Fila et="Lugar">{i.direccion || i.ciudad}</Fila>}
         {!i.web && !emails.length && !tels2.length && !i.whatsapp && !redes.length && <span className="text-muted-foreground">Sin datos de contacto</span>}
@@ -56,5 +61,33 @@ export function FichaContacto({ i }: { i: InfoContacto }) {
         </div>
       )}
     </div>
+  );
+}
+
+const PREFIJO_POR_DOMINIO: Record<string, string> = { co: "57", mx: "52", cl: "56", pe: "51", ar: "54", ve: "58", ec: "593", uy: "598", bo: "591", py: "595", es: "34" };
+
+/** Número en formato internacional para marcar. Si no trae prefijo, lo deduce del WhatsApp de la misma ficha o del dominio de la web. */
+export function numeroParaLlamar(tel: string, i: InfoContacto): string | null {
+  const directo = aInternacional(tel);
+  if (directo) return directo;
+  const d = tel.replace(/\D/g, "");
+  const wa = (i.whatsapp || "").match(/\d{9,15}/)?.[0];
+  if (wa && wa.length > d.length && d.length >= 8) return "+" + wa.slice(0, wa.length - d.length) + d;
+  const host = (i.web || "").replace(/^https?:\/\//, "").split("/")[0];
+  const cc = PREFIJO_POR_DOMINIO[host.split(".").pop() || ""];
+  if (cc && d.length >= 8 && d.length <= 10) return "+" + cc + d;
+  return null;
+}
+
+export function BotonLlamar({ tel, i, nombre }: { tel: string; i: InfoContacto; nombre?: string }) {
+  const softphone = useSoftphone();
+  const numero = numeroParaLlamar(tel, i);
+  return (
+    <Button
+      size="sm" variant="outline" className="ml-2 h-5 gap-1 px-1.5 text-[11px]"
+      disabled={!softphone.disponible || softphone.ocupado}
+      title={numero ? `Llamar a ${numero}` : "Sin prefijo de país: usa «Marcar un número» arriba"}
+      onClick={(e) => { e.stopPropagation(); if (!numero) return toast.error("Este número no trae prefijo de país. Escríbelo con «Marcar un número» (arriba a la derecha)."); void softphone.llamar({ telefono: numero, nombre: nombre || numero, comercial: true }); }}
+    ><Call className="size-3" /> Llamar</Button>
   );
 }

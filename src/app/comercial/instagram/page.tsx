@@ -6,7 +6,7 @@ import { ArrowDown2, Copy, SearchNormal1 } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FichaContacto, type InfoContacto } from "../ficha-contacto";
+import { BotonLlamar, FichaContacto, type InfoContacto } from "../ficha-contacto";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { apiComercial } from "@/lib/comercial";
 import { cn } from "@/lib/utils";
@@ -243,7 +243,7 @@ export default function LeadsInstagramPage() {
                     </td>
                     <td className="max-w-44 px-3 py-2"><div className="truncate">{l.tipo || "—"}</div><div className="truncate text-xs text-muted-foreground">{l.nicho || ""}</div></td>
                     <td className="whitespace-nowrap px-3 py-2">{l.pais || "—"}</td>
-                    <td className="max-w-52 px-3 py-2"><div className="truncate">{l.email || "—"}</div><div className="text-xs text-muted-foreground">{l.telefono || ""}</div></td>
+                    <td className="max-w-52 px-3 py-2"><div className="truncate">{l.email || "—"}</div><div className="text-xs text-muted-foreground">{l.telefono || ""}{(l.telefono || l.whatsapp) && <BotonLlamar tel={l.telefono || l.whatsapp!} i={{ ...(l.info || {}), whatsapp: l.whatsapp || l.info?.whatsapp, web: l.web || l.info?.web }} nombre={l.nombre} />}</div></td>
                     <td className="px-3 py-2">{l.comentario || "—"}{l.pidio_palabra === "sí" && <span className="ml-1 text-xs text-green-600">✓ palabra</span>}</td>
                     <td className="whitespace-nowrap px-3 py-2">{l.creador ? `@${l.creador}` : "—"}</td>
                     <td className="whitespace-nowrap px-3 py-2 tabular-nums">{l.seguidores ? fmtMiles(numSeguidores(l.seguidores)) : "—"}</td>
