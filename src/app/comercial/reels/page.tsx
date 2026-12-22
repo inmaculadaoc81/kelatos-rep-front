@@ -9,7 +9,7 @@ import { apiComercial } from "@/lib/comercial";
 import { cn } from "@/lib/utils";
 
 interface Trabajo {
-  id: number; url: string; shortcode: string; estado: "pendiente" | "en_curso" | "hecho" | "error" | "cancelado"; progreso: string | null; error: string | null;
+  id: number; tipo?: string; url: string; shortcode: string; estado: "pendiente" | "en_curso" | "hecho" | "error" | "cancelado"; progreso: string | null; error: string | null;
   reel: { autor?: string; palabra_clave?: string; palabra_origen?: string; comentarios_reel?: number; leidos?: number };
   creado_por: string; creado_en: string; comentaristas: number; interesantes: number; limite: number;
 }
@@ -33,6 +33,7 @@ const fechaCorta = (iso?: string | null) => (iso ? new Date(iso).toLocaleString(
 export default function ReelsViralesPage() {
   const [enlaces, setEnlaces] = useState("");
   const [limite, setLimite] = useState(400);
+  const [nReels, setNReels] = useState(5);
   const [enviando, setEnviando] = useState(false);
   const [trabajos, setTrabajos] = useState<Trabajo[] | null>(null);
   const [trabajador, setTrabajador] = useState<Trabajador | null>(null);
@@ -65,7 +66,7 @@ export default function ReelsViralesPage() {
     if (!urls.length) return toast.error("Pega al menos un enlace de reel");
     setEnviando(true);
     try {
-      const d = await apiComercial<{ creados: number[]; omitidos: { url: string; motivo: string }[] }>("ig/trabajos", { metodo: "POST", cuerpo: { urls, limite } });
+      const d = await apiComercial<{ creados: number[]; omitidos: { url: string; motivo: string }[] }>("ig/trabajos", { metodo: "POST", cuerpo: { urls, limite, reels: nReels } });
       if (d.creados.length) toast.success(`${d.creados.length} reel(s) en cola`);
       d.omitidos.forEach((o) => toast.error(`${o.motivo}: ${o.url.slice(0, 50)}`));
       if (d.creados.length) setEnlaces("");
@@ -101,16 +102,22 @@ export default function ReelsViralesPage() {
     <div className="space-y-4 p-4">
       <div>
         <h1 className="text-lg leading-tight font-semibold">Reels virales</h1>
-        <p className="text-sm text-muted-foreground">Pega el enlace de un reel y se sacan todas las cuentas que comentaron. Se ordenan solas en «interesantes» y «no interesantes». No se entra a ningún perfil salvo que pulses «Buscar información».</p>
+        <p className="text-sm text-muted-foreground">Pega el enlace de un reel, o el perfil de una cuenta (@n8nlabs) para usar sus reels más vistos, y se sacan todas las cuentas que comentaron. Se ordenan solas en «interesantes» y «no interesantes». No se entra a ningún perfil salvo que pulses «Buscar información».</p>
       </div>
 
       <div className="space-y-2 rounded-xl border bg-card p-3 shadow-sm">
-        <Textarea value={enlaces} onChange={(e) => setEnlaces(e.target.value)} rows={3} placeholder={"https://www.instagram.com/reel/…\n(uno por línea, hasta 5)"} />
+        <Textarea value={enlaces} onChange={(e) => setEnlaces(e.target.value)} rows={3} placeholder={"Enlace de un reel (https://www.instagram.com/reel/…) o un perfil (@n8nlabs)\nUno por línea, hasta 5"} />
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-sm text-muted-foreground">
             Máximo de comentarios
             <select className="h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground" value={limite} onChange={(e) => setLimite(Number(e.target.value))}>
               {[100, 200, 400, 700, 1000].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </label>
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            Reels si es un perfil
+            <select className="h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground" value={nReels} onChange={(e) => setNReels(Number(e.target.value))}>
+              {[1, 3, 5, 8, 10].map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
           </label>
           <Button size="sm" onClick={lanzar} disabled={enviando}>{enviando ? "Enviando…" : "Extraer comentarios"}</Button>
@@ -137,7 +144,7 @@ export default function ReelsViralesPage() {
             <tbody>
               {trabajos.map((t) => (
                 <tr key={t.id} className={cn("cursor-pointer border-b last:border-0 hover:bg-muted/40", abierto === t.id && "bg-muted/50")} onClick={() => { setAbierto(t.id); setDetalle(null); setFiltro("interesantes"); }}>
-                  <td className="px-3 py-2"><div className="font-medium">{t.reel.autor ? `@${t.reel.autor}` : t.shortcode}</div><div className="text-xs text-muted-foreground">{t.shortcode}</div></td>
+                  <td className="px-3 py-2"><div className="font-medium">{t.reel.autor ? `@${t.reel.autor}` : t.shortcode}</div><div className="text-xs text-muted-foreground">{t.tipo === "cuenta" ? "Perfil: buscando sus reels más vistos" : t.shortcode}</div></td>
                   <td className="px-3 py-2">{t.reel.palabra_clave || "—"}{t.reel.palabra_origen === "la más repetida" && <span className="ml-1 text-xs text-muted-foreground">(la más repetida)</span>}</td>
                   <td className="px-3 py-2">
                     <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", ESTADO_TXT[t.estado].c)}>{ESTADO_TXT[t.estado].t}</span>

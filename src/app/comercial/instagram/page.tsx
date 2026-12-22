@@ -95,7 +95,7 @@ const valorCol = (l: LeadInstagram, k: Col, estado: string): string | number => 
   }
 };
 
-/** Cuentas de Instagram que comentaron una palabra en los reels de las marcas de automatizaciones (hoja «Leads_Instagram_Kelatos»). Solo lectura. */
+/** Cuentas de Instagram que comentaron una palabra en los reels de las marcas de automatizaciones (creados desde «Reels virales»). */
 export default function LeadsInstagramPage() {
   const [datos, setDatos] = useState<Respuesta | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -120,7 +120,7 @@ export default function LeadsInstagramPage() {
       .then((d) => { if (vivo) { setDatos(d); setEstados(d.estados || {}); setError(null); } })
       .catch((e) => { if (vivo) setError(e instanceof Error ? e.message : "No se pudo cargar"); });
     cargar();
-    const t = setInterval(cargar, 5 * 60 * 1000); // la hoja se sincroniza cada 30 min en el servidor; aquí solo se vuelve a leer lo ya sincronizado
+    const t = setInterval(cargar, 5 * 60 * 1000); // se vuelve a leer por si otro agente crea leads
     return () => { vivo = false; clearInterval(t); };
   }, []);
 
@@ -180,7 +180,7 @@ export default function LeadsInstagramPage() {
     <div className="space-y-4 p-4">
       <div>
         <h1 className="text-lg leading-tight font-semibold">Leads de Instagram</h1>
-        <p className="text-sm text-muted-foreground">Cuentas que han comentado una palabra en los reels de las marcas de automatizaciones. Sirve para saber qué contactos hay y por dónde escribirles.</p>
+        <p className="text-sm text-muted-foreground">Contactos que has pasado a lead desde «Reels virales». Aquí les haces el seguimiento: ya contactado, interesado, reunión…</p>
       </div>
 
       {error && <p className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
@@ -248,7 +248,7 @@ export default function LeadsInstagramPage() {
                     <td className="whitespace-nowrap px-3 py-2 text-xs">{l.fecha_comentario || "—"}</td>
                   </tr>
                 ))}
-                {!lista.length && <tr><td colSpan={10} className="px-3 py-8 text-center text-muted-foreground">No hay leads con esos filtros.</td></tr>}
+                {!lista.length && <tr><td colSpan={10} className="px-3 py-8 text-center text-muted-foreground">No hay leads con esos filtros. Los leads nuevos se crean desde «Reels virales» (botón «Crear lead»).</td></tr>}
               </tbody>
             </table>
           </div>
