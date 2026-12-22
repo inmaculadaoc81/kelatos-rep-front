@@ -185,9 +185,9 @@ export default function LeadsInstagramPage() {
                 </div>
               )}
               <div className="flex flex-wrap gap-2">
-                {abierto.perfil && <Button size="sm" render={<a href={abierto.perfil} target="_blank" rel="noreferrer" />}>Abrir perfil</Button>}
-                {abierto.comentario_url && <Button size="sm" variant="outline" render={<a href={abierto.comentario_url} target="_blank" rel="noreferrer" />}>Ver comentario</Button>}
-                {abierto.reel && <Button size="sm" variant="outline" render={<a href={abierto.reel} target="_blank" rel="noreferrer" />}>Ver reel</Button>}
+                {abierto.perfil && <Button size="sm" nativeButton={false} render={<a href={abierto.perfil} target="_blank" rel="noreferrer" />}>Abrir perfil</Button>}
+                {abierto.comentario_url && <Button size="sm" variant="outline" nativeButton={false} render={<a href={abierto.comentario_url} target="_blank" rel="noreferrer" />}>Ver comentario</Button>}
+                {abierto.reel && <Button size="sm" variant="outline" nativeButton={false} render={<a href={abierto.reel} target="_blank" rel="noreferrer" />}>Ver reel</Button>}
               </div>
             </>
           )}
