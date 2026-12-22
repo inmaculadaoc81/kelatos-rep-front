@@ -16,7 +16,7 @@ interface Trabajo {
 interface Trabajador { visto: string | null; conectado: boolean; ocupado: boolean; perfiles: Record<string, { hechos: number; max: number }> }
 interface Comentarista {
   id: number; usuario: string; nombre: string | null; comentario: string | null; n_comentarios: number; fecha: string | null; enlace_comentario: string | null; pidio_clave: boolean;
-  privada: boolean; tipo: string | null; pais: string | null; nota: number; interesante: boolean; motivo: string | null; lead_creado: boolean; info_estado: string | null;
+  privada: boolean; tipo: string | null; pais: string | null; nota: number; interesante: boolean; motivo: string | null; lead_creado: boolean; info_estado: string | null; info_error?: string | null;
   info: { personal?: boolean; aviso?: string; web?: string; email?: string; telefono?: string; whatsapp?: string; empresa?: string; razon_social?: string; cif?: string; direccion?: string; linkedin?: string; facebook?: string; bio?: string; nicho?: string };
 }
 
@@ -216,7 +216,7 @@ export default function ReelsViralesPage() {
                           )}
                           {c.info_estado === "pendiente" && <span className="text-muted-foreground">En cola…</span>}
                           {c.info_estado === "en_curso" && <span className="text-sky-600">Buscando…</span>}
-                          {c.info_estado === "error" && !tieneInfo && <span className="text-red-600">No se pudo (reintenta)</span>}
+                          {c.info_estado === "error" && !tieneInfo && <span className="text-red-600">{c.info_error || "No se pudo"} (puedes reintentar)</span>}
                         </td>
                         <td className="px-3 py-2">
                           <div className="flex flex-col items-end gap-1">
