@@ -48,8 +48,13 @@ export default function ReelsViralesPage() {
       const d = await apiComercial<{ trabajos: Trabajo[]; trabajador: Trabajador }>("ig/trabajos");
       setTrabajos(d.trabajos); setTrabajador(d.trabajador); setError(null);
       if (abierto) {
-        const x = await apiComercial<{ trabajo: Trabajo; comentaristas: Comentarista[] }>(`ig/trabajos/${abierto}`);
-        setDetalle(x);
+        try {
+          const x = await apiComercial<{ trabajo: Trabajo; comentaristas: Comentarista[] }>(`ig/trabajos/${abierto}`);
+          setDetalle(x);
+        } catch {
+          // el reel ya no existe (cerrado o borrado a los 7 días): se cierra el detalle sin molestar
+          setAbierto(null); setDetalle(null);
+        }
       }
     } catch (e) { setError(e instanceof Error ? e.message : "No se pudo cargar"); }
   }, [abierto]);
