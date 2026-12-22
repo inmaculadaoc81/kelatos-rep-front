@@ -7,6 +7,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { apiComercial } from "@/lib/comercial";
 import { cn } from "@/lib/utils";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { FichaContacto, type InfoContacto } from "../ficha-contacto";
 
 interface Trabajo {
   id: number; tipo?: string; url: string; shortcode: string; estado: "pendiente" | "en_curso" | "hecho" | "error" | "cancelado"; progreso: string | null; error: string | null;
@@ -17,7 +19,7 @@ interface Trabajador { visto: string | null; conectado: boolean; ocupado: boolea
 interface Comentarista {
   id: number; usuario: string; nombre: string | null; comentario: string | null; n_comentarios: number; fecha: string | null; enlace_comentario: string | null; pidio_clave: boolean;
   privada: boolean; tipo: string | null; pais: string | null; nota: number; interesante: boolean; motivo: string | null; lead_creado: boolean; info_estado: string | null; info_error?: string | null;
-  info: { emails?: { email: string; valido: boolean; tipo: string }[]; telefonos?: string[]; personas?: { nombre: string; cargo: string }[]; seguidores?: number; categoria?: string; personal?: boolean; aviso?: string; web?: string; email?: string; telefono?: string; whatsapp?: string; empresa?: string; razon_social?: string; cif?: string; direccion?: string; ciudad?: string; linkedin?: string; facebook?: string; bio?: string; nicho?: string };
+  info: InfoContacto;
 }
 
 const ESTADO_TXT: Record<string, { t: string; c: string }> = {
@@ -29,60 +31,6 @@ const ESTADO_TXT: Record<string, { t: string; c: string }> = {
 };
 const colorNota = (n: number) => (n >= 60 ? "bg-green-500/10 text-green-700 dark:text-green-400" : n >= 35 ? "bg-amber-500/10 text-amber-700 dark:text-amber-400" : "bg-slate-500/10 text-slate-600 dark:text-slate-300");
 const fechaCorta = (iso?: string | null) => (iso ? new Date(iso).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" }) : "");
-
-const urlWeb = (u: string) => (u.startsWith("http") ? u : `https://${u}`);
-const numWa = (w: string) => (w.match(/\d{7,}/)?.[0] ? `+${w.match(/\d{7,}/)![0]}` : w);
-const soloDigitos = (t: string) => t.replace(/\D/g, "");
-
-function Fila({ et, children }: { et: string; children: React.ReactNode }) {
-  return (
-    <div className="grid grid-cols-[4.5rem_1fr] gap-x-2">
-      <span className="text-muted-foreground">{et}</span>
-      <div className="min-w-0 break-words">{children}</div>
-    </div>
-  );
-}
-
-function FichaContacto({ i }: { i: Comentarista["info"] }) {
-  const emails = i.emails && i.emails.length ? i.emails : i.email ? [{ email: i.email, valido: false, tipo: "" }] : [];
-  const tels = [...(i.telefonos || []), ...(i.telefono ? [i.telefono] : [])].filter((t, k, a) => a.findIndex((x) => soloDigitos(x) === soloDigitos(t)) === k);
-  const waNum = i.whatsapp ? soloDigitos(numWa(i.whatsapp)) : "";
-  const tels2 = tels.filter((t) => soloDigitos(t) !== waNum && !(waNum && waNum.endsWith(soloDigitos(t))));
-  const redes = [i.linkedin && { t: "LinkedIn", u: i.linkedin }, i.facebook && { t: "Facebook", u: i.facebook }].filter(Boolean) as { t: string; u: string }[];
-  return (
-    <div className="space-y-1.5">
-      <div>
-        {(i.empresa || i.razon_social) && <div className="text-sm font-semibold">{i.empresa || i.razon_social}</div>}
-        {(i.categoria || i.nicho || i.seguidores) && <div className="text-muted-foreground">{[i.categoria || i.nicho, i.seguidores ? `${Number(i.seguidores).toLocaleString("es-ES")} seguidores` : ""].filter(Boolean).join(" · ")}</div>}
-        {i.razon_social && i.empresa && i.razon_social !== i.empresa && <div className="text-muted-foreground">{i.razon_social}{i.cif ? ` · CIF ${i.cif}` : ""}</div>}
-        {i.bio && <div className="mt-0.5 line-clamp-3 text-muted-foreground" title={i.bio}>{i.bio}</div>}
-      </div>
-      <div className="space-y-0.5 rounded-md border bg-muted/30 p-2">
-        {i.web && <Fila et="Web"><a className="text-blue-600 hover:underline dark:text-blue-400" href={urlWeb(i.web)} target="_blank" rel="noreferrer">{i.web.replace(/^https?:\/\//, "").replace(/\/$/, "")}</a></Fila>}
-        {emails.length > 0 && (
-          <Fila et={emails.length > 1 ? "Emails" : "Email"}>
-            {emails.slice(0, 5).map((e) => (
-              <div key={e.email} title={e.valido ? "El dominio recibe correo" : "No se pudo comprobar que el dominio reciba correo"}>
-                <span className={e.valido ? "text-green-600" : "text-amber-600"}>{e.valido ? "✓" : "?"}</span> <a className="hover:underline" href={`mailto:${e.email}`}>{e.email}</a>{e.tipo ? <span className="text-muted-foreground"> · {e.tipo}</span> : null}
-              </div>
-            ))}
-          </Fila>
-        )}
-        {tels2.length > 0 && <Fila et="Teléfono">{tels2.slice(0, 4).map((t) => <div key={t}><a className="hover:underline" href={`tel:${t.replace(/\s/g, "")}`}>{t}</a></div>)}</Fila>}
-        {i.whatsapp && <Fila et="WhatsApp"><a className="hover:underline" href={i.whatsapp.startsWith("http") ? i.whatsapp : `https://wa.me/${soloDigitos(i.whatsapp)}`} target="_blank" rel="noreferrer">{numWa(i.whatsapp)}</a></Fila>}
-        {redes.map((r) => <Fila key={r.t} et={r.t}><a className="hover:underline" href={urlWeb(r.u)} target="_blank" rel="noreferrer">{r.u.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a></Fila>)}
-        {(i.direccion || i.ciudad) && <Fila et="Lugar">{i.direccion || i.ciudad}</Fila>}
-        {!i.web && !emails.length && !tels2.length && !i.whatsapp && !redes.length && <span className="text-muted-foreground">Sin datos de contacto</span>}
-      </div>
-      {i.personas && i.personas.length > 0 && (
-        <div>
-          <div className="text-muted-foreground">Personas de contacto</div>
-          {i.personas.slice(0, 4).map((x) => <div key={x.nombre}>{x.nombre} <span className="text-muted-foreground">· {x.cargo}</span></div>)}
-        </div>
-      )}
-    </div>
-  );
-}
 
 export default function ReelsViralesPage() {
   const [enlaces, setEnlaces] = useState("");
@@ -97,6 +45,7 @@ export default function ReelsViralesPage() {
   const [detalle, setDetalle] = useState<{ trabajo: Trabajo; comentaristas: Comentarista[] } | null>(null);
   const [filtro, setFiltro] = useState<"interesantes" | "otros" | "todos">("interesantes");
   const [ocupado, setOcupado] = useState<number | null>(null);
+  const [fichaId, setFichaId] = useState<number | null>(null);
 
   const cargar = useCallback(async () => {
     try {
@@ -257,7 +206,7 @@ export default function ReelsViralesPage() {
                     const i = c.info || {};
                     const tieneInfo = !!(i.web || i.bio || (i.emails && i.emails.length) || i.email || i.telefono || i.whatsapp || i.empresa || i.cif || i.razon_social);
                     return (
-                      <tr key={c.id} className="border-b align-top last:border-0">
+                      <tr key={c.id} className="cursor-pointer border-b align-top last:border-0 hover:bg-muted/30" onClick={(e) => { if (!(e.target as HTMLElement).closest("a,button")) setFichaId(c.id); }}>
                         <td className="px-3 py-2"><span className={cn("inline-flex rounded-md px-2 py-0.5 text-xs font-medium tabular-nums", colorNota(c.nota))}>{c.nota}</span></td>
                         <td className="max-w-52 px-3 py-2">
                           <a className="font-medium hover:underline" href={`https://www.instagram.com/${c.usuario}/`} target="_blank" rel="noreferrer">@{c.usuario}</a>
@@ -276,6 +225,7 @@ export default function ReelsViralesPage() {
                         </td>
                         <td className="px-3 py-2">
                           <div className="flex flex-col items-end gap-1">
+                            <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setFichaId(c.id)}>Ver ficha</Button>
                             {!c.lead_creado && !tieneInfo && !i.personal && c.info_estado !== "pendiente" && c.info_estado !== "en_curso" && (
                               <Button size="sm" variant="outline" className="h-6 px-2 text-xs" disabled={ocupado === c.id} onClick={() => accion(`ig/contactos/${c.id}/enriquecer`, c.id, "Buscando información…")}>Buscar información</Button>
                             )}
@@ -292,6 +242,48 @@ export default function ReelsViralesPage() {
               </table>
             </div>
           )}
+          {(() => {
+            const c = (detalle?.comentaristas ?? []).find((x) => x.id === fichaId);
+            const i = c?.info || {};
+            const tieneInfo = !!(i.web || i.bio || (i.emails && i.emails.length) || i.email || i.telefono || i.whatsapp || i.empresa || i.cif || i.razon_social);
+            return (
+              <Dialog open={!!c} onOpenChange={(o) => { if (!o) setFichaId(null); }}>
+                <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+                  {c && (
+                    <>
+                      <DialogTitle className="flex items-center gap-2">
+                        <span className={cn("inline-flex rounded-md px-2 py-0.5 text-xs font-medium tabular-nums", colorNota(c.nota))}>{c.nota}</span>
+                        <a className="hover:underline" href={`https://www.instagram.com/${c.usuario}/`} target="_blank" rel="noreferrer">@{c.usuario}</a>
+                      </DialogTitle>
+                      <DialogDescription>{[c.nombre, c.tipo, c.pais].filter(Boolean).join(" · ") || "Contacto del reel"}</DialogDescription>
+                      <div className="space-y-1 rounded-md border p-3 text-sm">
+                        <div className="text-xs font-medium text-muted-foreground">Comentó{c.fecha ? ` · ${fechaCorta(c.fecha)}` : ""}{c.n_comentarios > 1 ? ` · ${c.n_comentarios} comentarios` : ""}</div>
+                        <div>{c.comentario || "—"}</div>
+                        {c.motivo && <div className="text-xs text-muted-foreground">Por qué: {c.motivo}</div>}
+                        {c.enlace_comentario && <a className="text-xs text-blue-600 hover:underline dark:text-blue-400" href={c.enlace_comentario} target="_blank" rel="noreferrer">Abrir el comentario</a>}
+                      </div>
+                      <div className="text-xs">
+                        <div className="mb-1 text-xs font-medium text-muted-foreground">Información del negocio</div>
+                        {i.personal && <p className="text-muted-foreground">{i.aviso || "Cuenta personal: no se guarda información."}</p>}
+                        {tieneInfo && <FichaContacto i={i} />}
+                        {c.info_estado === "pendiente" && <p className="text-muted-foreground">En cola…</p>}
+                        {c.info_estado === "en_curso" && <p className="text-sky-600">Buscando…</p>}
+                        {!tieneInfo && !i.personal && c.info_estado !== "pendiente" && c.info_estado !== "en_curso" && <p className="text-muted-foreground">Todavía no se ha buscado información de este contacto.</p>}
+                      </div>
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        {!c.lead_creado && !tieneInfo && !i.personal && c.info_estado !== "pendiente" && c.info_estado !== "en_curso" && (
+                          <Button size="sm" variant="outline" disabled={ocupado === c.id} onClick={() => accion(`ig/contactos/${c.id}/enriquecer`, c.id, "Buscando información…")}>Buscar información</Button>
+                        )}
+                        {c.lead_creado
+                          ? <a href="/comercial/instagram" className="rounded-full bg-green-500/10 px-3 py-1 text-xs font-medium text-green-700 hover:underline dark:text-green-400">Ya es lead · ver →</a>
+                          : <Button size="sm" disabled={ocupado === c.id} onClick={() => accion(`ig/contactos/${c.id}/lead`, c.id, "Lead creado: ya está en Leads de Instagram (con su seguimiento)")}>Crear lead</Button>}
+                      </div>
+                    </>
+                  )}
+                </DialogContent>
+              </Dialog>
+            );
+          })()}
           <p className="text-xs text-muted-foreground">Los comentarios se borran al pulsar «Cerrar» y, en cualquier caso, a los 7 días. Solo se conservan los contactos que pases a lead.</p>
         </div>
       )}

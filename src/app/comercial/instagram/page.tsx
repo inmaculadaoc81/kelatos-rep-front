@@ -6,6 +6,7 @@ import { ArrowDown2, Copy, SearchNormal1 } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { FichaContacto, type InfoContacto } from "../ficha-contacto";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { apiComercial } from "@/lib/comercial";
 import { cn } from "@/lib/utils";
@@ -33,6 +34,7 @@ interface LeadInstagram {
   oficio?: string;
   bio?: string;
   otros_emails?: string;
+  info?: InfoContacto | null;
   otros_telefonos?: string;
   pidio_palabra?: string;
   fecha_comentario?: string;
@@ -282,6 +284,7 @@ export default function LeadsInstagramPage() {
                 <Dato etiqueta="Nicho" valor={abierto.nicho} />
                 <Dato etiqueta="Oficio" valor={abierto.oficio} />
                 <Dato etiqueta="País" valor={abierto.pais} />
+                {!abierto.info && (<>
                 <Dato etiqueta="Email" valor={abierto.email} />
                 <Dato etiqueta="Teléfono" valor={abierto.telefono} />
                 <Dato etiqueta="WhatsApp" valor={abierto.whatsapp} />
@@ -289,13 +292,15 @@ export default function LeadsInstagramPage() {
                 <Dato etiqueta="Dirección" valor={abierto.direccion} />
                 <Dato etiqueta="Otros emails" valor={abierto.otros_emails} />
                 <Dato etiqueta="Otros teléfonos" valor={abierto.otros_telefonos} />
+                </>)}
                 <Dato etiqueta="Seguidores" valor={abierto.seguidores ? fmtMiles(numSeguidores(abierto.seguidores)) : undefined} />
                 <Dato etiqueta="Cómo contactar" valor={abierto.contactar} />
                 <Dato etiqueta="Comentó" valor={abierto.comentario} />
                 <Dato etiqueta="Fecha del comentario" valor={abierto.fecha_comentario} />
                 <Dato etiqueta="Reel de" valor={abierto.creador ? `@${abierto.creador}` : undefined} />
               </dl>
-              {abierto.bio && <p className="rounded-md bg-muted/40 p-2 text-sm"><span className="text-xs text-muted-foreground">Bio: </span>{abierto.bio}</p>}
+              {abierto.info && <FichaContacto i={abierto.info} />}
+              {abierto.bio && !abierto.info && <p className="rounded-md bg-muted/40 p-2 text-sm"><span className="text-xs text-muted-foreground">Bio: </span>{abierto.bio}</p>}
               <div className="space-y-2 rounded-md border p-3">
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-medium text-muted-foreground">Estado del seguimiento</p>
