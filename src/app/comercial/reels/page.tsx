@@ -148,7 +148,7 @@ export default function ReelsViralesPage() {
             </thead>
             <tbody>
               {trabajos.map((t) => (
-                <tr key={t.id} className={cn("cursor-pointer border-b last:border-0 hover:bg-muted/40", abierto === t.id && "bg-muted/50")} onClick={() => { setAbierto(t.id); setDetalle(null); setFiltro("interesantes"); }}>
+                <tr key={t.id} className={cn("border-b last:border-0", t.tipo === "cuenta" ? "" : "cursor-pointer hover:bg-muted/40", abierto === t.id && "bg-muted/50")} onClick={() => { if (t.tipo === "cuenta") return; setAbierto(t.id); setDetalle(null); setFiltro("interesantes"); }}>
                   <td className="px-3 py-2"><div className="font-medium">{t.reel.autor ? `@${t.reel.autor}` : t.shortcode}</div><div className="text-xs text-muted-foreground">{t.tipo === "cuenta" ? "Perfil: buscando sus reels más vistos" : t.shortcode}</div></td>
                   <td className="px-3 py-2">{t.reel.palabra_clave || "—"}{t.reel.palabra_origen === "la más repetida" && <span className="ml-1 text-xs text-muted-foreground">(la más repetida)</span>}</td>
                   <td className="px-3 py-2">
