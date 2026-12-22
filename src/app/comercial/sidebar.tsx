@@ -18,6 +18,7 @@ const ESTADISTICAS: ItemNavegacionBase = { label: "Estadísticas", href: "/comer
 const REUNIONES: ItemNavegacionBase = { label: "Reuniones Cal.com", href: "/comercial/reuniones", icon: Calendar, exacto: true };
 const REUNIONES_CONTACTOS: ItemNavegacionBase = { label: "Reuniones de contactos", href: "/comercial/reuniones-contactos", icon: Profile2User };
 const INSTAGRAM: ItemNavegacionBase = { label: "Leads de Instagram", href: "/comercial/instagram", icon: Message };
+const REELS: ItemNavegacionBase = { label: "Reels virales", href: "/comercial/reels", icon: Message };
 const CORREO: ItemNavegacionBase = { label: "Correo", href: "/comercial/correo", icon: Sms };
 const GUION: ItemNavegacionBase = { label: "Mi guion de llamada", href: "/comercial/guion", icon: DocumentText };
 const RECURSOS: ItemNavegacionBase = { label: "Mis recursos", href: "/comercial/recursos", icon: Global };
@@ -54,6 +55,7 @@ export function ComercialSidebar({ session, admin }: { session: Session | null; 
               <ItemDirecto item={HOY} pathname={pathname} />
               <ItemDirecto item={CONTACTOS} pathname={pathname} />
               <ItemDirecto item={INSTAGRAM} pathname={pathname} />
+              <ItemDirecto item={REELS} pathname={pathname} />
               <ItemDirecto item={HISTORIAL} pathname={pathname} />
               <ItemDirecto item={REUNIONES} pathname={pathname} />
               <ItemDirecto item={REUNIONES_CONTACTOS} pathname={pathname} />
