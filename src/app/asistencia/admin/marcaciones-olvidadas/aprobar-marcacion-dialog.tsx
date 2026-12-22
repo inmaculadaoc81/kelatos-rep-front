@@ -104,7 +104,8 @@ export function AprobarMarcacionDialog({
       onAprobado();
       onClose();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Error desconocido");
+      // El servidor explica el motivo con detalle (fichaje solapado, fichaje abierto…): se deja más tiempo en pantalla para poder leerlo.
+      toast.error(e instanceof Error ? e.message : "Error desconocido", { duration: 25000, closeButton: true, className: "max-w-xl" });
     } finally {
       setGuardando(false);
     }
