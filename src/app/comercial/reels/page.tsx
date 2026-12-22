@@ -17,7 +17,7 @@ interface Trabajador { visto: string | null; conectado: boolean; ocupado: boolea
 interface Comentarista {
   id: number; usuario: string; nombre: string | null; comentario: string | null; n_comentarios: number; fecha: string | null; enlace_comentario: string | null; pidio_clave: boolean;
   privada: boolean; tipo: string | null; pais: string | null; nota: number; interesante: boolean; motivo: string | null; lead_creado: boolean; info_estado: string | null; info_error?: string | null;
-  info: { personal?: boolean; aviso?: string; web?: string; email?: string; telefono?: string; whatsapp?: string; empresa?: string; razon_social?: string; cif?: string; direccion?: string; linkedin?: string; facebook?: string; bio?: string; nicho?: string };
+  info: { seguidores?: number; categoria?: string; personal?: boolean; aviso?: string; web?: string; email?: string; telefono?: string; whatsapp?: string; empresa?: string; razon_social?: string; cif?: string; direccion?: string; linkedin?: string; facebook?: string; bio?: string; nicho?: string };
 }
 
 const ESTADO_TXT: Record<string, { t: string; c: string }> = {
@@ -34,6 +34,7 @@ export default function ReelsViralesPage() {
   const [enlaces, setEnlaces] = useState("");
   const [limite, setLimite] = useState(400);
   const [nReels, setNReels] = useState(5);
+  const [autoInfo, setAutoInfo] = useState(40);
   const [enviando, setEnviando] = useState(false);
   const [trabajos, setTrabajos] = useState<Trabajo[] | null>(null);
   const [trabajador, setTrabajador] = useState<Trabajador | null>(null);
@@ -71,7 +72,7 @@ export default function ReelsViralesPage() {
     if (!urls.length) return toast.error("Pega al menos un enlace de reel");
     setEnviando(true);
     try {
-      const d = await apiComercial<{ creados: number[]; omitidos: { url: string; motivo: string }[] }>("ig/trabajos", { metodo: "POST", cuerpo: { urls, limite, reels: nReels } });
+      const d = await apiComercial<{ creados: number[]; omitidos: { url: string; motivo: string }[] }>("ig/trabajos", { metodo: "POST", cuerpo: { urls, limite, reels: nReels, auto_info: autoInfo } });
       if (d.creados.length) toast.success(`${d.creados.length} reel(s) en cola`);
       d.omitidos.forEach((o) => toast.error(`${o.motivo}: ${o.url.slice(0, 50)}`));
       if (d.creados.length) setEnlaces("");
@@ -125,6 +126,12 @@ export default function ReelsViralesPage() {
               {[1, 3, 5, 8, 10].map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
           </label>
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            Buscar datos de la empresa de los mejores
+            <select className="h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground" value={autoInfo} onChange={(e) => setAutoInfo(Number(e.target.value))}>
+              {[0, 20, 40, 80, 150].map((n) => <option key={n} value={n}>{n === 0 ? "No" : n}</option>)}
+            </select>
+          </label>
           <Button size="sm" onClick={lanzar} disabled={enviando}>{enviando ? "Enviando…" : "Extraer comentarios"}</Button>
           <span className={cn("ml-auto rounded-full px-2.5 py-0.5 text-xs font-medium", trabajador?.conectado ? "bg-green-500/10 text-green-700 dark:text-green-400" : "bg-amber-500/10 text-amber-700 dark:text-amber-400")}>
             {trabajador ? (trabajador.conectado ? (trabajador.ocupado ? "PC de la oficina: trabajando" : "PC de la oficina: conectado") : "PC de la oficina: sin conexión (los trabajos esperan en cola)") : "…"}
@@ -174,6 +181,10 @@ export default function ReelsViralesPage() {
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base font-semibold">Comentaristas{detalle?.trabajo.reel.autor ? ` del reel de @${detalle.trabajo.reel.autor}` : ""}</h2>
+            <Button size="sm" variant="outline" className="ml-auto h-7 text-xs" onClick={async () => {
+              try { const d = await apiComercial<{ en_cola: number }>(`ig/trabajos/${abierto}/enriquecer-todos`, { metodo: "POST", cuerpo: { max: 40 } }); toast.success(d.en_cola ? `Buscando datos de ${d.en_cola} contactos` : "No hay más interesantes sin datos"); await cargar(); }
+              catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo"); }
+            }}>Buscar datos de los interesantes (hasta 40)</Button>
             {(["interesantes", "otros", "todos"] as const).map((f) => (
               <Button key={f} size="sm" variant={filtro === f ? "default" : "outline"} className="h-7 text-xs" onClick={() => setFiltro(f)}>
                 {f === "interesantes" ? `Interesantes (${nInt})` : f === "otros" ? `No interesantes (${(detalle?.comentaristas.length ?? 0) - nInt})` : "Todos"}
@@ -190,7 +201,7 @@ export default function ReelsViralesPage() {
                 <tbody>
                   {lista.map((c) => {
                     const i = c.info || {};
-                    const tieneInfo = !!(i.web || i.email || i.telefono || i.whatsapp || i.empresa || i.cif || i.razon_social);
+                    const tieneInfo = !!(i.web || i.bio || i.email || i.telefono || i.whatsapp || i.empresa || i.cif || i.razon_social);
                     return (
                       <tr key={c.id} className="border-b align-top last:border-0">
                         <td className="px-3 py-2"><span className={cn("inline-flex rounded-md px-2 py-0.5 text-xs font-medium tabular-nums", colorNota(c.nota))}>{c.nota}</span></td>
@@ -207,6 +218,8 @@ export default function ReelsViralesPage() {
                           {tieneInfo && (
                             <div className="space-y-0.5">
                               {(i.empresa || i.razon_social) && <div className="font-medium">{i.empresa || i.razon_social}</div>}
+                              {(i.categoria || i.nicho || i.seguidores) && <div className="text-muted-foreground">{[i.categoria || i.nicho, i.seguidores ? `${Number(i.seguidores).toLocaleString("es-ES")} seg.` : ""].filter(Boolean).join(" · ")}</div>}
+                              {i.bio && <div className="line-clamp-2 text-muted-foreground" title={i.bio}>{i.bio}</div>}
                               {i.web && <div className="truncate"><a className="hover:underline" href={i.web.startsWith("http") ? i.web : `https://${i.web}`} target="_blank" rel="noreferrer">{i.web}</a></div>}
                               {i.email && <div className="truncate">{i.email}</div>}
                               {(i.telefono || i.whatsapp) && <div>{i.telefono}{i.whatsapp ? ` · WA ${i.whatsapp}` : ""}</div>}
