@@ -17,7 +17,7 @@ interface Trabajador { visto: string | null; conectado: boolean; ocupado: boolea
 interface Comentarista {
   id: number; usuario: string; nombre: string | null; comentario: string | null; n_comentarios: number; fecha: string | null; enlace_comentario: string | null; pidio_clave: boolean;
   privada: boolean; tipo: string | null; pais: string | null; nota: number; interesante: boolean; motivo: string | null; lead_creado: boolean; info_estado: string | null; info_error?: string | null;
-  info: { seguidores?: number; categoria?: string; personal?: boolean; aviso?: string; web?: string; email?: string; telefono?: string; whatsapp?: string; empresa?: string; razon_social?: string; cif?: string; direccion?: string; linkedin?: string; facebook?: string; bio?: string; nicho?: string };
+  info: { emails?: { email: string; valido: boolean; tipo: string }[]; telefonos?: string[]; personas?: { nombre: string; cargo: string }[]; seguidores?: number; categoria?: string; personal?: boolean; aviso?: string; web?: string; email?: string; telefono?: string; whatsapp?: string; empresa?: string; razon_social?: string; cif?: string; direccion?: string; linkedin?: string; facebook?: string; bio?: string; nicho?: string };
 }
 
 const ESTADO_TXT: Record<string, { t: string; c: string }> = {
@@ -201,7 +201,7 @@ export default function ReelsViralesPage() {
                 <tbody>
                   {lista.map((c) => {
                     const i = c.info || {};
-                    const tieneInfo = !!(i.web || i.bio || i.email || i.telefono || i.whatsapp || i.empresa || i.cif || i.razon_social);
+                    const tieneInfo = !!(i.web || i.bio || (i.emails && i.emails.length) || i.email || i.telefono || i.whatsapp || i.empresa || i.cif || i.razon_social);
                     return (
                       <tr key={c.id} className="border-b align-top last:border-0">
                         <td className="px-3 py-2"><span className={cn("inline-flex rounded-md px-2 py-0.5 text-xs font-medium tabular-nums", colorNota(c.nota))}>{c.nota}</span></td>
@@ -221,8 +221,12 @@ export default function ReelsViralesPage() {
                               {(i.categoria || i.nicho || i.seguidores) && <div className="text-muted-foreground">{[i.categoria || i.nicho, i.seguidores ? `${Number(i.seguidores).toLocaleString("es-ES")} seg.` : ""].filter(Boolean).join(" · ")}</div>}
                               {i.bio && <div className="line-clamp-2 text-muted-foreground" title={i.bio}>{i.bio}</div>}
                               {i.web && <div className="truncate"><a className="hover:underline" href={i.web.startsWith("http") ? i.web : `https://${i.web}`} target="_blank" rel="noreferrer">{i.web}</a></div>}
-                              {i.email && <div className="truncate">{i.email}</div>}
-                              {(i.telefono || i.whatsapp) && <div>{i.telefono}{i.whatsapp ? ` · WA ${i.whatsapp}` : ""}</div>}
+                              {i.emails && i.emails.length > 0
+                                ? i.emails.slice(0, 4).map((e) => <div key={e.email} className="truncate" title={e.valido ? "El dominio recibe correo" : "No se pudo comprobar que el dominio reciba correo"}><span className={e.valido ? "text-green-600" : "text-amber-600"}>{e.valido ? "✓" : "?"}</span> {e.email} <span className="text-muted-foreground">({e.tipo})</span></div>)
+                                : i.email && <div className="truncate">{i.email}</div>}
+                              {(i.telefonos && i.telefonos.length > 0) ? <div>{i.telefonos.slice(0, 3).join(" · ")}{i.whatsapp ? ` · WA ${i.whatsapp}` : ""}</div>
+                                : (i.telefono || i.whatsapp) && <div>{i.telefono}{i.whatsapp ? ` · WA ${i.whatsapp}` : ""}</div>}
+                              {i.personas && i.personas.length > 0 && <div className="text-muted-foreground">{i.personas.slice(0, 3).map((x) => `${x.nombre} (${x.cargo})`).join(" · ")}</div>}
                               {i.cif && <div className="text-muted-foreground">CIF {i.cif}</div>}
                               {i.direccion && <div className="truncate text-muted-foreground" title={i.direccion}>{i.direccion}</div>}
                             </div>
