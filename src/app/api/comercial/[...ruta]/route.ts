@@ -29,6 +29,7 @@ const REGLAS: Regla[] = [
   { metodo: "GET", patron: /^reservas$/, admin: false },
   { metodo: "GET", patron: /^guion$/, admin: false },
   { metodo: "GET", patron: /^leads-instagram$/, admin: false },
+  { metodo: "POST", patron: /^leads-instagram\/estado$/, admin: false },
   // ventas y comisión, seguimiento, correos desde la ficha, «no volver a llamar», avisos y objetivos
   { metodo: "GET", patron: /^ventas$/, admin: false },
   { metodo: "POST", patron: /^ventas$/, admin: false },

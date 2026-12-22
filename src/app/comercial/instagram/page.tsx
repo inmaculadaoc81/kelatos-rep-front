@@ -38,7 +38,22 @@ interface LeadInstagram {
   fecha_comentario?: string;
   perfil?: string;
 }
-interface Respuesta { ok: boolean; origen: string | null; importado: string | null; actualizado_en: string | null; leads: LeadInstagram[] }
+interface EntradaEstado { estado: string; nota?: string; por?: string; en?: string; historial?: { estado: string; nota?: string; por?: string; en?: string }[] }
+interface Respuesta { ok: boolean; origen: string | null; importado: string | null; actualizado_en: string | null; leads: LeadInstagram[]; estados: Record<string, EntradaEstado> }
+
+const ESTADOS_IG: { k: string; t: string; color: string }[] = [
+  { k: "pendiente", t: "Pendiente", color: "bg-slate-500/10 text-slate-600 dark:text-slate-300" },
+  { k: "contactado", t: "Ya contactado", color: "bg-sky-500/10 text-sky-700 dark:text-sky-400" },
+  { k: "no_contesta", t: "No contesta", color: "bg-amber-500/10 text-amber-700 dark:text-amber-400" },
+  { k: "volver_a_llamar", t: "Volver a contactar", color: "bg-orange-500/10 text-orange-700 dark:text-orange-400" },
+  { k: "interesado", t: "Interesado", color: "bg-green-500/10 text-green-700 dark:text-green-400" },
+  { k: "reunion", t: "Reunión agendada", color: "bg-violet-500/10 text-violet-700 dark:text-violet-400" },
+  { k: "ganado", t: "Venta cerrada", color: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" },
+  { k: "no_interesa", t: "No le interesa", color: "bg-red-500/10 text-red-700 dark:text-red-400" },
+  { k: "perdido", t: "Perdido", color: "bg-red-500/10 text-red-700 dark:text-red-400" },
+];
+const infoEstado = (k?: string) => ESTADOS_IG.find((e) => e.k === (k || "pendiente")) ?? ESTADOS_IG[0];
+const fechaCorta = (iso?: string) => (iso ? new Date(iso).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
 
 const colorNota = (n: number) => (n >= 60 ? "bg-green-500/10 text-green-700 dark:text-green-400" : n >= 30 ? "bg-amber-500/10 text-amber-700 dark:text-amber-400" : "bg-slate-500/10 text-slate-600 dark:text-slate-300");
 
@@ -60,13 +75,14 @@ function fechaOrden(f?: string): number {
 const numSeguidores = (s?: string) => parseInt((s || "").replace(/\./g, "").replace(/,.*$/, ""), 10) || 0;
 const fmtMiles = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 
-type Col = "nota" | "cuenta" | "tipo" | "pais" | "contacto" | "comento" | "reel" | "seguidores" | "fecha";
+type Col = "nota" | "estado" | "cuenta" | "tipo" | "pais" | "contacto" | "comento" | "reel" | "seguidores" | "fecha";
 const COLUMNAS: { k: Col; t: string }[] = [
-  { k: "nota", t: "Nota" }, { k: "cuenta", t: "Cuenta" }, { k: "tipo", t: "Tipo / nicho" }, { k: "pais", t: "País" },
+  { k: "nota", t: "Nota" }, { k: "cuenta", t: "Cuenta" }, { k: "estado", t: "Estado" }, { k: "tipo", t: "Tipo / nicho" }, { k: "pais", t: "País" },
   { k: "contacto", t: "Contacto" }, { k: "comento", t: "Comentó" }, { k: "reel", t: "Reel" }, { k: "seguidores", t: "Seguidores" }, { k: "fecha", t: "Fecha" },
 ];
-const valorCol = (l: LeadInstagram, k: Col): string | number => {
+const valorCol = (l: LeadInstagram, k: Col, estado: string): string | number => {
   switch (k) {
+    case "estado": return ESTADOS_IG.findIndex((e) => e.k === estado);
     case "nota": return l.nota;
     case "cuenta": return (l.nombre || l.usuario).toLowerCase();
     case "tipo": return (l.tipo || "").toLowerCase();
@@ -89,6 +105,10 @@ export default function LeadsInstagramPage() {
   const [tipo, setTipo] = useState("");
   const [soloContacto, setSoloContacto] = useState(false);
   const [soloPalabra, setSoloPalabra] = useState(false);
+  const [filtroEstado, setFiltroEstado] = useState("");
+  const [estados, setEstados] = useState<Record<string, EntradaEstado>>({});
+  const [nota, setNota] = useState("");
+  const [guardando, setGuardando] = useState(false);
   const [orden, setOrden] = useState<{ col: Col; asc: boolean }>({ col: "nota", asc: false });
   const [porPagina, setPorPagina] = useState(25);
   const [pagina, setPagina] = useState(1);
@@ -97,13 +117,14 @@ export default function LeadsInstagramPage() {
   useEffect(() => {
     let vivo = true;
     const cargar = () => apiComercial<Respuesta>("leads-instagram")
-      .then((d) => { if (vivo) { setDatos(d); setError(null); } })
+      .then((d) => { if (vivo) { setDatos(d); setEstados(d.estados || {}); setError(null); } })
       .catch((e) => { if (vivo) setError(e instanceof Error ? e.message : "No se pudo cargar"); });
     cargar();
     const t = setInterval(cargar, 5 * 60 * 1000); // la hoja se sincroniza cada 30 min en el servidor; aquí solo se vuelve a leer lo ya sincronizado
     return () => { vivo = false; clearInterval(t); };
   }, []);
 
+  const estadoDe = (l: LeadInstagram) => estados[l.usuario]?.estado || "pendiente";
   const unicos = (f: (l: LeadInstagram) => string | undefined) => [...new Set((datos?.leads ?? []).map(f).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b, "es"));
   const creadores = useMemo(() => unicos((l) => l.creador), [datos]); // eslint-disable-line react-hooks/exhaustive-deps
   const paises = useMemo(() => unicos((l) => l.pais), [datos]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -115,6 +136,7 @@ export default function LeadsInstagramPage() {
       if (creador && l.creador !== creador) return false;
       if (pais && l.pais !== pais) return false;
       if (tipo && l.tipo !== tipo) return false;
+      if (filtroEstado && estadoDe(l) !== filtroEstado) return false;
       if (soloContacto && !(l.email || l.telefono || l.whatsapp)) return false;
       if (soloPalabra && l.pidio_palabra !== "sí") return false;
       if (!q) return true;
@@ -122,17 +144,31 @@ export default function LeadsInstagramPage() {
     });
     const dir = orden.asc ? 1 : -1;
     return f.sort((a, b) => {
-      const x = valorCol(a, orden.col), y = valorCol(b, orden.col);
+      const x = valorCol(a, orden.col, estadoDe(a)), y = valorCol(b, orden.col, estadoDe(b));
       const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "es");
       return c * dir || a.n - b.n;
     });
-  }, [datos, buscar, creador, pais, tipo, soloContacto, soloPalabra, orden]);
+  }, [datos, estados, buscar, creador, pais, tipo, filtroEstado, soloContacto, soloPalabra, orden]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { setPagina(1); }, [buscar, creador, pais, tipo, soloContacto, soloPalabra, orden, porPagina]);
+  useEffect(() => { setPagina(1); }, [buscar, creador, pais, tipo, filtroEstado, soloContacto, soloPalabra, orden, porPagina]);
   const totalPaginas = Math.max(1, Math.ceil(filtrados.length / porPagina));
   const paginaActual = Math.min(pagina, totalPaginas);
   const lista = filtrados.slice((paginaActual - 1) * porPagina, paginaActual * porPagina);
   const ordenarPor = (col: Col) => setOrden((o) => (o.col === col ? { col, asc: !o.asc } : { col, asc: col !== "nota" && col !== "seguidores" && col !== "fecha" }));
+
+  async function guardarEstado(l: LeadInstagram, estado: string, notaTexto = "") {
+    setGuardando(true);
+    try {
+      const d = await apiComercial<{ estado: EntradaEstado }>("leads-instagram/estado", { metodo: "POST", cuerpo: { cuenta: l.usuario, estado, nota: notaTexto } });
+      setEstados((e) => ({ ...e, [l.usuario]: d.estado }));
+      setNota("");
+      toast.success(`${l.usuario}: ${infoEstado(estado).t}`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "No se pudo guardar");
+    } finally {
+      setGuardando(false);
+    }
+  }
 
   async function copiar(texto: string) {
     try { await navigator.clipboard.writeText(texto); toast.success("Copiado"); } catch { toast.error("No se pudo copiar"); }
@@ -157,6 +193,10 @@ export default function LeadsInstagramPage() {
               <SearchNormal1 className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input className="pl-8" placeholder="Buscar por usuario, nombre, país…" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
             </div>
+            <select className="h-9 rounded-md border border-input bg-background px-2 text-sm" value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)} aria-label="Estado">
+              <option value="">Todos los estados</option>
+              {ESTADOS_IG.map((x) => <option key={x.k} value={x.k}>{x.t}</option>)}
+            </select>
             <select className="h-9 rounded-md border border-input bg-background px-2 text-sm" value={creador} onChange={(e) => setCreador(e.target.value)} aria-label="Reel">
               <option value="">Todos los reels</option>
               {creadores.map((c) => <option key={c} value={c}>@{c}</option>)}
@@ -193,6 +233,12 @@ export default function LeadsInstagramPage() {
                   <tr key={l.usuario} className="cursor-pointer border-b last:border-0 hover:bg-muted/40" onClick={() => setAbierto(l)}>
                     <td className="px-3 py-2"><span className={cn("inline-flex rounded-md px-2 py-0.5 text-xs font-medium tabular-nums", colorNota(l.nota))}>{l.nota}</span></td>
                     <td className="max-w-56 px-3 py-2"><div className="truncate font-medium" title={l.nombre}>{l.nombre}</div><div className="text-xs text-muted-foreground">{l.usuario}</div></td>
+                    <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center gap-1.5">
+                        <span className={cn("inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", infoEstado(estadoDe(l)).color)} title={estados[l.usuario]?.por ? `${estados[l.usuario]?.por} · ${fechaCorta(estados[l.usuario]?.en)}` : undefined}>{infoEstado(estadoDe(l)).t}</span>
+                        {estadoDe(l) === "pendiente" && <Button size="sm" variant="outline" className="h-6 px-2 text-xs" disabled={guardando} onClick={() => guardarEstado(l, "contactado")}>Ya contactado</Button>}
+                      </div>
+                    </td>
                     <td className="max-w-44 px-3 py-2"><div className="truncate">{l.tipo || "—"}</div><div className="truncate text-xs text-muted-foreground">{l.nicho || ""}</div></td>
                     <td className="whitespace-nowrap px-3 py-2">{l.pais || "—"}</td>
                     <td className="max-w-52 px-3 py-2"><div className="truncate">{l.email || "—"}</div><div className="text-xs text-muted-foreground">{l.telefono || ""}</div></td>
@@ -202,7 +248,7 @@ export default function LeadsInstagramPage() {
                     <td className="whitespace-nowrap px-3 py-2 text-xs">{l.fecha_comentario || "—"}</td>
                   </tr>
                 ))}
-                {!lista.length && <tr><td colSpan={9} className="px-3 py-8 text-center text-muted-foreground">No hay leads con esos filtros.</td></tr>}
+                {!lista.length && <tr><td colSpan={10} className="px-3 py-8 text-center text-muted-foreground">No hay leads con esos filtros.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -250,6 +296,25 @@ export default function LeadsInstagramPage() {
                 <Dato etiqueta="Reel de" valor={abierto.creador ? `@${abierto.creador}` : undefined} />
               </dl>
               {abierto.bio && <p className="rounded-md bg-muted/40 p-2 text-sm"><span className="text-xs text-muted-foreground">Bio: </span>{abierto.bio}</p>}
+              <div className="space-y-2 rounded-md border p-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-medium text-muted-foreground">Estado del seguimiento</p>
+                  <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", infoEstado(estadoDe(abierto)).color)}>{infoEstado(estadoDe(abierto)).t}</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {ESTADOS_IG.map((x) => (
+                    <Button key={x.k} size="sm" variant={estadoDe(abierto) === x.k ? "default" : "outline"} className="h-7 px-2 text-xs" disabled={guardando} onClick={() => guardarEstado(abierto, x.k, nota)}>{x.t}</Button>
+                  ))}
+                </div>
+                <textarea className="min-h-16 w-full rounded-md border border-input bg-background p-2 text-sm" placeholder="Nota opcional (se guarda al pulsar un estado)" maxLength={500} value={nota} onChange={(e) => setNota(e.target.value)} />
+                {estados[abierto.usuario]?.historial?.length ? (
+                  <ul className="space-y-1 text-xs text-muted-foreground">
+                    {estados[abierto.usuario]!.historial!.slice(0, 5).map((h, i) => (
+                      <li key={i}><span className="font-medium text-foreground">{infoEstado(h.estado).t}</span> · {h.por} · {fechaCorta(h.en)}{h.nota ? ` — ${h.nota}` : ""}</li>
+                    ))}
+                  </ul>
+                ) : <p className="text-xs text-muted-foreground">Todavía sin seguimiento. Lo que marques lo ven todos los agentes.</p>}
+              </div>
               {abierto.mensaje && (
                 <div className="space-y-1.5">
                   <p className="text-xs font-medium text-muted-foreground">Mensaje sugerido</p>
