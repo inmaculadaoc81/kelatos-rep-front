@@ -15,7 +15,7 @@ interface Trabajo {
   reel: { autor?: string; palabra_clave?: string; palabra_origen?: string; comentarios_reel?: number; leidos?: number };
   creado_por: string; creado_en: string; comentaristas: number; interesantes: number; limite: number;
 }
-interface Trabajador { visto: string | null; conectado: boolean; ocupado: boolean; perfiles: Record<string, { hechos: number; max: number }> }
+interface Trabajador { visto: string | null; conectado: boolean; ocupado: boolean; pausado?: boolean; perfiles: Record<string, { hechos: number; max: number }> }
 interface Comentarista {
   id: number; usuario: string; nombre: string | null; comentario: string | null; n_comentarios: number; fecha: string | null; enlace_comentario: string | null; pidio_clave: boolean;
   privada: boolean; tipo: string | null; pais: string | null; nota: number; interesante: boolean; motivo: string | null; lead_creado: boolean; descartado?: boolean; info_estado: string | null; info_error?: string | null;
@@ -154,8 +154,17 @@ export default function ReelsViralesPage() {
             </select>
           </label>
           <Button size="sm" onClick={lanzar} disabled={enviando}>{enviando ? "Enviando…" : "Extraer comentarios"}</Button>
-          <span className={cn("ml-auto rounded-full px-2.5 py-0.5 text-xs font-medium", trabajador?.conectado ? "bg-green-500/10 text-green-700 dark:text-green-400" : "bg-amber-500/10 text-amber-700 dark:text-amber-400")}>
-            {trabajador ? (trabajador.conectado ? (trabajador.ocupado ? "PC de la oficina: trabajando" : "PC de la oficina: conectado") : "PC de la oficina: sin conexión (los trabajos esperan en cola)") : "…"}
+          <Button size="sm" variant={trabajador?.pausado ? "default" : "outline"} className="ml-auto" disabled={!trabajador} onClick={async () => {
+            try { await apiComercial("ig/pausa", { metodo: "POST", cuerpo: { pausado: !trabajador?.pausado } }); toast.success(trabajador?.pausado ? "Reanudado" : "En pausa: no coge más trabajos (el actual termina)"); await cargar(); }
+            catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo"); }
+          }}>{trabajador?.pausado ? "Reanudar" : "Pausar"}</Button>
+          <Button size="sm" variant="outline" onClick={async () => {
+            if (!window.confirm("¿Quitar de la cola todas las búsquedas de información que aún no han empezado?")) return;
+            try { const d = await apiComercial<{ cancelados: number }>("ig/cola/vaciar-info", { metodo: "POST", cuerpo: {} }); toast.success(`${d.cancelados} quitadas de la cola`); await cargar(); }
+            catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo"); }
+          }}>Vaciar cola de información</Button>
+          <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-medium", trabajador?.conectado ? "bg-green-500/10 text-green-700 dark:text-green-400" : "bg-amber-500/10 text-amber-700 dark:text-amber-400")}>
+            {trabajador ? (trabajador.pausado ? "PC de la oficina: EN PAUSA" : trabajador.conectado ? (trabajador.ocupado ? "PC de la oficina: trabajando" : "PC de la oficina: conectado") : "PC de la oficina: sin conexión (los trabajos esperan en cola)") : "…"}
           </span>
         </div>
         {restantes !== null && trabajador && Object.keys(trabajador.perfiles).length > 0 && (

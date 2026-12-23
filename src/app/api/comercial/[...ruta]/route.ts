@@ -36,6 +36,7 @@ const REGLAS: Regla[] = [
   { metodo: "POST", patron: /^ig\/trabajos\/\d+\/(cerrar|cancelar|enriquecer-todos)$/, admin: false },
   { metodo: "POST", patron: /^ig\/contactos\/\d+\/(enriquecer|lead|descartar|dato|dato-quitar)$/, admin: false },
   { metodo: "POST", patron: /^ig\/leads\/(dato|dato-quitar)$/, admin: false },
+  { metodo: "POST", patron: /^ig\/(pausa|cola\/vaciar-info)$/, admin: false },
   // Scrapping de Google Maps
   { metodo: "GET", patron: /^maps\/busquedas$/, admin: false },
   { metodo: "POST", patron: /^maps\/busquedas$/, admin: false },
