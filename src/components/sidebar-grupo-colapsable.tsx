@@ -142,3 +142,83 @@ export function GrupoColapsable({
     </Collapsible>
   );
 }
+
+
+export interface SubGrupoNavegacion {
+  titulo: string;
+  icon: React.ElementType;
+  items: ItemNavegacionBase[];
+}
+
+/**
+ * Desplegable con desplegables dentro (p. ej. Comercial → «Scrapping» → «Instagram» / «Google Maps»).
+ * Se abre solo si la página actual cuelga de alguno de sus items; el resto empieza cerrado.
+ */
+export function GrupoAnidado({
+  titulo,
+  icon: GrupoIcon,
+  subgrupos,
+  pathname,
+}: {
+  titulo: string;
+  icon: React.ElementType;
+  subgrupos: SubGrupoNavegacion[];
+  pathname: string;
+}) {
+  const hayActivo = (items: ItemNavegacionBase[]) => items.some((i) => i.href && activo(pathname, i.href, i.exacto));
+  return (
+    <Collapsible defaultOpen={subgrupos.some((g) => hayActivo(g.items))} className="group/collapsible">
+      <SidebarMenuItem>
+        <SidebarMenuButton tooltip={titulo} className="hover:bg-transparent hover:text-sidebar-foreground" render={<CollapsibleTrigger className="group/trigger" />}>
+          <GrupoIcon className="text-sidebar-primary" />
+          <span>{titulo}</span>
+          <ArrowDown2 className="ml-auto size-3.5 text-sidebar-foreground/50 transition-transform group-data-panel-open/trigger:rotate-180" />
+        </SidebarMenuButton>
+        <CollapsibleContent>
+          <SidebarMenuSub className="mx-2 gap-2 border-sidebar-primary/55 px-2">
+            {subgrupos.map((g) => {
+              const SubIcon = g.icon;
+              return (
+                <Collapsible key={g.titulo} defaultOpen={hayActivo(g.items)} className="group/sub">
+                  <SidebarMenuSubItem>
+                    <SidebarMenuSubButton render={<CollapsibleTrigger className="group/trigger2 w-full" />}>
+                      <SubIcon />
+                      <span>{g.titulo}</span>
+                      <ArrowDown2 className="ml-auto size-3.5 text-sidebar-foreground/50 transition-transform group-data-panel-open/trigger2:rotate-180" />
+                    </SidebarMenuSubButton>
+                    <CollapsibleContent>
+                      <SidebarMenuSub className="mx-2 mt-1.5 gap-2 border-sidebar-primary/35 px-2">
+                        {g.items.map((item) => {
+                          const Icon = item.icon;
+                          if (!item.href) {
+                            return (
+                              <SidebarMenuSubItem key={item.label}>
+                                <SidebarMenuSubButton className="pointer-events-none opacity-60" aria-disabled>
+                                  <Icon />
+                                  <span>{item.label}</span>
+                                  <span className="ml-auto text-[10px] text-sidebar-foreground/50">pronto</span>
+                                </SidebarMenuSubButton>
+                              </SidebarMenuSubItem>
+                            );
+                          }
+                          return (
+                            <SidebarMenuSubItem key={item.label}>
+                              <SidebarMenuSubButton isActive={activo(pathname, item.href, item.exacto)} render={<Link href={item.href} />}>
+                                <Icon />
+                                <span>{item.label}</span>
+                              </SidebarMenuSubButton>
+                            </SidebarMenuSubItem>
+                          );
+                        })}
+                      </SidebarMenuSub>
+                    </CollapsibleContent>
+                  </SidebarMenuSubItem>
+                </Collapsible>
+              );
+            })}
+          </SidebarMenuSub>
+        </CollapsibleContent>
+      </SidebarMenuItem>
+    </Collapsible>
+  );
+}
