@@ -104,6 +104,7 @@ export default function EfectivoPage() {
   const [modoConteo, setModoConteo] = useState<ModoConteo>("desde_inicio");
   const [puedeRetirar, setPuedeRetirar] = useState(false);
   const [puedeContar, setPuedeContar] = useState(false);
+  const [vista, setVista] = useState<"movimientos" | "conteos">("movimientos");
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busqueda, setBusqueda] = useState("");
@@ -154,10 +155,12 @@ export default function EfectivoPage() {
   }
 
   // Movimientos que cuentan según el modo: desde el día de inicio de caja, o todos.
+  // Los conteos de caja tienen su propia pestaña (otras columnas): no se mezclan con los movimientos ni con sus totales.
   const visibles = useMemo(
-    () => (modoConteo === "todo" ? movimientos : movimientos.filter((m) => diaMadrid(m.fecha) >= EFECTIVO_INICIO_CONTEO)),
+    () => movimientos.filter((m) => m.tipo !== "conteo" && (modoConteo === "todo" || diaMadrid(m.fecha) >= EFECTIVO_INICIO_CONTEO)),
     [movimientos, modoConteo]
   );
+  const conteos = useMemo(() => movimientos.filter((m) => m.tipo === "conteo").sort((a, b) => ((a.fecha ?? "") < (b.fecha ?? "") ? 1 : -1)), [movimientos]);
   const textoAlcance = modoConteo === "todo" ? "Todo el historial" : `Desde el ${INICIO_ETIQUETA}`;
 
   // El saldo se calcula sobre todo lo que cuenta (una fila filtrada sigue
@@ -320,6 +323,67 @@ export default function EfectivoPage() {
         </div>
       )}
 
+      <div role="tablist" className="mb-4 flex gap-4 border-b">
+        {([["movimientos", "Movimientos de caja"], ["conteos", "Conteos de caja"]] as const).map(([v, t]) => (
+          <button key={v} type="button" role="tab" aria-selected={vista === v} onClick={() => setVista(v)}
+            className={`-mb-px flex items-center gap-1.5 border-b-2 py-2 text-sm font-medium transition-colors ${vista === v ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+            {t}
+            {v === "conteos" && conteos.some((c) => !c.anulada && Math.abs(c.importe) >= 0.005) && <span className="size-2 rounded-full bg-red-600" title="Hay conteos que no cuadraron" />}
+          </button>
+        ))}
+      </div>
+
+      {vista === "conteos" ? (
+        <div className="overflow-x-auto rounded-lg border bg-card">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Fecha y hora</TableHead>
+                <TableHead>Quién contó</TableHead>
+                <TableHead className="text-right">Contado</TableHead>
+                <TableHead className="text-right">Sistema</TableHead>
+                <TableHead className="text-right">Diferencia</TableHead>
+                <TableHead>Motivo</TableHead>
+                <TableHead>Billetes y monedas</TableHead>
+                {puedeRetirar && <TableHead />}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {conteos.length === 0 && (
+                <TableRow><TableCell colSpan={8} className="py-8 text-center text-sm text-muted-foreground">Todavía no hay conteos. Pulsa «Conteo» para registrar el primero.</TableCell></TableRow>
+              )}
+              {conteos.map((c) => {
+                const dif = c.importe;
+                const cuadra = Math.abs(dif) < 0.005;
+                return (
+                  <TableRow key={c.id} className={c.anulada ? "opacity-50" : ""}>
+                    <TableCell className="whitespace-nowrap text-sm">{new Date(c.fecha ?? 0).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</TableCell>
+                    <TableCell className="text-sm">{c.usuario}</TableCell>
+                    <TableCell className="whitespace-nowrap text-right text-sm tabular-nums">{euros(c.contado ?? 0)}</TableCell>
+                    <TableCell className="whitespace-nowrap text-right text-sm tabular-nums">{euros(c.saldoSistema ?? 0)}</TableCell>
+                    <TableCell className={`whitespace-nowrap text-right text-sm font-medium tabular-nums ${cuadra ? "text-green-600" : dif < 0 ? "text-red-600" : "text-amber-600"}`}>
+                      {cuadra ? "Cuadra" : `${dif < 0 ? "Faltan" : "Sobran"} ${euros(Math.abs(dif))}`}
+                      {c.anulada && <span className="ml-1 text-xs font-normal text-muted-foreground">(anulado)</span>}
+                    </TableCell>
+                    <TableCell className="max-w-64 text-sm">{c.motivoConteo || "-"}</TableCell>
+                    <TableCell className="max-w-64 text-xs text-muted-foreground">{c.desgloseConteo || "-"}</TableCell>
+                    {puedeRetirar && (
+                      <TableCell>
+                        {!c.anulada && (
+                          <Button size="sm" variant="ghost" className="h-7 gap-1 text-destructive" onClick={() => setAnulando(c)} title="Anular este conteo">
+                            <CloseCircle className="size-3.5" /> Anular
+                          </Button>
+                        )}
+                      </TableCell>
+                    )}
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
+      ) : (
+      <>
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <button
           type="button"
@@ -402,7 +466,6 @@ export default function EfectivoPage() {
             <SelectItem value="devolucion">Devoluciones</SelectItem>
             <SelectItem value="retirada">Retiradas</SelectItem>
             <SelectItem value="faltante">Faltantes</SelectItem>
-            <SelectItem value="conteo">Conteos</SelectItem>
           </SelectContent>
         </Select>
         <Select value={filtroOrigen || "__todos__"} onValueChange={(v) => setFiltroOrigen(!v || v === "__todos__" ? "" : v)}>
@@ -574,6 +637,8 @@ export default function EfectivoPage() {
           </TableBody>
         </Table>
       </div>
+      </>
+      )}
 
       <JustificantesEfectivoDialog
         movimiento={verJustificantes === null ? null : movimientos.find((x) => x.retiradaId === verJustificantes && x.tipo === "retirada") ?? null}

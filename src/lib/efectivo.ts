@@ -50,6 +50,10 @@ export interface MovimientoEfectivo {
   categoria?: string | null;
   /** Solo conteos: lo que había según el sistema en el momento de contar (foto, no se recalcula después). */
   saldoSistema?: number;
+  /** Solo conteos: importe contado, nota/motivo y desglose de billetes y monedas (texto). */
+  contado?: number;
+  motivoConteo?: string;
+  desgloseConteo?: string;
 }
 
 /** Factura o ticket de compra que sustenta una retirada (archivo en Drive). */
@@ -233,6 +237,9 @@ export function movimientosDeConteos(conteos: ConteoEfectivoApi[]): MovimientoEf
       anulada: !!c.anulado_en,
       anuladaMotivo: c.anulado_motivo || undefined,
       saldoSistema: redondear(Number(c.saldo_sistema) || 0),
+      contado: redondear(Number(c.importe_contado) || 0),
+      motivoConteo: notaLibre.replace(/(^|\s·\s)Desglose: .*$/, "").trim(),
+      desgloseConteo: (notaLibre.match(/Desglose: (.*)$/) || [])[1] || "",
     };
   });
 }
