@@ -7,6 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiComercial } from "@/lib/comercial";
 import { cn } from "@/lib/utils";
+import { useSoftphone } from "../../(app)/softphone";
+import { aInternacional } from "../header";
+import { Call } from "@/lib/icons";
 import { AnadirDato, FichaContacto, type InfoContacto, type TipoDato } from "../ficha-contacto";
 
 interface Busqueda {
@@ -37,6 +40,23 @@ function infoDe(n: Negocio): InfoContacto {
   };
 }
 
+const telsDe = (n: Negocio) => [n.telefono, ...(n.info.telefonos || []), ...(n.info.manual?.telefono || [])].filter((t): t is string => !!t);
+const emailsDe = (n: Negocio) => [...(n.info.emails || []), ...(n.info.manual?.email || [])];
+const webDe = (n: Negocio) => n.web || n.info.manual?.web?.[0] || null;
+
+function BotonLlamarNegocio({ n }: { n: Negocio }) {
+  const sp = useSoftphone();
+  const tel = telsDe(n)[0];
+  if (!tel) return null;
+  const numero = aInternacional(tel);
+  return (
+    <Button size="sm" variant="outline" className="gap-1" disabled={!sp.disponible || sp.ocupado} title={numero ? `Llamar a ${numero}` : "Sin prefijo de país: usa «Marcar un número» arriba"}
+      onClick={() => { if (!numero) return toast.error("Este número no trae prefijo de país. Escríbelo con «Marcar un número»."); void sp.llamar({ telefono: numero, nombre: n.nombre, comercial: true }); }}>
+      <Call className="size-3.5" /> Llamar
+    </Button>
+  );
+}
+
 export default function GoogleMapsPage() {
   const [consulta, setConsulta] = useState("");
   const [lugar, setLugar] = useState("");
@@ -49,6 +69,11 @@ export default function GoogleMapsPage() {
   const [negocios, setNegocios] = useState<Negocio[] | null>(null);
   const [filtro, setFiltro] = useState<"utiles" | "sin_telefono" | "descartados" | "todos">("utiles");
   const [fichaId, setFichaId] = useState<number | null>(null);
+  const [texto, setTexto] = useState("");
+  const [soloWeb, setSoloWeb] = useState(false);
+  const [soloEmail, setSoloEmail] = useState(false);
+  const [minVal, setMinVal] = useState(0);
+  const [orden, setOrden] = useState<"resenas" | "valoracion" | "nombre">("resenas");
   const [ocupado, setOcupado] = useState<number | null>(null);
 
   const cargar = useCallback(async () => {
@@ -92,11 +117,22 @@ export default function GoogleMapsPage() {
     try { await apiComercial(`maps/negocios/${id}/dato-quitar`, { metodo: "POST", cuerpo: { tipo, valor } }); await cargar(); } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo quitar"); }
   }
 
-  const lista = (negocios || []).filter((n) =>
-    filtro === "descartados" ? n.estado === "descartado"
-      : n.estado === "descartado" ? false
-        : filtro === "utiles" ? !!n.telefono || !!n.info.telefonos?.length || !!n.info.manual?.telefono?.length
-          : filtro === "sin_telefono" ? !n.telefono && !n.info.telefonos?.length && !n.info.manual?.telefono?.length : true);
+  const tieneTel = (n: Negocio) => telsDe(n).length > 0;
+  const todos = negocios || [];
+  const cuentas = {
+    utiles: todos.filter((n) => n.estado !== "descartado" && tieneTel(n)).length,
+    sin_telefono: todos.filter((n) => n.estado !== "descartado" && !tieneTel(n)).length,
+    descartados: todos.filter((n) => n.estado === "descartado").length,
+    todos: todos.filter((n) => n.estado !== "descartado").length,
+  };
+  const q = texto.trim().toLowerCase();
+  const lista = todos
+    .filter((n) => (filtro === "descartados" ? n.estado === "descartado" : n.estado !== "descartado" && (filtro === "utiles" ? tieneTel(n) : filtro === "sin_telefono" ? !tieneTel(n) : true)))
+    .filter((n) => !q || `${n.nombre} ${n.categoria || ""} ${n.direccion || ""} ${telsDe(n).join(" ")}`.toLowerCase().includes(q))
+    .filter((n) => !soloWeb || !!webDe(n))
+    .filter((n) => !soloEmail || emailsDe(n).length > 0)
+    .filter((n) => !minVal || (n.valoracion ?? 0) >= minVal)
+    .sort((a, b) => orden === "nombre" ? a.nombre.localeCompare(b.nombre, "es") : orden === "valoracion" ? (b.valoracion ?? 0) - (a.valoracion ?? 0) : (b.resenas ?? 0) - (a.resenas ?? 0) || (b.valoracion ?? 0) - (a.valoracion ?? 0));
   const busquedaAbierta = busquedas?.find((b) => b.id === abierta);
 
   return (
@@ -154,8 +190,20 @@ export default function GoogleMapsPage() {
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-semibold">{busquedaAbierta ? `${busquedaAbierta.consulta} · ${busquedaAbierta.lugar}` : "Negocios"}</h2>
             {([["utiles", "Con teléfono"], ["sin_telefono", "Sin teléfono"], ["descartados", "Descartados"], ["todos", "Todos"]] as const).map(([k, t]) => (
-              <Button key={k} size="sm" variant={filtro === k ? "default" : "outline"} onClick={() => setFiltro(k)}>{t}</Button>
+              <Button key={k} size="sm" variant={filtro === k ? "default" : "outline"} onClick={() => setFiltro(k)}>{t} ({cuentas[k]})</Button>
             ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border p-2 text-sm">
+            <Input className="h-8 w-56" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar por nombre, calle o teléfono" />
+            <label className="flex items-center gap-1.5"><input type="checkbox" checked={soloWeb} onChange={(e) => setSoloWeb(e.target.checked)} /> Con web</label>
+            <label className="flex items-center gap-1.5"><input type="checkbox" checked={soloEmail} onChange={(e) => setSoloEmail(e.target.checked)} /> Con correo</label>
+            <label className="flex items-center gap-1.5">Valoración
+              <select className="h-8 rounded-md border bg-background px-2" value={minVal} onChange={(e) => setMinVal(Number(e.target.value))}><option value={0}>cualquiera</option><option value={3.5}>3,5 o más</option><option value={4}>4 o más</option><option value={4.5}>4,5 o más</option></select>
+            </label>
+            <label className="flex items-center gap-1.5">Ordenar
+              <select className="h-8 rounded-md border bg-background px-2" value={orden} onChange={(e) => setOrden(e.target.value as typeof orden)}><option value="resenas">Más reseñas</option><option value="valoracion">Mejor valorados</option><option value="nombre">Nombre (A-Z)</option></select>
+            </label>
+            <span className="ml-auto text-xs text-muted-foreground">{lista.length} negocios</span>
           </div>
           {!negocios ? <Skeleton className="h-24 w-full" /> : lista.length === 0 ? <p className="text-sm text-muted-foreground">No hay negocios en esta vista.</p> : (
             <div className="overflow-x-auto rounded-lg border">
@@ -167,10 +215,11 @@ export default function GoogleMapsPage() {
                       <tr className={cn("border-t align-top", n.estado === "lead" && "bg-green-500/5")}>
                         <td className="p-2"><div className="font-medium">{n.nombre}</div><div className="text-xs text-muted-foreground">{n.categoria}</div></td>
                         <td className="p-2 whitespace-nowrap">{n.valoracion ? `★ ${String(n.valoracion).replace(".", ",")}` : "—"}{n.resenas ? <span className="text-xs text-muted-foreground"> ({n.resenas})</span> : null}</td>
-                        <td className="p-2 whitespace-nowrap">{n.telefono || "—"}</td>
+                        <td className="p-2 whitespace-nowrap">{n.telefono || telsDe(n)[0] || "—"}{emailsDe(n).length > 0 && <div className="max-w-[12rem] truncate text-xs text-muted-foreground" title={emailsDe(n).join(", ")}>✉ {emailsDe(n)[0]}</div>}</td>
                         <td className="max-w-[12rem] truncate p-2">{n.web ? <a className="text-sky-600 hover:underline" href={n.web} target="_blank" rel="noreferrer">{n.web.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a> : "—"}</td>
                         <td className="max-w-[14rem] p-2 text-xs text-muted-foreground">{n.direccion || "—"}</td>
                         <td className="p-2 text-right whitespace-nowrap">
+                          <BotonLlamarNegocio n={n} />{" "}
                           <Button size="sm" variant="outline" onClick={() => setFichaId(fichaId === n.id ? null : n.id)}>{fichaId === n.id ? "Cerrar ficha" : "Ficha"}</Button>{" "}
                           {n.estado === "lead" ? <span className="text-xs text-green-700">Lead creado</span> : n.estado === "descartado"
                             ? <Button size="sm" variant="outline" disabled={ocupado === n.id} onClick={() => void accion(n, "descartar", "Recuperado", { volver: true })}>Recuperar</Button>
