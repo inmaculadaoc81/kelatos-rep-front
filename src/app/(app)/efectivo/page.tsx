@@ -103,6 +103,7 @@ export default function EfectivoPage() {
   // lo anterior. La elección se recuerda en este navegador.
   const [modoConteo, setModoConteo] = useState<ModoConteo>("desde_inicio");
   const [puedeRetirar, setPuedeRetirar] = useState(false);
+  const [puedeContar, setPuedeContar] = useState(false);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busqueda, setBusqueda] = useState("");
@@ -126,6 +127,7 @@ export default function EfectivoPage() {
       if (!data.ok) throw new Error(data.error || "Error desconocido");
       setMovimientos(data.movimientos as MovimientoEfectivo[]);
       setPuedeRetirar(!!data.puedeRetirar);
+      setPuedeContar(!!data.puedeContar);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Error desconocido");
     } finally {
@@ -162,6 +164,11 @@ export default function EfectivoPage() {
   // mostrando cuánto había en caja justo después de ese movimiento).
   const todos = useMemo(() => conSaldoAcumulado(visibles), [visibles]);
   const saldoActual = todos.length ? todos[0].saldo : 0;
+  // Último conteo de caja vigente: si no cuadró, se avisa arriba hasta que haya otro que sí cuadre.
+  const ultimoConteo = useMemo(
+    () => movimientos.filter((m) => m.tipo === "conteo" && !m.anulada).sort((a, b) => ((a.fecha ?? "") < (b.fecha ?? "") ? 1 : -1))[0],
+    [movimientos],
+  );
   const origenes = useMemo(() => Array.from(new Set(visibles.map((m) => m.origen).filter(Boolean))).sort(), [visibles]);
 
   const conceptos = useMemo(
@@ -286,7 +293,7 @@ export default function EfectivoPage() {
           <Button variant="outline" size="icon" className="size-8" onClick={cargar} title="Actualizar">
             <Refresh2 className={`size-4 ${cargando ? "animate-spin" : ""}`} />
           </Button>
-          {puedeRetirar && (
+          {puedeContar && (
             <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setContarAbierto(true)}>
               <Verify className="size-4" /> Conteo
             </Button>
@@ -303,6 +310,15 @@ export default function EfectivoPage() {
           )}
         </div>
       </div>
+
+      {ultimoConteo && Math.abs(ultimoConteo.importe) >= 0.005 && (
+        <div className="mb-4 flex items-start gap-2 rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-400">
+          <Warning2 className="mt-0.5 size-4 shrink-0" />
+          <span>
+            <strong>El último conteo de caja no cuadró:</strong> {ultimoConteo.importe > 0 ? "sobran" : "faltan"} {euros(Math.abs(ultimoConteo.importe))} ({new Date(ultimoConteo.fecha ?? 0).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}, {ultimoConteo.usuario}). Revisa el motivo en la lista.
+          </span>
+        </div>
+      )}
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <button
@@ -566,7 +582,7 @@ export default function EfectivoPage() {
         onCambiado={cargar}
       />
       {puedeRetirar && <RetirarEfectivoDialog open={retirarAbierto} onOpenChange={setRetirarAbierto} saldo={saldoActual} onRegistrada={cargar} />}
-      {puedeRetirar && <ContarEfectivoDialog open={contarAbierto} onOpenChange={setContarAbierto} saldo={saldoActual} onRegistrado={cargar} />}
+      {puedeContar && <ContarEfectivoDialog open={contarAbierto} onOpenChange={setContarAbierto} saldo={saldoActual} onRegistrado={cargar} />}
       {puedeRetirar && <RegistrarFaltanteDialog open={faltanteAbierto} onOpenChange={setFaltanteAbierto} saldo={saldoActual} onRegistrado={cargar} />}
       {puedeRetirar && <AnularRetiradaDialog retirada={anulando} onOpenChange={(o) => !o && setAnulando(null)} onAnulada={cargar} />}
     </div>

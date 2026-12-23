@@ -6,8 +6,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { DecimalInput } from "@/components/ui/decimal-input";
 import { toast } from "sonner";
+
+const DENOMINACIONES = [500, 200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01];
 
 function euros(n: number): string {
   return n.toLocaleString("es-ES", { style: "currency", currency: "EUR" });
@@ -38,21 +39,27 @@ export function ContarEfectivoDialog({
   saldo: number;
   onRegistrado: () => void;
 }) {
-  const [importeContado, setImporteContado] = useState<number | null>(null);
+  const [cantidades, setCantidades] = useState<Record<string, string>>({});
   const [fechaHora, setFechaHora] = useState(ahoraLocal);
   const [motivo, setMotivo] = useState("");
   const [enviando, setEnviando] = useState(false);
 
+  const importeContado = Math.round(DENOMINACIONES.reduce((t, d) => t + (Number(cantidades[String(d)]) || 0) * d, 0) * 100) / 100;
+  const hayConteo = DENOMINACIONES.some((d) => Number(cantidades[String(d)]) > 0);
+
   function reiniciar() {
-    setImporteContado(null);
+    setCantidades({});
     setFechaHora(ahoraLocal());
     setMotivo("");
   }
 
-  const diferencia = importeContado === null ? null : Math.round((importeContado - saldo) * 100) / 100;
+  const diferencia = !hayConteo ? null : Math.round((importeContado - saldo) * 100) / 100;
 
   async function registrar() {
-    if (importeContado === null || importeContado < 0) return toast.error("Indica el efectivo contado en caja");
+    if (!hayConteo) return toast.error("Indica cuántos billetes y monedas hay en caja");
+    if (diferencia !== null && Math.abs(diferencia) >= 0.005 && motivo.trim().length < 3) return toast.error("No cuadra con el sistema: indica el motivo");
+    const desglose: Record<string, number> = {};
+    for (const d of DENOMINACIONES) { const n = Math.floor(Number(cantidades[String(d)]) || 0); if (n > 0) desglose[String(d)] = n; }
     if (!fechaHora) return toast.error("Indica cuándo se contó");
 
     setEnviando(true);
@@ -60,11 +67,11 @@ export function ContarEfectivoDialog({
       const res = await fetch("/api/efectivo/conteos", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ importeContado, saldoSistema: saldo, motivo: motivo.trim(), fechaHora: new Date(fechaHora).toISOString() }),
+        body: JSON.stringify({ importeContado, desglose, saldoSistema: saldo, motivo: motivo.trim(), fechaHora: new Date(fechaHora).toISOString() }),
       });
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || "Error desconocido");
-      toast.success(diferencia === 0 ? "Conteo registrado: coincide con el sistema" : "Conteo registrado");
+      toast[diferencia === 0 ? "success" : "warning"](diferencia === 0 ? "Conteo registrado: cuadra con el sistema" : "Conteo registrado con diferencia");
       reiniciar();
       onOpenChange(false);
       onRegistrado();
@@ -84,7 +91,7 @@ export function ContarEfectivoDialog({
         onOpenChange(o);
       }}
     >
-      <DialogContent className="max-w-md sm:max-w-md" showCloseButton={!enviando}>
+      <DialogContent className="max-w-md sm:max-w-md max-h-[90vh] overflow-y-auto" showCloseButton={!enviando}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Coin1 className="size-5" /> Conteo de caja
@@ -98,19 +105,24 @@ export function ContarEfectivoDialog({
           <p className="text-xs text-muted-foreground">
             Según el sistema hay ahora: <span className="font-medium text-foreground">{euros(saldo)}</span>
           </p>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-md border p-3">
+            {DENOMINACIONES.map((d) => (
+              <div key={d} className="flex items-center justify-between gap-2">
+                <Label htmlFor={`den-${d}`} className="w-16 text-sm font-normal">{d >= 5 ? "Billete" : "Moneda"} {d >= 1 ? d : d.toFixed(2).replace(".", ",")} €</Label>
+                <Input id={`den-${d}`} type="number" inputMode="numeric" min={0} step={1} className="h-8 w-20 text-right" placeholder="0" value={cantidades[String(d)] ?? ""} onChange={(e) => setCantidades((c) => ({ ...c, [String(d)]: e.target.value }))} />
+              </div>
+            ))}
+          </div>
+          <p className="text-sm">Total contado: <span className="font-semibold">{euros(importeContado)}</span></p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="importeContado">Efectivo contado (€)</Label>
-              <DecimalInput id="importeContado" placeholder="0.00" value={importeContado ?? 0} onChange={setImporteContado} autoFocus />
-            </div>
             <div className="space-y-1.5">
               <Label htmlFor="fechaConteo">Fecha y hora</Label>
               <Input id="fechaConteo" type="datetime-local" value={fechaHora} max={ahoraLocal()} onChange={(e) => setFechaHora(e.target.value)} />
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="motivoConteo">Nota (opcional)</Label>
-            <Input id="motivoConteo" placeholder="Cierre de caja, cambio de turno…" maxLength={500} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+            <Label htmlFor="motivoConteo">{diferencia !== null && diferencia !== 0 ? "Motivo de la diferencia (obligatorio)" : "Nota (opcional)"}</Label>
+            <Input id="motivoConteo" placeholder={diferencia !== null && diferencia !== 0 ? "Ej.: un cliente dejó el cambio, se olvidó dar el vuelto…" : "Cierre de caja, cambio de turno…"} maxLength={500} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
           </div>
 
           {diferencia !== null && (

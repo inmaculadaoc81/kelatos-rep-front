@@ -23,7 +23,7 @@ export async function GET() {
       kelatosApiGet<{ ok: boolean; conteos: ConteoEfectivoApi[] }>("/v1/lecturas/efectivo-conteos"),
     ]);
     const movimientos = [...movimientosDeFacturas(facturas), ...movimientosDeRetiradas(retiradas.retiradas), ...movimientosDeConteos(conteos.conteos)];
-    return NextResponse.json({ ok: true, movimientos, puedeRetirar: esSuperadmin(email) });
+    return NextResponse.json({ ok: true, movimientos, puedeRetirar: esSuperadmin(email), puedeContar: !!email });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Error desconocido";
     return NextResponse.json({ ok: false, error: message }, { status: 502 });
