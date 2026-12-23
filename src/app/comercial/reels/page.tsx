@@ -45,6 +45,7 @@ export default function ReelsViralesPage() {
   const [filtro, setFiltro] = useState<"interesantes" | "descartados" | "otros" | "todos">("interesantes");
   const [ocupado, setOcupado] = useState<number | null>(null);
   const [fichaId, setFichaId] = useState<number | null>(null);
+  const [previa, setPrevia] = useState<{ code: string; autor?: string } | null>(null);
 
   const cargar = useCallback(async () => {
     try {
@@ -154,7 +155,22 @@ export default function ReelsViralesPage() {
             <tbody>
               {trabajos.map((t) => (
                 <tr key={t.id} className={cn("border-b last:border-0", t.tipo === "cuenta" ? "" : "cursor-pointer hover:bg-muted/40", abierto === t.id && "bg-muted/50")} onClick={() => { if (t.tipo === "cuenta") return; setAbierto(t.id); setDetalle(null); setFiltro("interesantes"); }}>
-                  <td className="px-3 py-2"><div className="font-medium">{t.reel.autor ? `@${t.reel.autor}` : t.shortcode}</div><div className="text-xs text-muted-foreground">{t.tipo === "cuenta" ? "Perfil: buscando sus reels más vistos" : t.shortcode}</div></td>
+                  <td className="px-3 py-2">
+                    <div className="flex items-center gap-2.5">
+                      {t.tipo !== "cuenta" && (
+                        <button type="button" title="Ver el vídeo aquí" aria-label="Ver el vídeo" onClick={(e) => { e.stopPropagation(); setPrevia({ code: t.shortcode, autor: t.reel.autor }); }}
+                          className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-fuchsia-500 via-rose-500 to-amber-400 text-white shadow-sm transition hover:scale-105">
+                          <svg viewBox="0 0 24 24" className="size-5 fill-current" aria-hidden><path d="M8 5v14l11-7z" /></svg>
+                        </button>
+                      )}
+                      <div>
+                        <div className="font-medium">{t.reel.autor ? `@${t.reel.autor}` : t.shortcode}</div>
+                        {t.tipo === "cuenta"
+                          ? <div className="text-xs text-muted-foreground">Perfil: buscando sus reels más vistos</div>
+                          : <a href={`https://www.instagram.com/reel/${t.shortcode}/`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} title="Abrir en Instagram" className="text-xs text-blue-600 underline underline-offset-2 hover:text-blue-700 dark:text-blue-400">{t.shortcode}</a>}
+                      </div>
+                    </div>
+                  </td>
                   <td className="px-3 py-2">{t.reel.palabra_clave || "—"}{t.reel.palabra_origen === "la más repetida" && <span className="ml-1 text-xs text-muted-foreground">(la más repetida)</span>}</td>
                   <td className="px-3 py-2">
                     <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", ESTADO_TXT[t.estado].c)}>{ESTADO_TXT[t.estado].t}</span>
@@ -240,6 +256,18 @@ export default function ReelsViralesPage() {
               </table>
             </div>
           )}
+          <Dialog open={!!previa} onOpenChange={(o) => { if (!o) setPrevia(null); }}>
+            <DialogContent className="max-h-[94vh] overflow-y-auto sm:max-w-md">
+              {previa && (
+                <>
+                  <DialogTitle>{previa.autor ? `Reel de @${previa.autor}` : "Reel"}</DialogTitle>
+                  <DialogDescription>Vista previa del vídeo. Si no carga, ábrelo directamente en Instagram.</DialogDescription>
+                  <iframe key={previa.code} src={`https://www.instagram.com/reel/${previa.code}/embed/`} title="Vista previa del reel" className="h-[560px] w-full rounded-md border bg-white" allow="encrypted-media; fullscreen" allowFullScreen />
+                  <Button nativeButton={false} render={<a href={`https://www.instagram.com/reel/${previa.code}/`} target="_blank" rel="noreferrer" />}>Abrir en Instagram</Button>
+                </>
+              )}
+            </DialogContent>
+          </Dialog>
           {(() => {
             const c = (detalle?.comentaristas ?? []).find((x) => x.id === fichaId);
             const i = c?.info || {};
