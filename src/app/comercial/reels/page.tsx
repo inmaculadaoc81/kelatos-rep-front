@@ -141,6 +141,10 @@ export default function ReelsViralesPage() {
   const lista = ordenada.slice(paginaOk * porPagina, (paginaOk + 1) * porPagina);
   const nBuscando = filtrada.filter((c) => c.info_estado === "en_curso" || c.info_estado === "pendiente").length;
   const nListos = filtrada.filter(conInfo).length;
+  const busq = todos.filter((c) => c.info_estado && c.info_estado !== "cancelado");
+  const busqHechas = busq.filter((c) => c.info_estado === "hecho" || c.info_estado === "error").length;
+  const busqActivas = busq.filter((c) => c.info_estado === "pendiente" || c.info_estado === "en_curso").length;
+  const pct = busq.length ? Math.round((busqHechas / busq.length) * 100) : 0;
   const nInt = todos.filter((c) => c.interesante && !c.descartado).length;
   const nDesc = todos.filter((c) => c.descartado).length;
 
@@ -254,6 +258,13 @@ export default function ReelsViralesPage() {
               {(desde || hasta) && <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { setDesde(""); setHasta(""); }}>Quitar fechas</Button>}
             </div>
           </div>
+          {detalle && busqActivas > 0 && (
+            <div className="space-y-1 rounded-xl border bg-card p-3 shadow-sm">
+              <div className="flex items-center justify-between text-xs"><span className="font-medium">Buscando información de los contactos… {busqHechas} de {busq.length}</span><span className="tabular-nums text-muted-foreground">{pct}%</span></div>
+              <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-sky-500 transition-all duration-500" style={{ width: `${pct}%` }} /></div>
+              <p className="text-xs text-muted-foreground">Cada contacto aparece en la tabla con sus datos en cuanto se completa.</p>
+            </div>
+          )}
           {!detalle && <Skeleton className="h-40 w-full" />}
           {detalle && (
             <div className="overflow-x-auto rounded-xl border bg-card shadow-sm">
