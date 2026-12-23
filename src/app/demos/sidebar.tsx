@@ -21,6 +21,14 @@ const GRUPOS: GrupoNavegacionBase[] = [
     ],
   },
   {
+    titulo: "Gestión del negocio",
+    icon: Chart,
+    items: [
+      { label: "Agenda de citas", href: "/demos/agenda", icon: Chart },
+      { label: "Contactos (CRM)", href: "/demos/contactos", icon: Message },
+    ],
+  },
+  {
     titulo: "Recordatorios de citas",
     icon: Flash,
     items: [{ label: "Avisos automáticos", href: "/demos/recordatorios", icon: Flash }],

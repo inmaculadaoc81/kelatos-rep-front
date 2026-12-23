@@ -10,6 +10,8 @@ const SECCIONES: Record<string, string> = {
   "/demos/whatsapp/bandeja": "Conversaciones",
   "/demos/whatsapp/resultados": "Panel de resultados",
   "/demos/whatsapp/chat-en-vivo": "Chat en vivo",
+  "/demos/agenda": "Agenda de citas",
+  "/demos/contactos": "Contactos (CRM)",
   "/demos/recordatorios": "Recordatorios de citas",
 };
 

@@ -6,12 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useNegocioDemo } from "../../negocio-demo";
+import { FICHA_VACIA, hoyIso, useAgendaDemo, type FichaCrm } from "../../agenda-datos";
 
 type Burbuja = { de: "cliente" | "bot"; texto: string; hora: string; leido?: boolean };
 type Evento = { texto: string; hora: string };
-type FichaCrm = { nombre: string; servicio: string; interes: "sin_datos" | "frio" | "tibio" | "caliente"; motivo_interes: string; cita: string; datos_clave: string; siguiente_paso: string };
 type Tiempos = { primerMensaje?: string; primeraRespuestaSeg?: number; citaHora?: string; actualizada?: string };
-const FICHA_VACIA: FichaCrm = { nombre: "", servicio: "", interes: "sin_datos", motivo_interes: "", cita: "", datos_clave: "", siguiente_paso: "" };
 const INTERES = { sin_datos: { t: "Sin datos", c: "bg-slate-500/10 text-slate-600" }, frio: { t: "Frío", c: "bg-sky-500/10 text-sky-700" }, tibio: { t: "Tibio", c: "bg-amber-500/10 text-amber-700" }, caliente: { t: "Caliente 🔥", c: "bg-red-500/10 text-red-700" } } as const;
 
 const hora = () => new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -28,6 +27,9 @@ export default function DemoChatEnVivoPage() {
   const [paso, setPaso] = useState(0);
   const [ocupado, setOcupado] = useState(false);
   const [auto, setAuto] = useState(false);
+  const { citas: citasDe, guardarCita, guardarLead } = useAgendaDemo();
+  const convId = useRef("conv-inicial");
+  const telefono = useRef("");
   const [ficha, setFicha] = useState<FichaCrm>(FICHA_VACIA);
   const [tiempos, setTiempos] = useState<Tiempos>({});
   const [ia, setIa] = useState(true); // IA real: el texto libre lo contesta la IA con los datos del negocio (si falla, vuelve al guion)
@@ -36,6 +38,7 @@ export default function DemoChatEnVivoPage() {
 
   const reiniciar = useCallback(() => {
     cancelar.current += 1;
+    convId.current = `conv-${Date.now()}`; telefono.current = `+34 6${Math.floor(10 + Math.random() * 89)} ••• ${Math.floor(100 + Math.random() * 899)}`;
     setBurbujas([]); setEventos([]); setFicha(FICHA_VACIA); setTiempos({}); setEscribiendo(false); setTexto(""); setPaso(0); setOcupado(false); setAuto(false);
   }, []);
   // Al cambiar de negocio se vuelve a empezar la conversación.
@@ -100,7 +103,7 @@ export default function DemoChatEnVivoPage() {
       setEscribiendo(true);
       try {
         const res = await fetch("/api/demos/chat", { method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store",
-          body: JSON.stringify({ ficha: negocio.ficha, nombre: negocio.nombre, botNombre: negocio.botNombre, mensajes: [...previas, { rol: "cliente", texto: t }], fichaPrevia: ficha }) });
+          body: JSON.stringify({ ficha: negocio.ficha, nombre: negocio.nombre, botNombre: negocio.botNombre, mensajes: [...previas, { rol: "cliente", texto: t }], fichaPrevia: ficha, ocupados: citasDe(negocio.clave).filter((c) => c.fecha >= hoyIso()).map((c) => `${c.fecha} ${c.hora}`) }) });
         const d = (await res.json().catch(() => ({}))) as { ok?: boolean; respuesta?: string; pasos?: string[]; ficha?: FichaCrm | null };
         if (id !== cancelar.current) return;
         if (!res.ok || !d.ok || !d.respuesta) throw new Error("sin IA");
@@ -116,7 +119,12 @@ export default function DemoChatEnVivoPage() {
           const nueva = d.ficha;
           setFicha(nueva);
           setTiempos((x) => ({ ...x, primeraRespuestaSeg: x.primeraRespuestaSeg ?? Math.round((Date.now() - t0) / 1000), citaHora: x.citaHora ?? (nueva.cita ? hora() : undefined), actualizada: hora() }));
-          if (nueva.cita && !ficha.cita) setEventos((e) => [...e, { texto: `Cita confirmada: ${nueva.cita}`, hora: hora() }]);
+          guardarLead({ id: convId.current, negocio: negocio.clave, telefono: telefono.current, ficha: nueva, primerMensaje: tiempos.primerMensaje ?? hora(), actualizada: hora(), cita: nueva.cita || undefined });
+          if (nueva.cita_fecha && /^\d{4}-\d{2}-\d{2}$/.test(nueva.cita_fecha) && /^\d{2}:\d{2}$/.test(nueva.cita_hora ?? "") && nueva.cita_fecha >= hoyIso()) {
+            const nueva_ = !ficha.cita_fecha;
+            guardarCita({ id: convId.current, negocio: negocio.clave, fecha: nueva.cita_fecha, hora: nueva.cita_hora!, nombre: nueva.nombre || "Cliente nuevo (WhatsApp)", servicio: nueva.cita_servicio || nueva.servicio || "Cita", estado: "confirmada", origen: "asistente", creada: hora().slice(0, 5) });
+            setEventos((e) => [...e, { texto: nueva_ ? `Cita creada en la agenda: ${nueva.cita_fecha} a las ${nueva.cita_hora}` : `Cita actualizada en la agenda: ${nueva.cita_fecha} a las ${nueva.cita_hora}`, hora: hora() }]);
+          }
         }
         setBurbujas((b) => [...b.map((x) => ({ ...x, leido: true })), { de: "bot", texto: d.respuesta!, hora: hora() }]);
         setEventos((e) => [...e, { texto: "Respuesta enviada al cliente", hora: hora() }]);
@@ -134,21 +142,17 @@ export default function DemoChatEnVivoPage() {
     await turno(t, r ? r.texto : negocio.fallback, r ? r.log : ["Intención no reconocida", "Conversación pasada al equipo", "Aviso enviado al responsable"]);
   };
 
-  const fin = paso >= negocio.guion.length;
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-lg font-semibold"><Flash className="size-5" /> Chat en vivo</h1>
-          <p className="text-sm text-muted-foreground">Un cliente simulado de {negocio.nombre} escribe por WhatsApp y {negocio.botNombre} le atiende. A la derecha, lo que hace el sistema por detrás.</p>
+          <p className="text-sm text-muted-foreground">Escribe como cliente de {negocio.nombre}: {negocio.botNombre} te atiende solo, apunta la cita en la Agenda y guarda el contacto en el CRM. A la derecha, lo que hace el sistema por detrás.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant={ia ? "default" : "outline"} size="sm" className="gap-1.5" onClick={() => setIa((v) => !v)} title="Con IA real, el bot contesta de verdad lo que escriba el cliente">{ia ? "IA real: activada" : "IA real: apagada"}</Button>
           <Button variant="outline" size="sm" className="gap-1.5" onClick={reiniciar}><Refresh2 className="size-4" /> Reiniciar</Button>
-          <Button variant="outline" size="sm" disabled={ocupado || fin} onClick={() => void siguiente()}>Siguiente mensaje</Button>
-          <Button size="sm" className="gap-1.5" disabled={fin && !auto} onClick={() => { if (fin) return; setAuto((a) => !a); }}>
-            {auto ? "Pausar" : "Reproducir guion"}
-          </Button>
+
         </div>
       </div>
 
@@ -164,7 +168,7 @@ export default function DemoChatEnVivoPage() {
           </div>
           <div className="h-[28rem] space-y-2 overflow-y-auto px-3 py-3">
             {burbujas.length > 0 && <div className="flex justify-center"><span className="rounded-md bg-[#e1f2fb] px-2.5 py-1 text-[11px] text-neutral-600 shadow-sm">HOY</span></div>}
-            {burbujas.length === 0 && <p className="mt-16 text-center text-xs text-neutral-500">Pulsa «Reproducir guion» o escribe tu propio mensaje abajo</p>}
+            {burbujas.length === 0 && <p className="mt-16 text-center text-xs text-neutral-500">Escribe como si fueras un cliente del negocio</p>}
             {burbujas.map((b, i) => (
               <div key={i} className={cn("flex", b.de === "cliente" ? "justify-end" : "justify-start")}>
                 <div className={cn("max-w-[82%] rounded-xl px-3 py-1.5 text-sm text-neutral-900 shadow-sm", b.de === "cliente" ? "rounded-tr-sm bg-[#d9fdd3]" : "rounded-tl-sm bg-white")}>

@@ -12,6 +12,7 @@ export async function POST(req: Request) {
     const mensajes = Array.isArray(c.mensajes) ? (c.mensajes as { rol?: unknown; texto?: unknown }[]).slice(-16).map((m) => ({ rol: m.rol === "bot" ? "bot" : "cliente", texto: String(m.texto ?? "").slice(0, 800) })) : [];
     return NextResponse.json(await kelatosApiPost<object>("/v1/demos/chat", {
       ficha: String(c.ficha ?? "").slice(0, 4000), nombre: String(c.nombre ?? "").slice(0, 120), botNombre: String(c.botNombre ?? "").slice(0, 80), mensajes,
+      ocupados: Array.isArray(c.ocupados) ? (c.ocupados as unknown[]).slice(0, 60).map((x) => String(x).slice(0, 40)) : undefined,
       fichaPrevia: c.fichaPrevia && typeof c.fichaPrevia === "object" ? c.fichaPrevia : undefined,
     }));
   } catch (error) {
