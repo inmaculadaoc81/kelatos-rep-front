@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Cpu, Flash, Refresh2, Send2 } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +9,10 @@ import { useNegocioDemo } from "../../negocio-demo";
 
 type Burbuja = { de: "cliente" | "bot"; texto: string; hora: string; leido?: boolean };
 type Evento = { texto: string; hora: string };
+type FichaCrm = { nombre: string; servicio: string; interes: "sin_datos" | "frio" | "tibio" | "caliente"; motivo_interes: string; cita: string; datos_clave: string; siguiente_paso: string };
+type Tiempos = { primerMensaje?: string; primeraRespuestaSeg?: number; citaHora?: string; actualizada?: string };
+const FICHA_VACIA: FichaCrm = { nombre: "", servicio: "", interes: "sin_datos", motivo_interes: "", cita: "", datos_clave: "", siguiente_paso: "" };
+const INTERES = { sin_datos: { t: "Sin datos", c: "bg-slate-500/10 text-slate-600" }, frio: { t: "Frío", c: "bg-sky-500/10 text-sky-700" }, tibio: { t: "Tibio", c: "bg-amber-500/10 text-amber-700" }, caliente: { t: "Caliente 🔥", c: "bg-red-500/10 text-red-700" } } as const;
 
 const hora = () => new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -24,13 +28,15 @@ export default function DemoChatEnVivoPage() {
   const [paso, setPaso] = useState(0);
   const [ocupado, setOcupado] = useState(false);
   const [auto, setAuto] = useState(false);
+  const [ficha, setFicha] = useState<FichaCrm>(FICHA_VACIA);
+  const [tiempos, setTiempos] = useState<Tiempos>({});
   const [ia, setIa] = useState(true); // IA real: el texto libre lo contesta la IA con los datos del negocio (si falla, vuelve al guion)
   const cancelar = useRef(0);
   const finChat = useRef<HTMLDivElement>(null);
 
   const reiniciar = useCallback(() => {
     cancelar.current += 1;
-    setBurbujas([]); setEventos([]); setEscribiendo(false); setTexto(""); setPaso(0); setOcupado(false); setAuto(false);
+    setBurbujas([]); setEventos([]); setFicha(FICHA_VACIA); setTiempos({}); setEscribiendo(false); setTexto(""); setPaso(0); setOcupado(false); setAuto(false);
   }, []);
   // Al cambiar de negocio se vuelve a empezar la conversación.
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -60,7 +66,13 @@ export default function DemoChatEnVivoPage() {
     if (ocupado || paso >= negocio.guion.length) return;
     const p = negocio.guion[paso];
     setPaso((n) => n + 1);
+    const t0 = Date.now();
+    setTiempos((x) => (x.primerMensaje ? x : { ...x, primerMensaje: hora() }));
     await turno(p.cliente, p.bot, p.log);
+    const ultimo = paso + 1 >= negocio.guion.length;
+    setTiempos((x) => ({ ...x, primeraRespuestaSeg: x.primeraRespuestaSeg ?? Math.max(1, Math.round((Date.now() - t0) / 1000)), citaHora: x.citaHora ?? (ultimo ? hora() : undefined), actualizada: hora() }));
+    setFicha((f) => ({ ...f, servicio: f.servicio || negocio.sector, interes: ultimo ? "caliente" : "tibio", motivo_interes: ultimo ? "Ha aceptado y cerrado el siguiente paso" : "Pregunta y da datos para avanzar",
+      cita: ultimo ? "Cerrada en la conversación (ver el último mensaje)" : "", siguiente_paso: ultimo ? "Recordatorio automático antes de la cita" : "Seguir la conversación hasta cerrar" }));
   }, [ocupado, paso, negocio, turno]);
 
   // Modo automático: encadena el guion completo (útil para grabar el vídeo).
@@ -81,13 +93,15 @@ export default function DemoChatEnVivoPage() {
       const id = cancelar.current;
       setOcupado(true);
       const previas = burbujas.map((b) => ({ rol: b.de, texto: b.texto }));
+      const t0 = Date.now();
+      setTiempos((x) => (x.primerMensaje ? x : { ...x, primerMensaje: hora() }));
       setBurbujas((b) => [...b, { de: "cliente", texto: t, hora: hora() }]);
       setEventos((e) => [...e, { texto: "Mensaje recibido por WhatsApp", hora: hora() }]);
       setEscribiendo(true);
       try {
         const res = await fetch("/api/demos/chat", { method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store",
-          body: JSON.stringify({ ficha: negocio.ficha, nombre: negocio.nombre, botNombre: negocio.botNombre, mensajes: [...previas, { rol: "cliente", texto: t }] }) });
-        const d = (await res.json().catch(() => ({}))) as { ok?: boolean; respuesta?: string; pasos?: string[] };
+          body: JSON.stringify({ ficha: negocio.ficha, nombre: negocio.nombre, botNombre: negocio.botNombre, mensajes: [...previas, { rol: "cliente", texto: t }], fichaPrevia: ficha }) });
+        const d = (await res.json().catch(() => ({}))) as { ok?: boolean; respuesta?: string; pasos?: string[]; ficha?: FichaCrm | null };
         if (id !== cancelar.current) return;
         if (!res.ok || !d.ok || !d.respuesta) throw new Error("sin IA");
         for (const p of d.pasos ?? []) {
@@ -98,6 +112,12 @@ export default function DemoChatEnVivoPage() {
         await espera(Math.min(2200, 500 + d.respuesta.length * 18)); // «escribiendo…» proporcional a lo que contesta
         if (id !== cancelar.current) return;
         setEscribiendo(false);
+        if (d.ficha) {
+          const nueva = d.ficha;
+          setFicha(nueva);
+          setTiempos((x) => ({ ...x, primeraRespuestaSeg: x.primeraRespuestaSeg ?? Math.round((Date.now() - t0) / 1000), citaHora: x.citaHora ?? (nueva.cita ? hora() : undefined), actualizada: hora() }));
+          if (nueva.cita && !ficha.cita) setEventos((e) => [...e, { texto: `Cita confirmada: ${nueva.cita}`, hora: hora() }]);
+        }
         setBurbujas((b) => [...b.map((x) => ({ ...x, leido: true })), { de: "bot", texto: d.respuesta!, hora: hora() }]);
         setEventos((e) => [...e, { texto: "Respuesta enviada al cliente", hora: hora() }]);
         setOcupado(false);
@@ -164,6 +184,23 @@ export default function DemoChatEnVivoPage() {
         </div>
 
         {/* Qué hace el sistema */}
+        <div>
+          <div className="mb-4 rounded-lg border bg-card p-4">
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-sm font-semibold">Ficha del contacto en el CRM</p>
+              <span className={cn("rounded px-2 py-0.5 text-xs font-medium", INTERES[ficha.interes].c)}>{INTERES[ficha.interes].t}</span>
+            </div>
+            {ficha.interes === "sin_datos" && !tiempos.primerMensaje ? <p className="text-xs text-muted-foreground">Se rellena sola a medida que el cliente escribe: quién es, qué quiere, si está interesado y cuándo queda.</p> : (
+              <dl className="grid grid-cols-[8.5rem_1fr] gap-x-3 gap-y-1 text-xs">
+                {([
+                  ["Primer mensaje", tiempos.primerMensaje ? `${tiempos.primerMensaje}${tiempos.primeraRespuestaSeg !== undefined ? ` · respondido en ${tiempos.primeraRespuestaSeg} s` : ""}` : ""],
+                  ["Nombre", ficha.nombre], ["Servicio que quiere", ficha.servicio], ["Por qué está interesado", ficha.motivo_interes],
+                  ["Cita / visita", ficha.cita ? `${ficha.cita}${tiempos.citaHora ? ` · aceptada a las ${tiempos.citaHora}` : ""}` : "Todavía sin cita"],
+                  ["Datos clave", ficha.datos_clave], ["Siguiente paso", ficha.siguiente_paso], ["Última actualización", tiempos.actualizada ?? ""],
+                ] as const).map(([k, v]) => v ? (<Fragment key={k}><dt className="text-muted-foreground">{k}</dt><dd className={cn("font-medium", k === "Cita / visita" && ficha.cita && "text-emerald-700")}>{v}</dd></Fragment>) : null)}
+              </dl>
+            )}
+          </div>
         <div className="rounded-lg border bg-card p-4">
           <p className="mb-1 flex items-center gap-2 text-sm font-semibold"><Cpu className="size-4" /> Lo que hace el sistema</p>
           <p className="mb-3 text-xs text-muted-foreground">Cada mensaje activa un flujo automático: entiende al cliente, consulta datos del negocio y actúa.</p>
@@ -177,6 +214,7 @@ export default function DemoChatEnVivoPage() {
               </li>
             ))}
           </ol>
+        </div>
         </div>
       </div>
     </div>
