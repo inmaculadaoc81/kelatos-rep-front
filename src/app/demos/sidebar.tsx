@@ -5,7 +5,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import type { Session } from "next-auth";
 import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarMenu, SidebarTrigger } from "@/components/ui/sidebar";
-import { GrupoColapsable, type GrupoNavegacionBase } from "@/components/sidebar-grupo-colapsable";
+import { GrupoColapsable, ItemDirecto, type GrupoNavegacionBase } from "@/components/sidebar-grupo-colapsable";
 import { Message, Chart, Flash, Video } from "@/lib/icons";
 import { NavUser } from "../(app)/nav-user";
 
@@ -40,6 +40,7 @@ export function DemosSidebar({ session }: { session: Session | null }) {
           <SidebarGroupContent>
             <p className="mb-1 flex items-center gap-1.5 px-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground group-data-[collapsible=icon]:hidden"><Video className="size-3.5" /> Demos</p>
             <SidebarMenu className="gap-1.5">
+              <ItemDirecto item={{ label: "Elegir caso del cliente", href: "/demos", icon: Video, exacto: true }} pathname={pathname} />
               {GRUPOS.map((g) => <GrupoColapsable key={g.titulo} titulo={g.titulo} icon={g.icon} items={g.items} pathname={pathname} />)}
             </SidebarMenu>
           </SidebarGroupContent>
