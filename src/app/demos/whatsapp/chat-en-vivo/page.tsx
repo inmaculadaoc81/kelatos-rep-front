@@ -3,6 +3,8 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Cpu, Flash, Refresh2, Send2 } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useNegocioDemo } from "../../negocio-demo";
@@ -192,8 +194,9 @@ export default function DemoChatEnVivoPage() {
           <div className="mb-4 rounded-lg border bg-card p-4">
             <div className="mb-2 flex items-center justify-between">
               <p className="text-sm font-semibold">Ficha del contacto en el CRM</p>
-              <span className={cn("rounded px-2 py-0.5 text-xs font-medium", INTERES[ficha.interes].c)}>{INTERES[ficha.interes].t}</span>
+              <Badge variant="outline" className={cn("border-transparent", INTERES[ficha.interes].c)}>{INTERES[ficha.interes].t}</Badge>
             </div>
+            <Progress value={{ sin_datos: 0, frio: 25, tibio: 60, caliente: 100 }[ficha.interes]} className="mb-3" />
             {ficha.interes === "sin_datos" && !tiempos.primerMensaje ? <p className="text-xs text-muted-foreground">Se rellena sola a medida que el cliente escribe: quién es, qué quiere, si está interesado y cuándo queda.</p> : (
               <dl className="grid grid-cols-[8.5rem_1fr] gap-x-3 gap-y-1 text-xs">
                 {([

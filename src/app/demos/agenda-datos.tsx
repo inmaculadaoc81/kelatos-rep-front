@@ -8,7 +8,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 export type FichaCrm = { nombre: string; servicio: string; interes: "sin_datos" | "frio" | "tibio" | "caliente"; motivo_interes: string; cita: string; cita_fecha?: string; cita_hora?: string; cita_servicio?: string; datos_clave: string; siguiente_paso: string };
 export const FICHA_VACIA: FichaCrm = { nombre: "", servicio: "", interes: "sin_datos", motivo_interes: "", cita: "", datos_clave: "", siguiente_paso: "" };
 
-export type Cita = { id: string; negocio: string; fecha: string; hora: string; nombre: string; servicio: string; estado: "confirmada" | "pendiente" | "completada"; origen: "base" | "asistente"; creada?: string };
+export type Cita = { id: string; negocio: string; fecha: string; hora: string; nombre: string; servicio: string; estado: "confirmada" | "pendiente" | "completada" | "cancelada"; origen: "base" | "asistente"; creada?: string };
 export type Lead = { id: string; negocio: string; telefono: string; ficha: FichaCrm; primerMensaje: string; actualizada: string; cita?: string };
 
 export const hoyIso = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
@@ -76,7 +76,10 @@ export function AgendaDemoProvider({ children }: { children: React.ReactNode }) 
     setDatos((d) => { const n = f(d); try { window.localStorage.setItem(CLAVE, JSON.stringify(n)); } catch { /* sin almacenamiento */ } return n; });
   }, []);
   const valor = useMemo<Valor>(() => ({
-    citas: (negocio) => [...citasBase(negocio), ...datos.citas.filter((c) => c.negocio === negocio)],
+    citas: (negocio) => {
+      const mias = datos.citas.filter((c) => c.negocio === negocio);
+      return [...citasBase(negocio).filter((b) => !mias.some((m) => m.id === b.id)), ...mias]; // lo guardado pisa a la cita base con el mismo id
+    },
     leads: (negocio) => datos.leads.filter((l) => l.negocio === negocio).sort((a, b) => (a.actualizada < b.actualizada ? 1 : -1)),
     guardarCita: (c) => guardar((d) => ({ ...d, citas: [...d.citas.filter((x) => x.id !== c.id), c] })),
     guardarLead: (l) => guardar((d) => ({ ...d, leads: [...d.leads.filter((x) => x.id !== l.id), l] })),
