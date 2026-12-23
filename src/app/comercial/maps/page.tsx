@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiComercial } from "@/lib/comercial";
 import { cn } from "@/lib/utils";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useSoftphone } from "../../(app)/softphone";
 import { aInternacional } from "../header";
 import { Call } from "@/lib/icons";
@@ -212,15 +213,15 @@ export default function GoogleMapsPage() {
                 <tbody>
                   {lista.map((n) => (
                     <Fragment key={n.id}>
-                      <tr className={cn("border-t align-top", n.estado === "lead" && "bg-green-500/5")}>
+                      <tr className={cn("cursor-pointer border-t align-top hover:bg-muted/40", n.estado === "lead" && "bg-green-500/5")} onClick={() => setFichaId(n.id)}>
                         <td className="p-2"><div className="font-medium">{n.nombre}</div><div className="text-xs text-muted-foreground">{n.categoria}</div></td>
                         <td className="p-2 whitespace-nowrap">{n.valoracion ? `★ ${String(n.valoracion).replace(".", ",")}` : "—"}{n.resenas ? <span className="text-xs text-muted-foreground"> ({n.resenas})</span> : null}</td>
                         <td className="p-2 whitespace-nowrap">{n.telefono || telsDe(n)[0] || "—"}{emailsDe(n).length > 0 && <div className="max-w-[12rem] truncate text-xs text-muted-foreground" title={emailsDe(n).join(", ")}>✉ {emailsDe(n)[0]}</div>}</td>
-                        <td className="max-w-[12rem] truncate p-2">{n.web ? <a className="text-sky-600 hover:underline" href={n.web} target="_blank" rel="noreferrer">{n.web.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a> : "—"}</td>
+                        <td className="max-w-[12rem] truncate p-2">{n.web ? <a className="text-sky-600 hover:underline" onClick={(e) => e.stopPropagation()} href={n.web} target="_blank" rel="noreferrer">{n.web.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a> : "—"}</td>
                         <td className="max-w-[14rem] p-2 text-xs text-muted-foreground">{n.direccion || "—"}</td>
-                        <td className="p-2 text-right whitespace-nowrap">
+                        <td className="p-2 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                           <BotonLlamarNegocio n={n} />{" "}
-                          <Button size="sm" variant="outline" onClick={() => setFichaId(fichaId === n.id ? null : n.id)}>{fichaId === n.id ? "Cerrar ficha" : "Ficha"}</Button>{" "}
+                          <Button size="sm" variant="outline" onClick={() => setFichaId(n.id)}>Ficha</Button>{" "}
                           {n.estado === "lead" ? <span className="text-xs text-green-700">Lead creado</span> : n.estado === "descartado"
                             ? <Button size="sm" variant="outline" disabled={ocupado === n.id} onClick={() => void accion(n, "descartar", "Recuperado", { volver: true })}>Recuperar</Button>
                             : <>
@@ -229,13 +230,6 @@ export default function GoogleMapsPage() {
                             </>}
                         </td>
                       </tr>
-                      {fichaId === n.id && (
-                        <tr className="border-t bg-muted/20"><td colSpan={6} className="p-3 text-xs">
-                          <FichaContacto i={infoDe(n)} quitar={(tp, v) => void quitarDato(n.id, tp, v)} />
-                          {n.url_maps && <p className="mt-1"><a className="text-sky-600 hover:underline" href={n.url_maps} target="_blank" rel="noreferrer">Abrir en Google Maps</a></p>}
-                          <div className="mt-2"><AnadirDato onAnadir={(tp, v, et) => anadirDato(n.id, tp, v, et)} /></div>
-                        </td></tr>
-                      )}
                     </Fragment>
                   ))}
                 </tbody>
@@ -244,6 +238,46 @@ export default function GoogleMapsPage() {
           )}
         </div>
       )}
+
+      {(() => {
+        const n = (negocios || []).find((x) => x.id === fichaId);
+        return (
+          <Dialog open={!!n} onOpenChange={(o) => { if (!o) setFichaId(null); }}>
+            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+              {n && (
+                <div className="space-y-3">
+                  <div>
+                    <DialogTitle className="text-lg">{n.nombre}</DialogTitle>
+                    <DialogDescription>{[n.categoria, n.valoracion ? `★ ${String(n.valoracion).replace(".", ",")}${n.resenas ? ` (${n.resenas} reseñas)` : ""}` : null].filter(Boolean).join(" · ") || "Negocio de Google Maps"}</DialogDescription>
+                  </div>
+                  <div className="grid gap-x-4 gap-y-1 rounded-lg border p-3 text-sm sm:grid-cols-[7rem_1fr]">
+                    <span className="text-muted-foreground">Dirección</span><span>{n.direccion || "—"}</span>
+                    <span className="text-muted-foreground">Teléfono</span><span>{telsDe(n).join(" · ") || "—"}</span>
+                    <span className="text-muted-foreground">Web</span><span>{webDe(n) ? <a className="text-sky-600 hover:underline" href={webDe(n)!} target="_blank" rel="noreferrer">{webDe(n)}</a> : "—"}</span>
+                    <span className="text-muted-foreground">Correo</span><span>{emailsDe(n).join(" · ") || "—"}</span>
+                    <span className="text-muted-foreground">Estado</span><span>{n.estado === "lead" ? "Lead creado" : n.estado === "descartado" ? "Descartado" : "Nuevo"}</span>
+                  </div>
+                  <div className="rounded-lg border p-3 text-xs">
+                    <p className="mb-1 text-sm font-medium">Datos encontrados y añadidos a mano</p>
+                    <FichaContacto i={infoDe(n)} quitar={(tp, v) => void quitarDato(n.id, tp, v)} />
+                    <div className="mt-2"><AnadirDato onAnadir={(tp, v, et) => anadirDato(n.id, tp, v, et)} /></div>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    {n.url_maps && <a className="mr-auto text-sm text-sky-600 hover:underline" href={n.url_maps} target="_blank" rel="noreferrer">Abrir en Google Maps</a>}
+                    <BotonLlamarNegocio n={n} />
+                    {n.estado === "lead" ? <span className="text-sm text-green-700">Lead creado</span> : n.estado === "descartado"
+                      ? <Button size="sm" variant="outline" disabled={ocupado === n.id} onClick={() => void accion(n, "descartar", "Recuperado", { volver: true })}>Recuperar</Button>
+                      : <>
+                        <Button size="sm" variant="outline" disabled={ocupado === n.id} onClick={async () => { await accion(n, "descartar", "Descartado: está en «Descartados»"); setFichaId(null); }}>Descartar</Button>
+                        <Button size="sm" disabled={ocupado === n.id} onClick={async () => { await accion(n, "lead", "Lead creado"); }}>Crear lead</Button>
+                      </>}
+                  </div>
+                </div>
+              )}
+            </DialogContent>
+          </Dialog>
+        );
+      })()}
     </div>
   );
 }
