@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { ArrowLeft2, ArrowRight2, Call, Clock, DocumentDownload, Refresh2 } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiComercial, duracionCorta, ETIQUETA_LLAMADA, ETIQUETA_RESULTADO, fechaHoraCorta, type LlamadaHistorial } from "@/lib/comercial";
@@ -12,6 +13,7 @@ import { useSoftphone, type ResumenFinLlamada } from "../../(app)/softphone";
 import { useComercial } from "../contexto";
 import { NuevoContactoDialog } from "../contactos/nuevo-contacto-dialog";
 import { FichaDialog, ResultadoDialog, SelectorAgente } from "../componentes";
+import { DetalleLlamadaContenido } from "../../(app)/llamadas/detalle-llamada";
 
 const POR_PAGINA = 30;
 const MAX_EXPORTAR = 5000;
@@ -41,6 +43,7 @@ export default function HistorialPage() {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [ficha, setFicha] = useState<string | null>(null);
+  const [detalle, setDetalle] = useState<{ id: string; contacto: string | null } | null>(null);
   const [anotando, setAnotando] = useState<{ id: string; empresa: string; telefono: string; llamadaId: string | null; contestada: boolean } | null>(null);
   const [exportando, setExportando] = useState(false);
   // Número marcado a mano que contestaron: para anotar el resultado primero hay que darlo de alta como contacto.
@@ -215,7 +218,7 @@ export default function HistorialPage() {
               <TableRow><TableCell colSpan={columnas} className="py-10 text-center text-muted-foreground">{hayFiltros || agente ? "Ninguna llamada coincide con estos filtros." : "Todavía no hay llamadas registradas."}</TableCell></TableRow>
             )}
             {datos?.llamadas.map((l) => (
-              <TableRow key={l.id} className={l.contacto_id ? "cursor-pointer hover:bg-muted/40" : ""} onClick={() => l.contacto_id && setFicha(l.contacto_id)}>
+              <TableRow key={l.id} className={admin || l.contacto_id ? "cursor-pointer hover:bg-muted/40" : ""} onClick={() => { if (admin) setDetalle({ id: l.id, contacto: l.contacto_id || null }); else if (l.contacto_id) setFicha(l.contacto_id); }}>
                 <TableCell className="whitespace-nowrap text-sm tabular-nums">{fechaHoraCorta(l.inicio)}</TableCell>
                 {admin && <TableCell className="text-sm">{l.agente}</TableCell>}
                 <TableCell className="text-sm font-medium">
@@ -272,6 +275,16 @@ export default function HistorialPage() {
           onCerrar={() => setAltaManual(null)}
           onCreado={(id, empresa) => { const a = altaManual; setAltaManual(null); setAnotando({ id, empresa, telefono: a.telefono, llamadaId: a.llamadaId, contestada: a.contestada }); void cargar(pagina); }}
         />
+      )}
+      {detalle && (
+        <Dialog open onOpenChange={(o) => { if (!o) setDetalle(null); }}>
+          <DialogContent className="max-h-[90vh] gap-4 overflow-y-auto sm:max-w-2xl">
+            <DialogTitle className="flex items-center gap-2"><Call className="size-5 text-primary" /> Detalle de la llamada</DialogTitle>
+            <DialogDescription className="sr-only">Grabación, resumen y transcripción de la llamada</DialogDescription>
+            <DetalleLlamadaContenido key={detalle.id} id={detalle.id} />
+            {detalle.contacto && <div className="flex justify-end"><Button variant="outline" size="sm" onClick={() => { const c = detalle.contacto!; setDetalle(null); setFicha(c); }}>Ver ficha de la empresa</Button></div>}
+          </DialogContent>
+        </Dialog>
       )}
       {ficha && <FichaDialog id={ficha} onCerrar={() => setFicha(null)} onCambio={() => void cargar(pagina)} />}
       {anotando && (
