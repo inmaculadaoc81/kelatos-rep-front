@@ -6,7 +6,7 @@ import { ArrowDown2, Copy, SearchNormal1 } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { BotonLlamar, FichaContacto, type InfoContacto } from "../ficha-contacto";
+import { AnadirDato, BotonLlamar, FichaContacto, type InfoContacto, type TipoDato } from "../ficha-contacto";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { apiComercial } from "@/lib/comercial";
 import { cn } from "@/lib/utils";
@@ -172,6 +172,27 @@ export default function LeadsInstagramPage() {
     }
   }
 
+  async function recargarLeads(usuario: string) {
+    const d = await apiComercial<Respuesta>("leads-instagram");
+    setDatos(d); setEstados(d.estados || {});
+    const l = d.leads.find((x) => x.usuario === usuario);
+    if (l) setAbierto(l);
+  }
+  async function anadirDato(usuario: string, tipo: TipoDato, valor: string, etiqueta: string): Promise<boolean> {
+    try {
+      await apiComercial("ig/leads/dato", { metodo: "POST", cuerpo: { usuario, tipo, valor, etiqueta } });
+      toast.success("Dato añadido");
+      await recargarLeads(usuario);
+      return true;
+    } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo añadir"); return false; }
+  }
+  async function quitarDato(usuario: string, tipo: TipoDato, valor: string) {
+    try {
+      await apiComercial("ig/leads/dato-quitar", { metodo: "POST", cuerpo: { usuario, tipo, valor } });
+      await recargarLeads(usuario);
+    } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo quitar"); }
+  }
+
   async function copiar(texto: string) {
     try { await navigator.clipboard.writeText(texto); toast.success("Copiado"); } catch { toast.error("No se pudo copiar"); }
   }
@@ -299,7 +320,8 @@ export default function LeadsInstagramPage() {
                 <Dato etiqueta="Fecha del comentario" valor={abierto.fecha_comentario} />
                 <Dato etiqueta="Reel de" valor={abierto.creador ? `@${abierto.creador}` : undefined} />
               </dl>
-              {abierto.info && <FichaContacto i={abierto.info} />}
+              {abierto.info && <FichaContacto i={abierto.info} quitar={(tp, v) => void quitarDato(abierto.usuario, tp, v)} />}
+              <div className="mt-2 text-xs"><AnadirDato onAnadir={(tp, v, et) => anadirDato(abierto.usuario, tp, v, et)} /></div>
               {abierto.bio && !abierto.info && <p className="rounded-md bg-muted/40 p-2 text-sm"><span className="text-xs text-muted-foreground">Bio: </span>{abierto.bio}</p>}
               <div className="space-y-2 rounded-md border p-3">
                 <div className="flex items-center justify-between">
