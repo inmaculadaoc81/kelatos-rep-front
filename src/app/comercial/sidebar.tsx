@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import type { Session } from "next-auth";
 import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarTrigger } from "@/components/ui/sidebar";
 import { GrupoAnidado, ItemDirecto, type ItemNavegacionBase } from "@/components/sidebar-grupo-colapsable";
-import { Message, Category, Clock, Calendar, DocumentText, Profile2User, Chart, DocumentUpload, SearchNormal1, Global, Money, Setting2, Sms, Tag, Location, Flash } from "@/lib/icons";
+import { Message, Category, Clock, Calendar, DocumentText, Profile2User, Chart, DocumentUpload, SearchNormal1, Global, Money, Setting2, Sms, Tag, Location } from "@/lib/icons";
 import { NavUser } from "../(app)/nav-user";
 import { esComercialConWhatsapp } from "@/lib/whatsapp-acceso-lista";
 
@@ -20,7 +20,6 @@ const REUNIONES_CONTACTOS: ItemNavegacionBase = { label: "Reuniones de contactos
 const INSTAGRAM: ItemNavegacionBase = { label: "Leads de Instagram", href: "/comercial/instagram", icon: Message };
 const REELS: ItemNavegacionBase = { label: "Reels virales", href: "/comercial/reels", icon: Message };
 const MAPS_BUSCAR: ItemNavegacionBase = { label: "Buscar negocios", href: "/comercial/maps", icon: Location };
-const DEMOS: ItemNavegacionBase = { label: "Demos para reuniones", href: "/demos", icon: Flash };
 const CORREO: ItemNavegacionBase = { label: "Correo", href: "/comercial/correo", icon: Sms };
 const GUION: ItemNavegacionBase = { label: "Mi guion de llamada", href: "/comercial/guion", icon: DocumentText };
 const RECURSOS: ItemNavegacionBase = { label: "Mis recursos", href: "/comercial/recursos", icon: Global };
@@ -65,7 +64,6 @@ export function ComercialSidebar({ session, admin }: { session: Session | null; 
                   { titulo: "Google Maps", icon: Location, items: [MAPS_BUSCAR] },
                 ]}
               />
-              <ItemDirecto item={DEMOS} pathname={pathname} />
               <ItemDirecto item={HISTORIAL} pathname={pathname} />
               <ItemDirecto item={REUNIONES} pathname={pathname} />
               <ItemDirecto item={REUNIONES_CONTACTOS} pathname={pathname} />
