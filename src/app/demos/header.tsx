@@ -29,6 +29,7 @@ export function DemosHeader() {
           {seccion && (<><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage className="text-primary-foreground">{seccion}</BreadcrumbPage></BreadcrumbItem></>)}
         </BreadcrumbList>
       </Breadcrumb>
+      {pathname !== "/demos" && <Link href="/demos" className="ml-2 rounded-md border border-white/30 px-2.5 py-1 text-xs text-primary-foreground hover:bg-white/10">← Elegir otro caso</Link>}
       <SelectorNegocioDemo />
     </header>
   );

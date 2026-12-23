@@ -43,6 +43,8 @@ export default auth(async (req) => {
   ) {
     const ruta = req.nextUrl.pathname;
     const permitida = ruta === "/comercial" || ruta.startsWith("/comercial/") || ruta.startsWith("/api/comercial/") || ruta.startsWith("/api/telefonia/") ||
+      // Demos para enseñar en las reuniones (datos inventados) y su chat con IA.
+      ruta === "/demos" || ruta.startsWith("/demos/") || ruta === "/api/demos/chat" ||
       /^\/api\/mails\/(mensajes|adjuntos|imagen|imagen-token|buzones)(\/|$)/.test(ruta) ||
       // Alexander atiende además la bandeja de WhatsApp «Automatizaciones n8n» (cada ruta de API limita a esa bandeja).
       (esComercialConWhatsapp(req.auth.user.email) && (ruta === "/whatsapp/bandeja" || /^\/api\/whatsapp\/(catalogo|contadores|conversaciones)(\/|$)/.test(ruta)));

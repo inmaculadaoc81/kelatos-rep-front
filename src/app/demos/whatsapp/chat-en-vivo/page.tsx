@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useNegocioDemo } from "../../negocio-demo";
 
-type Burbuja = { de: "cliente" | "bot"; texto: string; hora: string };
+type Burbuja = { de: "cliente" | "bot"; texto: string; hora: string; leido?: boolean };
 type Evento = { texto: string; hora: string };
 
 const hora = () => new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -24,6 +24,7 @@ export default function DemoChatEnVivoPage() {
   const [paso, setPaso] = useState(0);
   const [ocupado, setOcupado] = useState(false);
   const [auto, setAuto] = useState(false);
+  const [ia, setIa] = useState(true); // IA real: el texto libre lo contesta la IA con los datos del negocio (si falla, vuelve al guion)
   const cancelar = useRef(0);
   const finChat = useRef<HTMLDivElement>(null);
 
@@ -50,7 +51,7 @@ export default function DemoChatEnVivoPage() {
     await espera(900);
     if (id !== cancelar.current) return;
     setEscribiendo(false);
-    setBurbujas((b) => [...b, { de: "bot", texto: respuesta, hora: hora() }]);
+    setBurbujas((b) => [...b.map((x) => ({ ...x, leido: true })), { de: "bot", texto: respuesta, hora: hora() }]);
     setEventos((e) => [...e, { texto: "Respuesta enviada al cliente", hora: hora() }]);
     setOcupado(false);
   }, []);
@@ -76,6 +77,38 @@ export default function DemoChatEnVivoPage() {
     const t = texto.trim();
     if (!t || ocupado) return;
     setTexto("");
+    if (ia) {
+      const id = cancelar.current;
+      setOcupado(true);
+      const previas = burbujas.map((b) => ({ rol: b.de, texto: b.texto }));
+      setBurbujas((b) => [...b, { de: "cliente", texto: t, hora: hora() }]);
+      setEventos((e) => [...e, { texto: "Mensaje recibido por WhatsApp", hora: hora() }]);
+      setEscribiendo(true);
+      try {
+        const res = await fetch("/api/demos/chat", { method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store",
+          body: JSON.stringify({ ficha: negocio.ficha, nombre: negocio.nombre, botNombre: negocio.botNombre, mensajes: [...previas, { rol: "cliente", texto: t }] }) });
+        const d = (await res.json().catch(() => ({}))) as { ok?: boolean; respuesta?: string; pasos?: string[] };
+        if (id !== cancelar.current) return;
+        if (!res.ok || !d.ok || !d.respuesta) throw new Error("sin IA");
+        for (const p of d.pasos ?? []) {
+          await espera(550);
+          if (id !== cancelar.current) return;
+          setEventos((e) => [...e, { texto: p, hora: hora() }]);
+        }
+        await espera(Math.min(2200, 500 + d.respuesta.length * 18)); // «escribiendo…» proporcional a lo que contesta
+        if (id !== cancelar.current) return;
+        setEscribiendo(false);
+        setBurbujas((b) => [...b.map((x) => ({ ...x, leido: true })), { de: "bot", texto: d.respuesta!, hora: hora() }]);
+        setEventos((e) => [...e, { texto: "Respuesta enviada al cliente", hora: hora() }]);
+        setOcupado(false);
+        return;
+      } catch {
+        if (id !== cancelar.current) return;
+        // Sin IA (sin conexión o fallo): contesta con las reglas del negocio para que la reunión no se pare.
+        setEscribiendo(false);
+        setBurbujas((b) => b.slice(0, -1)); setEventos((e) => e.slice(0, -1)); setOcupado(false);
+      }
+    }
     const q = quitarTildes(t);
     const r = negocio.respuestas.find((x) => x.claves.some((c) => q.includes(quitarTildes(c))));
     await turno(t, r ? r.texto : negocio.fallback, r ? r.log : ["Intención no reconocida", "Conversación pasada al equipo", "Aviso enviado al responsable"]);
@@ -90,6 +123,7 @@ export default function DemoChatEnVivoPage() {
           <p className="text-sm text-muted-foreground">Un cliente simulado de {negocio.nombre} escribe por WhatsApp y {negocio.botNombre} le atiende. A la derecha, lo que hace el sistema por detrás.</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button variant={ia ? "default" : "outline"} size="sm" className="gap-1.5" onClick={() => setIa((v) => !v)} title="Con IA real, el bot contesta de verdad lo que escriba el cliente">{ia ? "IA real: activada" : "IA real: apagada"}</Button>
           <Button variant="outline" size="sm" className="gap-1.5" onClick={reiniciar}><Refresh2 className="size-4" /> Reiniciar</Button>
           <Button variant="outline" size="sm" disabled={ocupado || fin} onClick={() => void siguiente()}>Siguiente mensaje</Button>
           <Button size="sm" className="gap-1.5" disabled={fin && !auto} onClick={() => { if (fin) return; setAuto((a) => !a); }}>
@@ -109,12 +143,13 @@ export default function DemoChatEnVivoPage() {
             </div>
           </div>
           <div className="h-[28rem] space-y-2 overflow-y-auto px-3 py-3">
+            {burbujas.length > 0 && <div className="flex justify-center"><span className="rounded-md bg-[#e1f2fb] px-2.5 py-1 text-[11px] text-neutral-600 shadow-sm">HOY</span></div>}
             {burbujas.length === 0 && <p className="mt-16 text-center text-xs text-neutral-500">Pulsa «Reproducir guion» o escribe tu propio mensaje abajo</p>}
             {burbujas.map((b, i) => (
               <div key={i} className={cn("flex", b.de === "cliente" ? "justify-end" : "justify-start")}>
                 <div className={cn("max-w-[82%] rounded-xl px-3 py-1.5 text-sm text-neutral-900 shadow-sm", b.de === "cliente" ? "rounded-tr-sm bg-[#d9fdd3]" : "rounded-tl-sm bg-white")}>
                   <p className="break-words whitespace-pre-wrap">{b.texto}</p>
-                  <p className="mt-0.5 text-right text-[10px] text-neutral-500">{b.hora.slice(0, 5)}</p>
+                  <p className="mt-0.5 text-right text-[10px] text-neutral-500">{b.hora.slice(0, 5)}{b.de === "cliente" && <span className={cn("ml-1 font-bold tracking-[-0.2em]", b.leido ? "text-sky-500" : "text-neutral-400")}>✓✓</span>}</p>
                 </div>
               </div>
             ))}
@@ -122,7 +157,7 @@ export default function DemoChatEnVivoPage() {
             <div ref={finChat} />
           </div>
           <div className="flex items-center gap-2 bg-[#f0f0f0] px-3 py-2">
-            <Input className="h-9 rounded-full border-0 bg-white" placeholder={ocupado ? "Atendiendo…" : "Escribe como si fueras el cliente…"} value={texto} disabled={ocupado}
+            <Input className="h-9 rounded-full border-0 bg-white" placeholder={ocupado ? "Atendiendo…" : "Escribe como si fueras el cliente…"} autoFocus value={texto} disabled={ocupado}
               onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void enviarLibre(); }} />
             <Button size="icon" className="size-9 shrink-0 rounded-full bg-[#075e54] hover:bg-[#054c44]" disabled={!texto.trim() || ocupado} onClick={() => void enviarLibre()} aria-label="Enviar"><Send2 className="size-4" /></Button>
           </div>

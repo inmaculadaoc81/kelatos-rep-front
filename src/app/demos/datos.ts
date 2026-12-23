@@ -36,6 +36,8 @@ export type Negocio = {
   bandeja: string;
   botNombre: string;
   logoIniciales: string;
+  /** Datos del negocio ficticio que lee la IA en el chat en vivo (servicios, precios, horario). */
+  ficha: string;
   convs: Conv[];
   kpis: Kpis;
   meses: { mes: string; mensajes: number; antes: number }[];
@@ -55,6 +57,7 @@ const clinica: Negocio = {
   bandeja: "WhatsApp Clínica Aura",
   botNombre: "Asistente Aura",
   logoIniciales: "CA",
+  ficha: "Clínica estética Aura en Madrid (Salamanca). Horario: lunes a viernes 10:00-20:00, sábados 10:00-14:00, domingos cerrado. Tratamientos: limpieza facial 60 € (60 min), peeling químico 90 €, bótox desde 190 € (valoración previa gratuita), ácido hialurónico desde 250 €, depilación láser (piernas completas 120 € por sesión), radiofrecuencia facial 85 €. Primera valoración gratuita y sin compromiso. Cancelación gratuita hasta 24 h antes. Se paga en clínica, tarjeta o efectivo.",
   kpis: { periodo: "Últimos 90 días", tiempoAntes: "4 h 10 min", tiempoDespues: "9 s", mensajesMes: 1840, sinHumanoPct: 78, citasMes: 214, citasEtiqueta: "Citas reservadas", fueraHorarioPct: 41, horasAhorradasMes: 96 },
   meses: [
     { mes: "Jul", mensajes: 1210, antes: 1210 },
@@ -121,6 +124,7 @@ const inmobiliaria: Negocio = {
   bandeja: "WhatsApp Casa Norte",
   botNombre: "Asistente Casa Norte",
   logoIniciales: "CN",
+  ficha: "Inmobiliaria Casa Norte en Madrid (zona centro y norte). Horario: lunes a viernes 9:30-19:00, sábados visitas con cita 10:00-14:00. Cartera de ejemplo: piso 2 hab. calle Sol, 62 m², 1.150 €/mes alquiler; ático 3 hab. en Chamberí 540.000 €; estudio en Malasaña 850 €/mes; piso 3 hab. en Tetuán 365.000 €. Comisión de venta 3 % + IVA; alquiler: un mes de honorarios. Visitas con agente, 30 min. Para ofrecer opciones necesitas saber presupuesto, zona y si es compra o alquiler.",
   kpis: { periodo: "Últimos 90 días", tiempoAntes: "6 h 30 min", tiempoDespues: "12 s", mensajesMes: 960, sinHumanoPct: 71, citasMes: 88, citasEtiqueta: "Visitas agendadas", fueraHorarioPct: 47, horasAhorradasMes: 64 },
   meses: [
     { mes: "Jul", mensajes: 610, antes: 610 },
@@ -181,6 +185,7 @@ const taller: Negocio = {
   bandeja: "WhatsApp TecnoFix",
   botNombre: "Asistente TecnoFix",
   logoIniciales: "TF",
+  ficha: "Taller de reparaciones TecnoFix en Madrid (Calle Alcalá). Horario: lunes a viernes 9:30-19:00, sábados 10:00-13:30. Reparamos portátiles, móviles, tablets y consolas. Revisión gratuita y sin compromiso; presupuesto cerrado antes de tocar nada. Precios orientativos: cambio de pantalla de portátil desde 89 €, batería desde 49 €, cambio de pantalla de móvil desde 59 €, limpieza y pasta térmica 39 €, recuperación de datos desde 79 €. Garantía de 6 meses en pieza y mano de obra. Recogida y entrega a domicilio en Madrid (gratis desde 80 €). Plazos habituales: 24-72 h.",
   kpis: { periodo: "Últimos 90 días", tiempoAntes: "2 h 45 min", tiempoDespues: "7 s", mensajesMes: 2350, sinHumanoPct: 84, citasMes: 312, citasEtiqueta: "Recogidas y presupuestos", fueraHorarioPct: 36, horasAhorradasMes: 128 },
   meses: [
     { mes: "Jul", mensajes: 1500, antes: 1500 },
@@ -232,6 +237,57 @@ const taller: Negocio = {
   ],
 };
 
-export const NEGOCIOS: Negocio[] = [clinica, inmobiliaria, taller];
+
+const veterinaria: Negocio = {
+  clave: "veterinaria",
+  nombre: "Clínica Veterinaria Huellas",
+  sector: "Veterinaria",
+  bandeja: "WhatsApp Huellas",
+  botNombre: "Asistente Huellas",
+  logoIniciales: "VH",
+  ficha: "Clínica veterinaria Huellas en Madrid (Arganzuela). Horario: lunes a viernes 9:30-20:00, sábados 10:00-14:00, domingos cerrado. Urgencias 24 h por teléfono (91 000 00 00 ficticio). Servicios: consulta general 35 €, vacuna antirrábica 28 €, vacuna polivalente (perros) 32 €, vacuna trivalente (gatos) 30 €, desparasitación 15 €, microchip 40 € (con registro), analítica básica 55 €, limpieza dental desde 90 €, peluquería canina desde 25 €. Tarjeta de vacunas digital: se avisa por WhatsApp unos días antes de cada vacuna o desparasitación y se puede pedir cita con un mensaje. Se necesita nombre del dueño, nombre y especie de la mascota y motivo.",
+  kpis: { periodo: "Últimos 90 días", tiempoAntes: "3 h 20 min", tiempoDespues: "8 s", mensajesMes: 1420, sinHumanoPct: 81, citasMes: 236, citasEtiqueta: "Citas y vacunas", fueraHorarioPct: 44, horasAhorradasMes: 96 },
+  meses: [
+    { mes: "Jul", mensajes: 980, antes: 980 },
+    { mes: "Ago", mensajes: 1050, antes: 960 },
+    { mes: "Sep", mensajes: 1210, antes: 990 },
+    { mes: "Oct", mensajes: 1330, antes: 1000 },
+    { mes: "Nov", mensajes: 1420, antes: 1010 },
+  ],
+  horas: HORAS_COMUNES,
+  saludoVivo: "Hola, quiero vacunar a mi perro",
+  guion: [
+    { cliente: "Hola, quiero vacunar a mi perro", bot: "¡Hola! 🐶 Soy el asistente de Huellas. ¿Cómo se llama tu perro y cuándo fue su última vacuna?", log: ["Mensaje recibido por WhatsApp", "Intención: pedir cita de vacunación", "Se abre su ficha de mascota"] },
+    { cliente: "Se llama Toby, la última fue hace un año", bot: "Gracias. A Toby le toca la polivalente y el refuerzo de la antirrábica (60 € en total). ¿Te va bien el jueves a las 18:30?", log: ["Ficha de Toby localizada", "Calendario de vacunas consultado: toca refuerzo anual", "Hueco libre propuesto: jueves 18:30"] },
+    { cliente: "Sí, el jueves perfecto", bot: "Hecho ✅ Jueves a las 18:30 para Toby. Te escribo el miércoles para recordártelo y te dejo su tarjeta de vacunas actualizada por aquí.", log: ["Cita creada en la agenda", "Recordatorio programado 24 h antes", "Tarjeta de vacunas digital actualizada"] },
+  ],
+  respuestas: [
+    { claves: ["precio", "cuesta", "cuánto", "cuanto"], texto: "Consulta general 35 €, antirrábica 28 € y desparasitación 15 €. ¿Qué necesita tu mascota?", log: ["Intención: precio", "Tarifas consultadas"] },
+    { claves: ["horario", "abierto", "abris", "abrís"], texto: "Abrimos de lunes a viernes de 9:30 a 20:00 y los sábados de 10:00 a 14:00. Urgencias 24 h por teléfono.", log: ["Intención: horario", "Respuesta desde la ficha de la clínica"] },
+    { claves: ["urgencia", "urgente", "grave", "veneno"], texto: "Llámanos ahora mismo al teléfono de urgencias 24 h y ve preparando a tu mascota. Aviso al veterinario de guardia. 🚨", log: ["Intención: urgencia", "Aviso inmediato al veterinario de guardia"] },
+  ],
+  fallback: "Eso prefiero que lo vea un veterinario. Le paso tu consulta y te escribe en cuanto pueda. 🐾",
+  convs: [
+    { id: "c1", nombre: "Lucía Marín", telefono: "+34 611 ••• 120", estado: "open", hora: "18:05", noLeidos: 0, etiquetas: ["vacuna", "perro"], asignado: "bot", resumen: "Cita de vacunación para su perro Toby. Recordatorio programado.", resultado: "Cita reservada", mensajes: [
+      { rol: "cliente", texto: "Hola, quiero vacunar a mi perro", hora: "18:00" },
+      { rol: "bot", texto: "¡Hola! 🐶 ¿Cómo se llama tu perro y cuándo fue su última vacuna?", hora: "18:00" },
+      { rol: "cliente", texto: "Toby, hace un año", hora: "18:02" },
+      { rol: "bot", texto: "Le toca el refuerzo anual. ¿Te va bien el jueves a las 18:30?", hora: "18:02" },
+      { rol: "cliente", texto: "Sí, perfecto", hora: "18:04" },
+      { rol: "bot", texto: "Hecho ✅ Jueves 18:30. Te aviso el miércoles.", hora: "18:05" },
+    ] },
+    { id: "c2", nombre: "Pablo Ríos", telefono: "+34 622 ••• 774", estado: "open", hora: "11:40", noLeidos: 1, etiquetas: ["urgencia"], asignado: "equipo", resumen: "Gato que no come desde ayer. Pasado al veterinario de guardia.", resultado: "Pasada al equipo", mensajes: [
+      { rol: "cliente", texto: "Mi gato no come desde ayer y está muy decaído", hora: "11:38" },
+      { rol: "bot", texto: "Lo siento mucho. Aviso ahora mismo al veterinario para que te llame en unos minutos. 🙏", hora: "11:38" },
+      { rol: "nota", texto: "Llamar ya. Posible cuadro digestivo, ofrecer hueco hoy.", hora: "11:38" },
+    ] },
+    { id: "c3", nombre: "Marta Gil", telefono: "+34 699 ••• 305", estado: "resolved", hora: "09:55", noLeidos: 0, etiquetas: ["horario"], asignado: "bot", resumen: "Pregunta el horario del sábado. Resuelta.", resultado: "Resuelta por el bot", mensajes: [
+      { rol: "cliente", texto: "¿Abrís el sábado?", hora: "09:54" },
+      { rol: "bot", texto: "Sí, los sábados de 10:00 a 14:00. 🐾", hora: "09:54" },
+    ] },
+  ],
+};
+
+export const NEGOCIOS: Negocio[] = [veterinaria, clinica, inmobiliaria, taller];
 export const NEGOCIO_POR_DEFECTO = NEGOCIOS[0].clave;
 export const negocioPorClave = (clave: string): Negocio => NEGOCIOS.find((n) => n.clave === clave) ?? NEGOCIOS[0];
