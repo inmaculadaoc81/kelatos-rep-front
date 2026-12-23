@@ -30,6 +30,7 @@ export default function DemosIndex() {
       <h2 className="mb-2 mt-8 text-sm font-semibold">Más para enseñar</h2>
       <div className="flex flex-wrap gap-3 text-sm">
         <Link href="/demos/whatsapp/bandeja" className="flex items-center gap-2 rounded-lg border px-3 py-2 hover:border-primary"><Message className="size-4" /> Bandeja de conversaciones</Link>
+        <Link href="/demos/recordatorios" className="flex items-center gap-2 rounded-lg border px-3 py-2 hover:border-primary"><Flash className="size-4" /> Recordatorios automáticos de citas</Link>
         <Link href="/demos/whatsapp/resultados" className="flex items-center gap-2 rounded-lg border px-3 py-2 hover:border-primary"><Chart className="size-4" /> Panel de resultados</Link>
       </div>
     </div>

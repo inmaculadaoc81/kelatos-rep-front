@@ -20,6 +20,11 @@ const GRUPOS: GrupoNavegacionBase[] = [
       { label: "Chat en vivo", href: "/demos/whatsapp/chat-en-vivo", icon: Flash },
     ],
   },
+  {
+    titulo: "Recordatorios de citas",
+    icon: Flash,
+    items: [{ label: "Avisos automáticos", href: "/demos/recordatorios", icon: Flash }],
+  },
 ];
 
 export function DemosSidebar({ session }: { session: Session | null }) {
