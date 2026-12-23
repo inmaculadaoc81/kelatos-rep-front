@@ -149,7 +149,15 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
       if (audios && contestada.current) {
         setMensaje("Guardando la grabación…");
         try {
-          await post(`/api/telefonia/${id}/audio`, { mezcla: audios.mezcla, empleado: audios.empleado, cliente: audios.cliente, duracionSeg: duracion });
+          // Cada pista se sube en trozos de ~400 KB: un cuerpo grande se cortaba por el camino («Cuerpo inválido»).
+          for (const [clave, pista] of Object.entries(audios)) {
+            const TROZO = 400_000;
+            const total = Math.max(1, Math.ceil(pista.base64.length / TROZO));
+            for (let i = 0; i < total; i++) {
+              await post(`/api/telefonia/${id}/audio-parte`, { clave, mime: pista.mime, indice: i, datos: pista.base64.slice(i * TROZO, (i + 1) * TROZO) });
+            }
+          }
+          await post(`/api/telefonia/${id}/audio`, { porPartes: true, duracionSeg: duracion });
           toast.success("Llamada guardada. En unos segundos tendrá transcripción en Informes → Llamadas.");
         } catch (e) {
           toast.error("La llamada terminó pero no se pudo guardar la grabación: " + (e instanceof Error ? e.message : "error"));
