@@ -311,7 +311,8 @@ export default function LeadsInstagramPage() {
                     <Button key={x.k} size="sm" variant={estadoDe(abierto) === x.k ? "default" : "outline"} className="h-7 px-2 text-xs" disabled={guardando} onClick={() => guardarEstado(abierto, x.k, nota)}>{x.t}</Button>
                   ))}
                 </div>
-                <textarea className="min-h-16 w-full rounded-md border border-input bg-background p-2 text-sm" placeholder="Nota opcional (se guarda al pulsar un estado)" maxLength={500} value={nota} onChange={(e) => setNota(e.target.value)} />
+                <textarea className="min-h-16 w-full rounded-md border border-input bg-background p-2 text-sm" placeholder="Nota opcional (se guarda al pulsar un estado o con «Guardar nota»)" maxLength={500} value={nota} onChange={(e) => setNota(e.target.value)} />
+                <Button size="sm" className="h-7 px-3 text-xs" disabled={guardando || !nota.trim()} onClick={() => guardarEstado(abierto, estadoDe(abierto), nota)}>Guardar nota</Button>
                 {estados[abierto.usuario]?.historial?.length ? (
                   <ul className="space-y-1 text-xs text-muted-foreground">
                     {estados[abierto.usuario]!.historial!.slice(0, 5).map((h, i) => (
