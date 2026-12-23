@@ -91,7 +91,7 @@ export function ContarEfectivoDialog({
         onOpenChange(o);
       }}
     >
-      <DialogContent className="max-w-md sm:max-w-md max-h-[90vh] overflow-y-auto" showCloseButton={!enviando}>
+      <DialogContent className="max-w-xl sm:max-w-xl max-h-[90vh] overflow-y-auto" showCloseButton={!enviando}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Coin1 className="size-5" /> Conteo de caja
@@ -105,10 +105,10 @@ export function ContarEfectivoDialog({
           <p className="text-xs text-muted-foreground">
             Según el sistema hay ahora: <span className="font-medium text-foreground">{euros(saldo)}</span>
           </p>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-md border p-3">
+          <div className="grid grid-cols-1 gap-x-8 gap-y-2 rounded-md border p-3 sm:grid-cols-2">
             {DENOMINACIONES.map((d) => (
               <div key={d} className="flex items-center justify-between gap-2">
-                <Label htmlFor={`den-${d}`} className="w-16 text-sm font-normal">{d >= 5 ? "Billete" : "Moneda"} {d >= 1 ? d : d.toFixed(2).replace(".", ",")} €</Label>
+                <Label htmlFor={`den-${d}`} className="whitespace-nowrap text-sm font-normal">{d >= 5 ? "Billete" : "Moneda"} {d >= 1 ? d : d.toFixed(2).replace(".", ",")} €</Label>
                 <Input id={`den-${d}`} type="number" inputMode="numeric" min={0} step={1} className="h-8 w-20 text-right" placeholder="0" value={cantidades[String(d)] ?? ""} onChange={(e) => setCantidades((c) => ({ ...c, [String(d)]: e.target.value }))} />
               </div>
             ))}
