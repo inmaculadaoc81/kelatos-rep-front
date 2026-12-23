@@ -35,6 +35,13 @@ const REGLAS: Regla[] = [
   { metodo: "GET", patron: /^ig\/trabajos\/\d+$/, admin: false },
   { metodo: "POST", patron: /^ig\/trabajos\/\d+\/(cerrar|cancelar|enriquecer-todos)$/, admin: false },
   { metodo: "POST", patron: /^ig\/contactos\/\d+\/(enriquecer|lead|descartar|dato|dato-quitar)$/, admin: false },
+  { metodo: "POST", patron: /^ig\/leads\/(dato|dato-quitar)$/, admin: false },
+  // Scrapping de Google Maps
+  { metodo: "GET", patron: /^maps\/busquedas$/, admin: false },
+  { metodo: "POST", patron: /^maps\/busquedas$/, admin: false },
+  { metodo: "POST", patron: /^maps\/busquedas\/\d+\/cancelar$/, admin: false },
+  { metodo: "GET", patron: /^maps\/busquedas\/\d+\/negocios$/, admin: false },
+  { metodo: "POST", patron: /^maps\/negocios\/\d+\/(descartar|dato|dato-quitar|lead)$/, admin: false },
   // ventas y comisión, seguimiento, correos desde la ficha, «no volver a llamar», avisos y objetivos
   { metodo: "GET", patron: /^ventas$/, admin: false },
   { metodo: "POST", patron: /^ventas$/, admin: false },

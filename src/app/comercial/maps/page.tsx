@@ -1,0 +1,200 @@
+"use client";
+
+import { Fragment, useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { apiComercial } from "@/lib/comercial";
+import { cn } from "@/lib/utils";
+import { AnadirDato, FichaContacto, type InfoContacto, type TipoDato } from "../ficha-contacto";
+
+interface Busqueda {
+  id: number; consulta: string; lugar: string; limite: number; estado: "pendiente" | "en_curso" | "hecho" | "error" | "cancelado"; progreso: string | null; error: string | null;
+  creado_por: string; creado_en: string; negocios: number; con_telefono: number;
+}
+interface Trabajador { visto: string | null; conectado: boolean; hoy: number; limiteDia: number }
+interface Negocio {
+  id: number; nombre: string; categoria: string | null; valoracion: number | null; resenas: number | null; direccion: string | null; telefono: string | null; web: string | null; url_maps: string | null;
+  info: { emails?: string[]; telefonos?: string[]; whatsapp?: string[]; manual?: InfoContacto["manual"] }; estado: "nuevo" | "descartado" | "lead";
+}
+
+const ESTADO_TXT: Record<string, { t: string; c: string }> = {
+  pendiente: { t: "En cola", c: "bg-slate-500/10 text-slate-600 dark:text-slate-300" },
+  en_curso: { t: "Leyendo…", c: "bg-sky-500/10 text-sky-700 dark:text-sky-400" },
+  hecho: { t: "Lista", c: "bg-green-500/10 text-green-700 dark:text-green-400" },
+  error: { t: "Error", c: "bg-red-500/10 text-red-700 dark:text-red-400" },
+  cancelado: { t: "Cancelada", c: "bg-slate-500/10 text-slate-600" },
+};
+const fechaCorta = (iso?: string | null) => (iso ? new Date(iso).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" }) : "");
+
+function infoDe(n: Negocio): InfoContacto {
+  const tels = [...(n.telefono ? [n.telefono] : []), ...(n.info.telefonos || [])];
+  const wa = n.info.whatsapp?.[0];
+  return {
+    empresa: n.nombre, categoria: n.categoria || undefined, telefonos: tels.filter((t, k, a) => a.indexOf(t) === k), web: n.web || undefined, whatsapp: wa,
+    emails: (n.info.emails || []).map((email) => ({ email, valido: false, tipo: "de su web" })), direccion: n.direccion || undefined, manual: n.info.manual,
+  };
+}
+
+export default function GoogleMapsPage() {
+  const [consulta, setConsulta] = useState("");
+  const [lugar, setLugar] = useState("");
+  const [limite, setLimite] = useState(40);
+  const [enviando, setEnviando] = useState(false);
+  const [busquedas, setBusquedas] = useState<Busqueda[] | null>(null);
+  const [trabajador, setTrabajador] = useState<Trabajador | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [abierta, setAbierta] = useState<number | null>(null);
+  const [negocios, setNegocios] = useState<Negocio[] | null>(null);
+  const [filtro, setFiltro] = useState<"utiles" | "sin_telefono" | "descartados" | "todos">("utiles");
+  const [fichaId, setFichaId] = useState<number | null>(null);
+  const [ocupado, setOcupado] = useState<number | null>(null);
+
+  const cargar = useCallback(async () => {
+    try {
+      const d = await apiComercial<{ busquedas: Busqueda[]; trabajador: Trabajador }>("maps/busquedas");
+      setBusquedas(d.busquedas); setTrabajador(d.trabajador); setError(null);
+      if (abierta) {
+        const x = await apiComercial<{ negocios: Negocio[] }>(`maps/busquedas/${abierta}/negocios`);
+        setNegocios(x.negocios);
+      }
+    } catch (e) { setError(e instanceof Error ? e.message : "No se pudo cargar"); }
+  }, [abierta]);
+
+  useEffect(() => { void cargar(); }, [cargar]);
+  const hayActivas = !!busquedas?.some((b) => b.estado === "pendiente" || b.estado === "en_curso");
+  useEffect(() => {
+    const t = setInterval(() => void cargar(), hayActivas ? 6000 : 30000);
+    return () => clearInterval(t);
+  }, [cargar, hayActivas]);
+
+  async function buscar() {
+    setEnviando(true);
+    try {
+      await apiComercial("maps/busquedas", { metodo: "POST", cuerpo: { consulta, lugar, limite } });
+      toast.success("Búsqueda en cola: tarda unos minutos");
+      setConsulta("");
+      await cargar();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo crear"); } finally { setEnviando(false); }
+  }
+  async function cancelar(b: Busqueda) {
+    try { await apiComercial(`maps/busquedas/${b.id}/cancelar`, { metodo: "POST" }); await cargar(); } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo cancelar"); }
+  }
+  async function accion(n: Negocio, ruta: string, ok: string, cuerpo?: object) {
+    setOcupado(n.id);
+    try { await apiComercial(`maps/negocios/${n.id}/${ruta}`, { metodo: "POST", cuerpo }); toast.success(ok); await cargar(); } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo"); } finally { setOcupado(null); }
+  }
+  async function anadirDato(id: number, tipo: TipoDato, valor: string, etiqueta: string): Promise<boolean> {
+    try { await apiComercial(`maps/negocios/${id}/dato`, { metodo: "POST", cuerpo: { tipo, valor, etiqueta } }); toast.success("Dato añadido"); await cargar(); return true; } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo añadir"); return false; }
+  }
+  async function quitarDato(id: number, tipo: TipoDato, valor: string) {
+    try { await apiComercial(`maps/negocios/${id}/dato-quitar`, { metodo: "POST", cuerpo: { tipo, valor } }); await cargar(); } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo quitar"); }
+  }
+
+  const lista = (negocios || []).filter((n) =>
+    filtro === "descartados" ? n.estado === "descartado"
+      : n.estado === "descartado" ? false
+        : filtro === "utiles" ? !!n.telefono || !!n.info.telefonos?.length || !!n.info.manual?.telefono?.length
+          : filtro === "sin_telefono" ? !n.telefono && !n.info.telefonos?.length && !n.info.manual?.telefono?.length : true);
+  const busquedaAbierta = busquedas?.find((b) => b.id === abierta);
+
+  return (
+    <div className="space-y-5 p-4">
+      <div>
+        <h1 className="text-xl font-semibold">Google Maps: buscar negocios</h1>
+        <p className="text-sm text-muted-foreground">Escribe qué negocios buscas y dónde. El sistema los lee de Google Maps (nombre, teléfono, web, valoración) con pausas, para no dar problemas. Los puedes pasar a lead y llamarlos desde el panel.</p>
+      </div>
+
+      <div className="rounded-lg border p-4">
+        <div className="grid gap-3 md:grid-cols-[1fr_1fr_8rem_auto]">
+          <div><label className="text-xs text-muted-foreground">Tipo de negocio</label><Input value={consulta} onChange={(e) => setConsulta(e.target.value)} placeholder="ej. clínicas dentales" /></div>
+          <div><label className="text-xs text-muted-foreground">Ciudad o zona</label><Input value={lugar} onChange={(e) => setLugar(e.target.value)} placeholder="ej. Madrid, España" /></div>
+          <div><label className="text-xs text-muted-foreground">Cuántos (5–120)</label><Input type="number" min={5} max={120} value={limite} onChange={(e) => setLimite(Number(e.target.value) || 40)} /></div>
+          <div className="flex items-end"><Button disabled={enviando || consulta.trim().length < 3 || lugar.trim().length < 2} onClick={() => void buscar()}>{enviando ? "Enviando…" : "Buscar"}</Button></div>
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">
+          {trabajador ? <>El lector {trabajador.conectado ? "está conectado" : "no responde ahora (puede estar descansando)"} · hoy se han leído {trabajador.hoy} de {trabajador.limiteDia} negocios permitidos al día.</> : "Comprobando el lector…"}
+        </p>
+      </div>
+
+      {error && <p className="text-sm text-red-600">{error}</p>}
+
+      <div className="space-y-2">
+        <h2 className="text-sm font-semibold">Búsquedas</h2>
+        {!busquedas ? <Skeleton className="h-20 w-full" /> : busquedas.length === 0 ? <p className="text-sm text-muted-foreground">Todavía no hay búsquedas.</p> : (
+          <div className="overflow-x-auto rounded-lg border">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/40 text-left text-xs text-muted-foreground"><tr><th className="p-2">Búsqueda</th><th className="p-2">Estado</th><th className="p-2">Negocios</th><th className="p-2">Con teléfono</th><th className="p-2">Quién · cuándo</th><th className="p-2" /></tr></thead>
+              <tbody>
+                {busquedas.map((b) => {
+                  const e = ESTADO_TXT[b.estado];
+                  return (
+                    <tr key={b.id} className={cn("border-t", abierta === b.id && "bg-muted/30")}>
+                      <td className="p-2 font-medium">{b.consulta} <span className="font-normal text-muted-foreground">· {b.lugar}</span></td>
+                      <td className="p-2"><span className={cn("rounded px-1.5 py-0.5 text-xs", e.c)}>{e.t}</span>{(b.estado === "en_curso" || b.estado === "error") && <div className="mt-0.5 text-xs text-muted-foreground">{b.error || b.progreso}</div>}</td>
+                      <td className="p-2">{b.negocios}</td>
+                      <td className="p-2">{b.con_telefono}</td>
+                      <td className="p-2 text-xs text-muted-foreground">{b.creado_por.split("@")[0]} · {fechaCorta(b.creado_en)}</td>
+                      <td className="p-2 text-right whitespace-nowrap">
+                        {(b.estado === "pendiente" || b.estado === "en_curso") && <Button size="sm" variant="outline" onClick={() => void cancelar(b)}>Cancelar</Button>}{" "}
+                        {b.negocios > 0 && <Button size="sm" variant={abierta === b.id ? "default" : "outline"} onClick={() => { setNegocios(null); setFichaId(null); setAbierta(abierta === b.id ? null : b.id); }}>{abierta === b.id ? "Cerrar" : "Ver negocios"}</Button>}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {abierta && (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-sm font-semibold">{busquedaAbierta ? `${busquedaAbierta.consulta} · ${busquedaAbierta.lugar}` : "Negocios"}</h2>
+            {([["utiles", "Con teléfono"], ["sin_telefono", "Sin teléfono"], ["descartados", "Descartados"], ["todos", "Todos"]] as const).map(([k, t]) => (
+              <Button key={k} size="sm" variant={filtro === k ? "default" : "outline"} onClick={() => setFiltro(k)}>{t}</Button>
+            ))}
+          </div>
+          {!negocios ? <Skeleton className="h-24 w-full" /> : lista.length === 0 ? <p className="text-sm text-muted-foreground">No hay negocios en esta vista.</p> : (
+            <div className="overflow-x-auto rounded-lg border">
+              <table className="w-full text-sm">
+                <thead className="bg-muted/40 text-left text-xs text-muted-foreground"><tr><th className="p-2">Negocio</th><th className="p-2">Valoración</th><th className="p-2">Teléfono</th><th className="p-2">Web</th><th className="p-2">Dirección</th><th className="p-2" /></tr></thead>
+                <tbody>
+                  {lista.map((n) => (
+                    <Fragment key={n.id}>
+                      <tr className={cn("border-t align-top", n.estado === "lead" && "bg-green-500/5")}>
+                        <td className="p-2"><div className="font-medium">{n.nombre}</div><div className="text-xs text-muted-foreground">{n.categoria}</div></td>
+                        <td className="p-2 whitespace-nowrap">{n.valoracion ? `★ ${String(n.valoracion).replace(".", ",")}` : "—"}{n.resenas ? <span className="text-xs text-muted-foreground"> ({n.resenas})</span> : null}</td>
+                        <td className="p-2 whitespace-nowrap">{n.telefono || "—"}</td>
+                        <td className="max-w-[12rem] truncate p-2">{n.web ? <a className="text-sky-600 hover:underline" href={n.web} target="_blank" rel="noreferrer">{n.web.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a> : "—"}</td>
+                        <td className="max-w-[14rem] p-2 text-xs text-muted-foreground">{n.direccion || "—"}</td>
+                        <td className="p-2 text-right whitespace-nowrap">
+                          <Button size="sm" variant="outline" onClick={() => setFichaId(fichaId === n.id ? null : n.id)}>{fichaId === n.id ? "Cerrar ficha" : "Ficha"}</Button>{" "}
+                          {n.estado === "lead" ? <span className="text-xs text-green-700">Lead creado</span> : n.estado === "descartado"
+                            ? <Button size="sm" variant="outline" disabled={ocupado === n.id} onClick={() => void accion(n, "descartar", "Recuperado", { volver: true })}>Recuperar</Button>
+                            : <>
+                              <Button size="sm" variant="outline" disabled={ocupado === n.id} onClick={() => void accion(n, "descartar", "Descartado: está en «Descartados»")}>Descartar</Button>{" "}
+                              <Button size="sm" disabled={ocupado === n.id} onClick={() => void accion(n, "lead", "Lead creado")}>Crear lead</Button>
+                            </>}
+                        </td>
+                      </tr>
+                      {fichaId === n.id && (
+                        <tr className="border-t bg-muted/20"><td colSpan={6} className="p-3 text-xs">
+                          <FichaContacto i={infoDe(n)} quitar={(tp, v) => void quitarDato(n.id, tp, v)} />
+                          {n.url_maps && <p className="mt-1"><a className="text-sky-600 hover:underline" href={n.url_maps} target="_blank" rel="noreferrer">Abrir en Google Maps</a></p>}
+                          <div className="mt-2"><AnadirDato onAnadir={(tp, v, et) => anadirDato(n.id, tp, v, et)} /></div>
+                        </td></tr>
+                      )}
+                    </Fragment>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
