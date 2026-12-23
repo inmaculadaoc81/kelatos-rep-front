@@ -21,6 +21,7 @@ import { limpiarRespuestaCliente } from "@/lib/texto";
 import { toast } from "sonner";
 import { useSondeoVisible } from "@/hooks/use-sondeo-visible";
 import { ListaDiagnosticosPendientes, useDiagnosticosPendientes } from "./diagnostico-pendiente";
+import { ListaAvisosEfectivo, useAvisosEfectivo } from "./efectivo-avisos";
 
 interface PresupuestoPendiente {
   presupuestoId: string;
@@ -95,8 +96,9 @@ export function NotificacionesBell() {
   const [noLeidas, setNoLeidas] = useState(0);
   const [cargando, setCargando] = useState(false);
   const [abierto, setAbierto] = useState(false);
-  const [vista, setVista] = useState<"notificaciones" | "diagnostico">("notificaciones");
+  const [vista, setVista] = useState<"notificaciones" | "diagnostico" | "efectivo">("notificaciones");
   const diagnostico = useDiagnosticosPendientes();
+  const efectivo = useAvisosEfectivo();
   const [filtroFecha, setFiltroFecha] = useState<FiltroFecha>("todas");
   const [filtroTipo, setFiltroTipo] = useState<FiltroTipo>("todos");
   const [seleccionado, setSeleccionado] = useState<WebhookEvento | null>(null);
@@ -199,6 +201,14 @@ export function NotificacionesBell() {
             {noLeidas > 9 ? "9+" : noLeidas}
           </span>
         )}
+        {efectivo.avisos.length > 0 && (
+          <span
+            className="absolute -bottom-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white"
+            title={`${efectivo.avisos.length} conteos de caja con diferencia`}
+          >
+            {efectivo.avisos.length > 99 ? "99+" : efectivo.avisos.length}
+          </span>
+        )}
         {diagnostico.pendientes.length > 0 && (
           <span
             className="absolute -bottom-0.5 -left-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold text-amber-950"
@@ -230,7 +240,8 @@ export function NotificacionesBell() {
               [
                 { valor: "notificaciones", label: "Presupuestos y consultas" },
                 { valor: "diagnostico", label: "Diagnóstico sin cobrar" },
-              ] as const
+                ...(efectivo.permitido ? [{ valor: "efectivo", label: "Efectivo" }] : []),
+              ] as { valor: "notificaciones" | "diagnostico" | "efectivo"; label: string }[]
             ).map((t) => (
               <button
                 key={t.valor}
@@ -244,6 +255,9 @@ export function NotificacionesBell() {
                 )}
               >
                 {t.label}
+                {t.valor === "efectivo" && efectivo.avisos.length > 0 && (
+                  <span className="rounded-full bg-red-100 px-1.5 text-[11px] font-bold text-red-700">{efectivo.avisos.length}</span>
+                )}
                 {t.valor === "diagnostico" && diagnostico.pendientes.length > 0 && (
                   <span className="rounded-full bg-amber-100 px-1.5 text-[11px] font-bold text-amber-800">{diagnostico.pendientes.length}</span>
                 )}
@@ -251,7 +265,9 @@ export function NotificacionesBell() {
             ))}
           </div>
 
-          {vista === "diagnostico" ? (
+          {vista === "efectivo" ? (
+            <ListaAvisosEfectivo avisos={efectivo.avisos} />
+          ) : vista === "diagnostico" ? (
             <ListaDiagnosticosPendientes pendientes={diagnostico.pendientes} dias={diagnostico.dias} error={diagnostico.error} />
           ) : (
           <>
