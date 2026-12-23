@@ -43,6 +43,8 @@ export default function ReelsViralesPage() {
   const [abierto, setAbierto] = useState<number | null>(null);
   const [detalle, setDetalle] = useState<{ trabajo: Trabajo; comentaristas: Comentarista[] } | null>(null);
   const [filtro, setFiltro] = useState<"interesantes" | "descartados" | "otros" | "todos">("interesantes");
+  const [desde, setDesde] = useState("");
+  const [hasta, setHasta] = useState("");
   const [ocupado, setOcupado] = useState<number | null>(null);
   const [fichaId, setFichaId] = useState<number | null>(null);
   const [previa, setPrevia] = useState<{ code: string; autor?: string } | null>(null);
@@ -119,7 +121,12 @@ export default function ReelsViralesPage() {
   }
 
   const restantes = trabajador ? Object.values(trabajador.perfiles).reduce((s, p) => s + Math.max(0, p.max - p.hechos), 0) : null;
-  const todos = detalle?.comentaristas ?? [];
+  const diaMadrid = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }) : "");
+  const todos = (detalle?.comentaristas ?? []).filter((c) => {
+    if (!desde && !hasta) return true;
+    const d = diaMadrid(c.fecha);
+    return !!d && (!desde || d >= desde) && (!hasta || d <= hasta);
+  });
   const lista = todos.filter((c) => (filtro === "todos" ? true : filtro === "descartados" ? !!c.descartado : filtro === "interesantes" ? c.interesante && !c.descartado : !c.interesante && !c.descartado));
   const nInt = todos.filter((c) => c.interesante && !c.descartado).length;
   const nDesc = todos.filter((c) => c.descartado).length;
@@ -219,6 +226,15 @@ export default function ReelsViralesPage() {
                 {f === "interesantes" ? `Interesantes (${nInt})` : f === "descartados" ? `Descartados (${nDesc})` : f === "otros" ? `No interesantes (${todos.length - todos.filter((c) => c.interesante).length - todos.filter((c) => !c.interesante && c.descartado).length})` : "Todos"}
               </Button>
             ))}
+            <div className="flex w-full flex-wrap items-center gap-2 text-xs">
+              <span className="text-muted-foreground">Fecha del comentario:</span>
+              <label className="flex items-center gap-1">desde <input type="date" className="h-7 rounded-md border bg-background px-2" value={desde} max={hasta || undefined} onChange={(e) => setDesde(e.target.value)} /></label>
+              <label className="flex items-center gap-1">hasta <input type="date" className="h-7 rounded-md border bg-background px-2" value={hasta} min={desde || undefined} onChange={(e) => setHasta(e.target.value)} /></label>
+              {[["Hoy", 0], ["Últimos 7 días", 7], ["Últimos 30 días", 30]].map(([t, n]) => (
+                <Button key={String(t)} size="sm" variant="outline" className="h-7 text-xs" onClick={() => { const h = new Date(); const d = new Date(); d.setDate(d.getDate() - Number(n)); setDesde(diaMadrid(d.toISOString())); setHasta(diaMadrid(h.toISOString())); }}>{t}</Button>
+              ))}
+              {(desde || hasta) && <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { setDesde(""); setHasta(""); }}>Quitar fechas</Button>}
+            </div>
           </div>
           {!detalle && <Skeleton className="h-40 w-full" />}
           {detalle && (
