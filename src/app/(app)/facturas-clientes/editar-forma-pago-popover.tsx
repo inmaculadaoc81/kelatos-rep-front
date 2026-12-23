@@ -27,7 +27,9 @@ function origenSoportado(f: FacturaCliente): string | null {
   if ((f.formaPago || "").trim().toLowerCase() === "multiforma") return null;
   if (f.esVenta) return "venta";
   if (f.esTicketManual) return "ticket_manual";
-  if (f.esAlquiler || f.esManual) return null;
+  if (f.esAlquiler) return null;
+  // Factura manual de un solo pago (la de varios pagos lleva desglose y no se edita con un selector simple).
+  if (f.esManual) return f.formaPagoDesglose && f.formaPagoDesglose.length ? null : "factura_manual";
   return "reparacion";
 }
 
