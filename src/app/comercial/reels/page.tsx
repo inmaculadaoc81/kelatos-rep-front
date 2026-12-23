@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { apiComercial } from "@/lib/comercial";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { useComercial } from "../contexto";
 import { AnadirDato, FichaContacto, type InfoContacto, type TipoDato } from "../ficha-contacto";
 
 interface Trabajo {
@@ -48,6 +49,9 @@ export default function ReelsViralesPage() {
   const [ocupado, setOcupado] = useState<number | null>(null);
   const [fichaId, setFichaId] = useState<number | null>(null);
   const [previa, setPrevia] = useState<{ code: string; autor?: string } | null>(null);
+  const { admin } = useComercial();
+  const [pagina, setPagina] = useState(0);
+  const [porPagina, setPorPagina] = useState(20);
 
   const cargar = useCallback(async () => {
     try {
@@ -127,7 +131,16 @@ export default function ReelsViralesPage() {
     const d = diaMadrid(c.fecha);
     return !!d && (!desde || d >= desde) && (!hasta || d <= hasta);
   });
-  const lista = todos.filter((c) => (filtro === "todos" ? true : filtro === "descartados" ? !!c.descartado : filtro === "interesantes" ? c.interesante && !c.descartado : !c.interesante && !c.descartado));
+  const conInfo = (c: Comentarista) => { const i = c.info || {}; return !!(i.web || i.bio || (i.emails && i.emails.length) || i.email || i.telefono || i.whatsapp || i.empresa || i.cif || i.razon_social); };
+  // Primero los que ya tienen información, luego los que se están buscando, luego el resto (personales al final); dentro de cada grupo, por nota.
+  const rango = (c: Comentarista) => (conInfo(c) ? 0 : c.info_estado === "en_curso" || c.info_estado === "pendiente" ? 1 : c.info?.personal ? 3 : 2);
+  const filtrada = todos.filter((c) => (filtro === "todos" ? true : filtro === "descartados" ? !!c.descartado : filtro === "interesantes" ? c.interesante && !c.descartado : !c.interesante && !c.descartado));
+  const ordenada = [...filtrada].sort((a, b) => rango(a) - rango(b) || b.nota - a.nota || a.id - b.id);
+  const nPaginas = Math.max(1, Math.ceil(ordenada.length / porPagina));
+  const paginaOk = Math.min(pagina, nPaginas - 1);
+  const lista = ordenada.slice(paginaOk * porPagina, (paginaOk + 1) * porPagina);
+  const nBuscando = filtrada.filter((c) => c.info_estado === "en_curso" || c.info_estado === "pendiente").length;
+  const nListos = filtrada.filter(conInfo).length;
   const nInt = todos.filter((c) => c.interesante && !c.descartado).length;
   const nDesc = todos.filter((c) => c.descartado).length;
 
@@ -135,7 +148,7 @@ export default function ReelsViralesPage() {
     <div className="space-y-4 p-4">
       <div>
         <h1 className="text-lg leading-tight font-semibold">Reels virales</h1>
-        <p className="text-sm text-muted-foreground">Pega el enlace de un reel, o el perfil de una cuenta (@n8nlabs) para usar sus reels más vistos, y se sacan todas las cuentas que comentaron. Se ordenan solas en «interesantes» y «no interesantes». No se entra a ningún perfil salvo que pulses «Buscar información».</p>
+        <p className="text-sm text-muted-foreground">Pega el enlace de un reel, o el perfil de una cuenta (@n8nlabs) para usar sus reels más vistos, y se sacan todas las cuentas que comentaron. Se ordenan solas en «interesantes» y «no interesantes». La información (web, teléfono, correo) se busca sola en los negocios y profesionales; en el resto puedes pulsar «Buscar información».</p>
       </div>
 
       <div className="space-y-2 rounded-xl border bg-card p-3 shadow-sm">
@@ -154,10 +167,10 @@ export default function ReelsViralesPage() {
             </select>
           </label>
           <Button size="sm" onClick={lanzar} disabled={enviando}>{enviando ? "Enviando…" : "Extraer comentarios"}</Button>
-          <Button size="sm" variant={trabajador?.pausado ? "default" : "outline"} className="ml-auto" disabled={!trabajador} onClick={async () => {
+          {admin && <Button size="sm" variant={trabajador?.pausado ? "default" : "outline"} className="ml-auto" disabled={!trabajador} onClick={async () => {
             try { await apiComercial("ig/pausa", { metodo: "POST", cuerpo: { pausado: !trabajador?.pausado } }); toast.success(trabajador?.pausado ? "Reanudado" : "En pausa: no coge más trabajos (el actual termina)"); await cargar(); }
             catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo"); }
-          }}>{trabajador?.pausado ? "Reanudar" : "Pausar"}</Button>
+          }}>{trabajador?.pausado ? "Reanudar" : "Pausar"}</Button>}
           <Button size="sm" variant="outline" onClick={async () => {
             if (!window.confirm("¿Quitar de la cola todas las búsquedas de información que aún no han empezado?")) return;
             try { const d = await apiComercial<{ cancelados: number }>("ig/cola/vaciar-info", { metodo: "POST", cuerpo: {} }); toast.success(`${d.cancelados} quitadas de la cola`); await cargar(); }
@@ -185,7 +198,7 @@ export default function ReelsViralesPage() {
             </thead>
             <tbody>
               {trabajos.map((t) => (
-                <tr key={t.id} className={cn("border-b last:border-0", t.tipo === "cuenta" ? "" : "cursor-pointer hover:bg-muted/40", abierto === t.id && "bg-muted/50")} onClick={() => { if (t.tipo === "cuenta") return; setAbierto(t.id); setDetalle(null); setFiltro("interesantes"); }}>
+                <tr key={t.id} className={cn("border-b last:border-0", t.tipo === "cuenta" ? "" : "cursor-pointer hover:bg-muted/40", abierto === t.id && "bg-muted/50")} onClick={() => { if (t.tipo === "cuenta") return; setAbierto(t.id); setDetalle(null); setFiltro("interesantes"); setPagina(0); }}>
                   <td className="px-3 py-2">
                     <div className="flex items-center gap-2.5">
                       {t.tipo !== "cuenta" && (
@@ -226,12 +239,8 @@ export default function ReelsViralesPage() {
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base font-semibold">Comentaristas{detalle?.trabajo.reel.autor ? ` del reel de @${detalle.trabajo.reel.autor}` : ""}</h2>
-            <Button size="sm" variant="outline" className="ml-auto h-7 text-xs" onClick={async () => {
-              try { const d = await apiComercial<{ en_cola: number }>(`ig/trabajos/${abierto}/enriquecer-todos`, { metodo: "POST", cuerpo: { max: 40 } }); toast.success(d.en_cola ? `Buscando datos de ${d.en_cola} contactos` : "No hay más interesantes sin datos"); await cargar(); }
-              catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo"); }
-            }}>Buscar datos de los interesantes (hasta 40)</Button>
             {(["interesantes", "descartados", "otros", "todos"] as const).map((f) => (
-              <Button key={f} size="sm" variant={filtro === f ? "default" : "outline"} className="h-7 text-xs" onClick={() => setFiltro(f)}>
+              <Button key={f} size="sm" variant={filtro === f ? "default" : "outline"} className="h-7 text-xs" onClick={() => { setFiltro(f); setPagina(0); }}>
                 {f === "interesantes" ? `Interesantes (${nInt})` : f === "descartados" ? `Descartados (${nDesc})` : f === "otros" ? `No interesantes (${todos.length - todos.filter((c) => c.interesante).length - todos.filter((c) => !c.interesante && c.descartado).length})` : "Todos"}
               </Button>
             ))}
@@ -294,6 +303,17 @@ export default function ReelsViralesPage() {
                   {!lista.length && <tr><td colSpan={7} className="px-3 py-8 text-center text-muted-foreground">{detalle.trabajo.estado === "hecho" ? "No hay contactos en esta pestaña." : "Todavía leyendo comentarios…"}</td></tr>}
                 </tbody>
               </table>
+              <div className="flex flex-wrap items-center gap-2 border-t px-3 py-2 text-xs text-muted-foreground">
+                <span>{ordenada.length ? `${paginaOk * porPagina + 1}–${Math.min(ordenada.length, (paginaOk + 1) * porPagina)} de ${ordenada.length}` : "0"} · con información: {nListos}{nBuscando ? ` · buscando/en cola: ${nBuscando}` : ""}</span>
+                <label className="ml-auto flex items-center gap-1">Filas
+                  <select className="h-7 rounded-md border border-input bg-background px-1 text-foreground" value={porPagina} onChange={(e) => { setPorPagina(Number(e.target.value)); setPagina(0); }}>
+                    {[15, 20, 30, 50].map((n) => <option key={n} value={n}>{n}</option>)}
+                  </select>
+                </label>
+                <Button size="sm" variant="outline" className="h-7 text-xs" disabled={paginaOk === 0} onClick={() => setPagina(paginaOk - 1)}>Anterior</Button>
+                <span>{paginaOk + 1} / {nPaginas}</span>
+                <Button size="sm" variant="outline" className="h-7 text-xs" disabled={paginaOk >= nPaginas - 1} onClick={() => setPagina(paginaOk + 1)}>Siguiente</Button>
+              </div>
             </div>
           )}
           <Dialog open={!!previa} onOpenChange={(o) => { if (!o) setPrevia(null); }}>
