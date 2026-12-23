@@ -36,7 +36,6 @@ export default function ReelsViralesPage() {
   const [enlaces, setEnlaces] = useState("");
   const [limite, setLimite] = useState(400);
   const [nReels, setNReels] = useState(5);
-  const [autoInfo, setAutoInfo] = useState(40);
   const [enviando, setEnviando] = useState(false);
   const [trabajos, setTrabajos] = useState<Trabajo[] | null>(null);
   const [trabajador, setTrabajador] = useState<Trabajador | null>(null);
@@ -75,7 +74,7 @@ export default function ReelsViralesPage() {
     if (!urls.length) return toast.error("Pega al menos un enlace de reel");
     setEnviando(true);
     try {
-      const d = await apiComercial<{ creados: number[]; omitidos: { url: string; motivo: string }[] }>("ig/trabajos", { metodo: "POST", cuerpo: { urls, limite, reels: nReels, auto_info: autoInfo } });
+      const d = await apiComercial<{ creados: number[]; omitidos: { url: string; motivo: string }[] }>("ig/trabajos", { metodo: "POST", cuerpo: { urls, limite, reels: nReels, auto_info: 0 } });
       if (d.creados.length) toast.success(`${d.creados.length} reel(s) en cola`);
       d.omitidos.forEach((o) => toast.error(`${o.motivo}: ${o.url.slice(0, 50)}`));
       if (d.creados.length) setEnlaces("");
@@ -129,12 +128,6 @@ export default function ReelsViralesPage() {
             Reels si es un perfil
             <select className="h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground" value={nReels} onChange={(e) => setNReels(Number(e.target.value))}>
               {[1, 3, 5, 8, 10].map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
-          </label>
-          <label className="flex items-center gap-2 text-sm text-muted-foreground">
-            Buscar datos de la empresa de los mejores
-            <select className="h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground" value={autoInfo} onChange={(e) => setAutoInfo(Number(e.target.value))}>
-              {[0, 20, 40, 80, 150].map((n) => <option key={n} value={n}>{n === 0 ? "No" : n}</option>)}
             </select>
           </label>
           <Button size="sm" onClick={lanzar} disabled={enviando}>{enviando ? "Enviando…" : "Extraer comentarios"}</Button>
