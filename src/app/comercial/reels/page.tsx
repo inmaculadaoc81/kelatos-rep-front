@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { apiComercial } from "@/lib/comercial";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { FichaContacto, type InfoContacto } from "../ficha-contacto";
+import { AnadirDato, FichaContacto, type InfoContacto, type TipoDato } from "../ficha-contacto";
 
 interface Trabajo {
   id: number; tipo?: string; url: string; shortcode: string; estado: "pendiente" | "en_curso" | "hecho" | "error" | "cancelado"; progreso: string | null; error: string | null;
@@ -92,6 +92,21 @@ export default function ReelsViralesPage() {
       await cargar();
     } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo"); }
     finally { setOcupado(null); }
+  }
+
+  async function anadirDato(id: number, tipo: TipoDato, valor: string, etiqueta: string): Promise<boolean> {
+    try {
+      await apiComercial(`ig/contactos/${id}/dato`, { metodo: "POST", cuerpo: { tipo, valor, etiqueta } });
+      toast.success("Dato añadido");
+      await cargar();
+      return true;
+    } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo añadir"); return false; }
+  }
+  async function quitarDato(id: number, tipo: TipoDato, valor: string) {
+    try {
+      await apiComercial(`ig/contactos/${id}/dato-quitar`, { metodo: "POST", cuerpo: { tipo, valor } });
+      await cargar();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo quitar"); }
   }
 
   async function cerrar(t: Trabajo) {
@@ -271,7 +286,7 @@ export default function ReelsViralesPage() {
           {(() => {
             const c = (detalle?.comentaristas ?? []).find((x) => x.id === fichaId);
             const i = c?.info || {};
-            const tieneInfo = !!(i.web || i.bio || (i.emails && i.emails.length) || i.email || i.telefono || i.whatsapp || i.empresa || i.cif || i.razon_social);
+            const tieneInfo = !!(i.manual || i.web || i.bio || (i.emails && i.emails.length) || i.email || i.telefono || i.whatsapp || i.empresa || i.cif || i.razon_social);
             return (
               <Dialog open={!!c} onOpenChange={(o) => { if (!o) setFichaId(null); }}>
                 <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
@@ -291,7 +306,8 @@ export default function ReelsViralesPage() {
                       <div className="text-xs">
                         <div className="mb-1 text-xs font-medium text-muted-foreground">Información del negocio</div>
                         {i.personal && <p className="text-muted-foreground">{i.aviso || "Cuenta personal: no se guarda información."}</p>}
-                        {tieneInfo && <FichaContacto i={i} />}
+                        {tieneInfo && <FichaContacto i={i} quitar={(tp, v) => void quitarDato(c.id, tp, v)} />}
+                        <div className="mt-2"><AnadirDato onAnadir={(tp, v, et) => anadirDato(c.id, tp, v, et)} /></div>
                         {c.info_estado === "pendiente" && <p className="text-muted-foreground">En cola…</p>}
                         {c.info_estado === "en_curso" && <p className="text-sky-600">Buscando…</p>}
                         {!tieneInfo && !i.personal && c.info_estado !== "pendiente" && c.info_estado !== "en_curso" && <p className="text-muted-foreground">Todavía no se ha buscado información de este contacto.</p>}

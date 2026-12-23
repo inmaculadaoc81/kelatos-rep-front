@@ -1,14 +1,18 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Call } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useSoftphone } from "../(app)/softphone";
 import { aInternacional } from "./header";
 
 export interface InfoContacto {
   emails?: { email: string; valido: boolean; tipo: string }[]; telefonos?: string[]; personas?: { nombre: string; cargo: string }[]; seguidores?: number; categoria?: string; personal?: boolean; aviso?: string;
+  manual?: { telefono?: string[]; whatsapp?: string[]; email?: string[]; web?: string[]; red?: string[]; otro?: { etiqueta: string; valor: string }[] };
   web?: string; email?: string; telefono?: string; whatsapp?: string; empresa?: string; razon_social?: string; cif?: string; direccion?: string; ciudad?: string; linkedin?: string; facebook?: string; bio?: string; nicho?: string;
 }
+
+export type TipoDato = "telefono" | "whatsapp" | "email" | "web" | "red" | "otro";
 
 const urlWeb = (u: string) => (u.startsWith("http") ? u : `https://${u}`);
 const numWa = (w: string) => (w.match(/\d{7,}/)?.[0] ? `+${w.match(/\d{7,}/)![0]}` : w);
@@ -23,8 +27,26 @@ function Fila({ et, children }: { et: string; children: ReactNode }) {
   );
 }
 
-export function FichaContacto({ i }: { i: InfoContacto }) {
-  const emails = i.emails && i.emails.length ? i.emails : i.email ? [{ email: i.email, valido: false, tipo: "" }] : [];
+export function FichaContacto({ i: base, quitar }: { i: InfoContacto; quitar?: (tipo: TipoDato, valor: string) => void }) {
+  const mn = base.manual || {};
+  // Lo añadido a mano se suma a lo encontrado solo (sin duplicar) y se marca para poder quitarlo.
+  const i: InfoContacto = { ...base };
+  const emailsBase = base.emails && base.emails.length ? base.emails : base.email ? [{ email: base.email, valido: false, tipo: "" }] : [];
+  i.emails = [...emailsBase, ...(mn.email || []).filter((e) => !emailsBase.some((x) => x.email.toLowerCase() === e.toLowerCase())).map((e) => ({ email: e, valido: true, tipo: "añadido a mano" }))];
+  i.telefonos = [...(base.telefonos || []), ...(mn.telefono || [])];
+  if (!i.whatsapp && mn.whatsapp?.length) i.whatsapp = mn.whatsapp[0];
+  if (!i.web && mn.web?.length) i.web = mn.web[0];
+  const extraWa = (mn.whatsapp || []).filter((w) => w !== i.whatsapp);
+  const extraWeb = (mn.web || []).filter((w) => w !== i.web);
+  const manualItems: { tipo: TipoDato; valor: string; texto: string }[] = [
+    ...(mn.telefono || []).map((v) => ({ tipo: "telefono" as const, valor: v, texto: v })),
+    ...(mn.whatsapp || []).map((v) => ({ tipo: "whatsapp" as const, valor: v, texto: v })),
+    ...(mn.email || []).map((v) => ({ tipo: "email" as const, valor: v, texto: v })),
+    ...(mn.web || []).map((v) => ({ tipo: "web" as const, valor: v, texto: v })),
+    ...(mn.red || []).map((v) => ({ tipo: "red" as const, valor: v, texto: v })),
+    ...(mn.otro || []).map((o) => ({ tipo: "otro" as const, valor: o.valor, texto: `${o.etiqueta}: ${o.valor}` })),
+  ];
+  const emails = i.emails;
   const tels = [...(i.telefonos || []), ...(i.telefono ? [i.telefono] : [])].filter((t, k, a) => a.findIndex((x) => soloDigitos(x) === soloDigitos(t)) === k);
   const waNum = i.whatsapp ? soloDigitos(numWa(i.whatsapp)) : "";
   const tels2 = tels.filter((t) => soloDigitos(t) !== waNum && !(waNum && waNum.endsWith(soloDigitos(t))));
@@ -52,8 +74,23 @@ export function FichaContacto({ i }: { i: InfoContacto }) {
         {i.whatsapp && <Fila et="WhatsApp"><a className="hover:underline" href={i.whatsapp.startsWith("http") ? i.whatsapp : `https://wa.me/${soloDigitos(i.whatsapp)}`} target="_blank" rel="noreferrer">{numWa(i.whatsapp)}</a><BotonLlamar tel={numWa(i.whatsapp)} i={i} nombre={i.empresa} /></Fila>}
         {redes.map((r) => <Fila key={r.t} et={r.t}><a className="hover:underline" href={urlWeb(r.u)} target="_blank" rel="noreferrer">{r.u.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a></Fila>)}
         {(i.direccion || i.ciudad) && <Fila et="Lugar">{i.direccion || i.ciudad}</Fila>}
-        {!i.web && !emails.length && !tels2.length && !i.whatsapp && !redes.length && <span className="text-muted-foreground">Sin datos de contacto</span>}
+        {extraWa.length > 0 && <Fila et="WhatsApp +">{extraWa.map((w) => <div key={w}><a className="hover:underline" href={`https://wa.me/${soloDigitos(w)}`} target="_blank" rel="noreferrer">{w}</a><BotonLlamar tel={numWa(w)} i={i} nombre={i.empresa} /></div>)}</Fila>}
+        {extraWeb.length > 0 && <Fila et="Webs +">{extraWeb.map((w) => <div key={w}><a className="text-blue-600 hover:underline dark:text-blue-400" href={urlWeb(w)} target="_blank" rel="noreferrer">{w.replace(/^https?:\/\//, "")}</a></div>)}</Fila>}
+        {(mn.red || []).length > 0 && <Fila et="Enlaces">{(mn.red || []).map((w) => <div key={w}><a className="text-blue-600 hover:underline dark:text-blue-400" href={urlWeb(w)} target="_blank" rel="noreferrer">{w.replace(/^https?:\/\/(www\.)?/, "")}</a></div>)}</Fila>}
+        {(mn.otro || []).length > 0 && <Fila et="Otros">{(mn.otro || []).map((o) => <div key={o.etiqueta + o.valor}><span className="text-muted-foreground">{o.etiqueta}: </span>{o.valor}</div>)}</Fila>}
+        {!i.web && !emails.length && !tels2.length && !i.whatsapp && !redes.length && !extraWa.length && !(mn.red || []).length && !(mn.otro || []).length && <span className="text-muted-foreground">Sin datos de contacto</span>}
       </div>
+      {quitar && manualItems.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          <span className="text-muted-foreground">Añadido a mano:</span>
+          {manualItems.map((m) => (
+            <span key={m.tipo + m.valor} className="inline-flex items-center gap-1 rounded-full border bg-card px-2 py-0.5">
+              {m.texto}
+              <button type="button" className="text-muted-foreground hover:text-destructive" title="Quitar" onClick={() => quitar(m.tipo, m.valor)}>×</button>
+            </span>
+          ))}
+        </div>
+      )}
       {i.personas && i.personas.length > 0 && (
         <div>
           <div className="text-muted-foreground">Personas de contacto</div>
@@ -89,5 +126,44 @@ export function BotonLlamar({ tel, i, nombre }: { tel: string; i: InfoContacto; 
       title={numero ? `Llamar a ${numero}` : "Sin prefijo de país: usa «Marcar un número» arriba"}
       onClick={(e) => { e.stopPropagation(); if (!numero) return toast.error("Este número no trae prefijo de país. Escríbelo con «Marcar un número» (arriba a la derecha)."); void softphone.llamar({ telefono: numero, nombre: nombre || numero, comercial: true }); }}
     ><Call className="size-3" /> Llamar</Button>
+  );
+}
+
+
+const OPCIONES_DATO: { v: TipoDato; t: string; ph: string }[] = [
+  { v: "telefono", t: "Teléfono", ph: "+57 310 765 2888" },
+  { v: "whatsapp", t: "WhatsApp", ph: "+57 310 765 2888" },
+  { v: "email", t: "Email", ph: "nombre@empresa.com" },
+  { v: "web", t: "Web", ph: "www.empresa.com" },
+  { v: "red", t: "Enlace / red social", ph: "https://…" },
+  { v: "otro", t: "Otro dato", ph: "Lo que quieras guardar" },
+];
+
+/** Formulario para que el agente añada a mano un dato que el buscador no encontró. */
+export function AnadirDato({ onAnadir }: { onAnadir: (tipo: TipoDato, valor: string, etiqueta: string) => Promise<boolean> }) {
+  const [tipo, setTipo] = useState<TipoDato>("telefono");
+  const [valor, setValor] = useState("");
+  const [etiqueta, setEtiqueta] = useState("");
+  const [guardando, setGuardando] = useState(false);
+  const op = OPCIONES_DATO.find((o) => o.v === tipo)!;
+  async function enviar() {
+    if (valor.trim().length < 3) return;
+    setGuardando(true);
+    const ok = await onAnadir(tipo, valor.trim(), etiqueta.trim());
+    setGuardando(false);
+    if (ok) { setValor(""); setEtiqueta(""); }
+  }
+  return (
+    <div className="space-y-1.5 rounded-md border border-dashed p-2">
+      <div className="text-muted-foreground">Añadir un dato (teléfono, enlace, email…). Se guarda con el contacto y pasa al lead.</div>
+      <div className="flex flex-wrap gap-1.5">
+        <select className="h-8 rounded-md border border-input bg-background px-2 text-sm" value={tipo} onChange={(e) => setTipo(e.target.value as TipoDato)}>
+          {OPCIONES_DATO.map((o) => <option key={o.v} value={o.v}>{o.t}</option>)}
+        </select>
+        {tipo === "otro" && <Input className="h-8 w-32" placeholder="Qué es (ej. Horario)" maxLength={40} value={etiqueta} onChange={(e) => setEtiqueta(e.target.value)} />}
+        <Input className="h-8 min-w-48 flex-1" placeholder={op.ph} maxLength={300} value={valor} onChange={(e) => setValor(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void enviar(); }} />
+        <Button size="sm" className="h-8" disabled={guardando || valor.trim().length < 3} onClick={() => void enviar()}>Añadir</Button>
+      </div>
+    </div>
   );
 }

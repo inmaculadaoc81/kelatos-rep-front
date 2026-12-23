@@ -34,7 +34,7 @@ const REGLAS: Regla[] = [
   { metodo: "POST", patron: /^ig\/trabajos$/, admin: false },
   { metodo: "GET", patron: /^ig\/trabajos\/\d+$/, admin: false },
   { metodo: "POST", patron: /^ig\/trabajos\/\d+\/(cerrar|cancelar|enriquecer-todos)$/, admin: false },
-  { metodo: "POST", patron: /^ig\/contactos\/\d+\/(enriquecer|lead|descartar)$/, admin: false },
+  { metodo: "POST", patron: /^ig\/contactos\/\d+\/(enriquecer|lead|descartar|dato|dato-quitar)$/, admin: false },
   // ventas y comisión, seguimiento, correos desde la ficha, «no volver a llamar», avisos y objetivos
   { metodo: "GET", patron: /^ventas$/, admin: false },
   { metodo: "POST", patron: /^ventas$/, admin: false },
