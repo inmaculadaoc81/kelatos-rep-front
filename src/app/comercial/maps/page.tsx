@@ -16,21 +16,15 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiComercial } from "@/lib/comercial";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { useSoftphone } from "../../(app)/softphone";
-import { aInternacional } from "../header";
 import { Call, Global, Location, SearchNormal1, Sms, Star1, UserAdd } from "@/lib/icons";
-import { AnadirDato, FichaContacto, type InfoContacto, type TipoDato } from "../ficha-contacto";
+import { AnadirDato, FichaContacto, type TipoDato } from "../ficha-contacto";
+import { type Negocio, infoDe, telsDe, emailsDe, webDe, BotonLlamarNegocio } from "./compartido";
 
 interface Busqueda {
   id: number; consulta: string; lugar: string; limite: number; estado: "pendiente" | "en_curso" | "hecho" | "error" | "cancelado"; progreso: string | null; error: string | null;
   creado_por: string; creado_en: string; negocios: number; con_telefono: number;
 }
 interface Trabajador { visto: string | null; conectado: boolean; hoy: number; limiteDia: number }
-interface Negocio {
-  id: number; nombre: string; categoria: string | null; valoracion: number | null; resenas: number | null; direccion: string | null; telefono: string | null; web: string | null; url_maps: string | null;
-  info: { emails?: string[]; telefonos?: string[]; whatsapp?: string[]; manual?: InfoContacto["manual"] }; estado: "nuevo" | "descartado" | "lead";
-}
-
 const ESTADO_TXT: Record<string, { t: string; c: string }> = {
   pendiente: { t: "En cola", c: "bg-slate-500/10 text-slate-600 dark:text-slate-300" },
   en_curso: { t: "Leyendo…", c: "bg-sky-500/10 text-sky-700 dark:text-sky-400" },
@@ -39,32 +33,6 @@ const ESTADO_TXT: Record<string, { t: string; c: string }> = {
   cancelado: { t: "Cancelada", c: "bg-slate-500/10 text-slate-600" },
 };
 const fechaCorta = (iso?: string | null) => (iso ? new Date(iso).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" }) : "");
-
-function infoDe(n: Negocio): InfoContacto {
-  const tels = [...(n.telefono ? [n.telefono] : []), ...(n.info.telefonos || [])];
-  const wa = n.info.whatsapp?.[0];
-  return {
-    empresa: n.nombre, categoria: n.categoria || undefined, telefonos: tels.filter((t, k, a) => a.indexOf(t) === k), web: n.web || undefined, whatsapp: wa,
-    emails: (n.info.emails || []).map((email) => ({ email, valido: false, tipo: "de su web" })), direccion: n.direccion || undefined, manual: n.info.manual,
-  };
-}
-
-const telsDe = (n: Negocio) => [n.telefono, ...(n.info.telefonos || []), ...(n.info.manual?.telefono || [])].filter((t): t is string => !!t);
-const emailsDe = (n: Negocio) => [...(n.info.emails || []), ...(n.info.manual?.email || [])];
-const webDe = (n: Negocio) => n.web || n.info.manual?.web?.[0] || null;
-
-function BotonLlamarNegocio({ n }: { n: Negocio }) {
-  const sp = useSoftphone();
-  const tel = telsDe(n)[0];
-  if (!tel) return null;
-  const numero = aInternacional(tel);
-  return (
-    <Button size="sm" variant="outline" className="gap-1" disabled={!sp.disponible || sp.ocupado} title={numero ? `Llamar a ${numero}` : "Sin prefijo de país: usa «Marcar un número» arriba"}
-      onClick={() => { if (!numero) return toast.error("Este número no trae prefijo de país. Escríbelo con «Marcar un número»."); void sp.llamar({ telefono: numero, nombre: n.nombre, comercial: true }); }}>
-      <Call className="size-3.5" /> Llamar
-    </Button>
-  );
-}
 
 export default function GoogleMapsPage() {
   const [consulta, setConsulta] = useState("");
@@ -167,7 +135,7 @@ export default function GoogleMapsPage() {
     : (
       <>
         <Button size="sm" variant="ghost" className="text-muted-foreground" disabled={ocupado === n.id} onClick={() => void accion(n, "descartar", "Descartado: está en «Descartados»")}>Descartar</Button>
-        <Button size="sm" className="gap-1" disabled={ocupado === n.id} onClick={() => void accion(n, "lead", "Lead creado")}><UserAdd className="size-3.5" /> Crear lead</Button>
+        <Button size="sm" className="gap-1" disabled={ocupado === n.id} onClick={() => void accion(n, "lead", "Lead creado: lo encuentras en «Leads de Google Maps»")}><UserAdd className="size-3.5" /> Crear lead</Button>
       </>
     );
 
@@ -346,7 +314,7 @@ export default function GoogleMapsPage() {
                       ? <Button size="sm" variant="outline" disabled={ocupado === n.id} onClick={() => void accion(n, "descartar", "Recuperado", { volver: true })}>Recuperar</Button>
                       : <>
                         <Button size="sm" variant="outline" disabled={ocupado === n.id} onClick={async () => { await accion(n, "descartar", "Descartado: está en «Descartados»"); setFichaId(null); }}>Descartar</Button>
-                        <Button size="sm" className="gap-1" disabled={ocupado === n.id} onClick={async () => { await accion(n, "lead", "Lead creado"); }}><UserAdd className="size-3.5" /> Crear lead</Button>
+                        <Button size="sm" className="gap-1" disabled={ocupado === n.id} onClick={async () => { await accion(n, "lead", "Lead creado: lo encuentras en «Leads de Google Maps»"); }}><UserAdd className="size-3.5" /> Crear lead</Button>
                       </>}
                   </div>
                 </div>
