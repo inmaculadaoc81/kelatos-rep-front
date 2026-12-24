@@ -10,6 +10,16 @@ import { cn } from "@/lib/utils";
 import { DetalleLlamada, Puntuacion, RES, SENT, TEMP, duracion, fechaHora, resultadoDe, type FilaLlamada } from "../compartido";
 
 const POR_PAGINA = 25;
+type Pestanas = { todas: number; revisar: number; revisadas: number; reuniones: number; curso: number; sin_contestar: number; no_interesa: number };
+const TABS: { k: string; t: string; ayuda: string }[] = [
+  { k: "", t: "Todas", ayuda: "Todas las llamadas" },
+  { k: "revisar", t: "🔥 Por revisar", ayuda: "Interesados o con buena temperatura que aún nadie ha contactado en persona, de más a menos interés" },
+  { k: "reuniones", t: "📅 Reuniones", ayuda: "Han aceptado una reunión" },
+  { k: "curso", t: "📞 Contactando ahora", ayuda: "Llamadas en curso" },
+  { k: "sin_contestar", t: "No contestan", ayuda: "No contestó, buzón, colgó o fallida" },
+  { k: "no_interesa", t: "No interesa", ayuda: "Dijeron que no o no era la persona" },
+  { k: "revisadas", t: "✅ Ya contactados", ayuda: "Interesados que ya has marcado como contactados" },
+];
 interface Resumen {
   llamadas: number; contestadas: number; reuniones: number; interesados: number; calientes: number; tibios: number; frios: number; descartados: number;
   positivos: number; neutrales: number; negativos: number; puntuacion_media: number; coste: number; duracion_media: number;
@@ -27,22 +37,23 @@ function Dato({ t, v, sub, activo, onClick }: { t: string; v: string | number; s
 
 export default function RegistroRobotPage() {
   const [q, setQ] = useState("");
+  const [grupo, setGrupo] = useState("");
   const [resultado, setResultado] = useState("");
   const [temperatura, setTemperatura] = useState("");
   const [sentimiento, setSentimiento] = useState("");
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
   const [pagina, setPagina] = useState(0);
-  const [datos, setDatos] = useState<{ total: number; llamadas: FilaLlamada[]; resumen: Resumen } | null>(null);
+  const [datos, setDatos] = useState<{ total: number; llamadas: FilaLlamada[]; resumen: Resumen; pestanas: Pestanas } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [abierta, setAbierta] = useState<number | null>(null);
 
   const cargar = useCallback(async () => {
     try {
-      const d = await apiComercial<{ total: number; llamadas: FilaLlamada[]; resumen: Resumen }>("robot/llamadas", { params: { q, resultado, temperatura, sentimiento, desde, hasta, limit: POR_PAGINA, offset: pagina * POR_PAGINA } });
+      const d = await apiComercial<{ total: number; llamadas: FilaLlamada[]; resumen: Resumen; pestanas: Pestanas }>("robot/llamadas", { params: { q, grupo, resultado, temperatura, sentimiento, desde, hasta, limit: POR_PAGINA, offset: pagina * POR_PAGINA } });
       setDatos(d); setError(null);
     } catch (e) { setError(e instanceof Error ? e.message : "No se pudo cargar"); }
-  }, [q, resultado, temperatura, sentimiento, desde, hasta, pagina]);
+  }, [q, grupo, resultado, temperatura, sentimiento, desde, hasta, pagina]);
   useEffect(() => { const t = setTimeout(() => void cargar(), q ? 300 : 0); return () => clearTimeout(t); }, [cargar, q]);
   useEffect(() => { const t = setInterval(() => void cargar(), 30000); return () => clearInterval(t); }, [cargar]);
 
@@ -50,6 +61,10 @@ export default function RegistroRobotPage() {
   const cambia = (f: () => void) => { f(); setPagina(0); };
   const hayFiltros = !!(q || resultado || temperatura || sentimiento || desde || hasta);
   const r = datos?.resumen;
+  const marcar = async (id: number, revisado: boolean) => {
+    try { await apiComercial(`robot/llamadas/${id}/revisado`, { metodo: "POST", cuerpo: { revisado } }); await cargar(); }
+    catch (e) { setError(e instanceof Error ? e.message : "No se pudo guardar"); }
+  };
   const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : "—");
 
   return (
@@ -58,6 +73,19 @@ export default function RegistroRobotPage() {
         <h1 className="text-lg leading-tight font-semibold">Registro de llamadas</h1>
         <p className="text-sm text-muted-foreground">Todas las llamadas del robot con su resultado, la temperatura del contacto (según el interés y el tono de la conversación) y el resumen. Pulsa una para ver la conversación y la grabación.</p>
       </div>
+
+      <div className="flex flex-wrap gap-1 border-b">
+        {TABS.map((x) => {
+          const n = datos?.pestanas?.[(x.k || "todas") as keyof Pestanas];
+          return (
+            <button key={x.k} type="button" title={x.ayuda} onClick={() => cambia(() => setGrupo(x.k))}
+              className={cn("-mb-px rounded-t-md border-b-2 px-3 py-2 text-sm whitespace-nowrap", grupo === x.k ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
+              {x.t}{n !== undefined && <span className={cn("ml-1.5 rounded-full px-1.5 text-xs tabular-nums", x.k === "revisar" && n > 0 ? "bg-red-500/15 font-semibold text-red-700 dark:text-red-300" : "bg-muted")}>{n}</span>}
+            </button>
+          );
+        })}
+      </div>
+      {grupo === "revisar" && <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">Estas personas mostraron interés. Llámalas o escríbeles tú y pulsa «Ya contactado» para sacarlas de aquí.</p>}
 
       {r && (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
@@ -88,7 +116,7 @@ export default function RegistroRobotPage() {
         </select>
         <label className="flex items-center gap-1 text-xs text-muted-foreground">desde <input type="date" className="h-9 rounded-md border bg-background px-2 text-sm text-foreground" value={desde} onChange={(e) => cambia(() => setDesde(e.target.value))} /></label>
         <label className="flex items-center gap-1 text-xs text-muted-foreground">hasta <input type="date" className="h-9 rounded-md border bg-background px-2 text-sm text-foreground" value={hasta} onChange={(e) => cambia(() => setHasta(e.target.value))} /></label>
-        {hayFiltros && <Button size="sm" variant="ghost" onClick={() => { setQ(""); setResultado(""); setTemperatura(""); setSentimiento(""); setDesde(""); setHasta(""); setPagina(0); }}>Quitar filtros</Button>}
+        {(hayFiltros || grupo) && <Button size="sm" variant="ghost" onClick={() => { setGrupo(""); setQ(""); setResultado(""); setTemperatura(""); setSentimiento(""); setDesde(""); setHasta(""); setPagina(0); }}>Quitar filtros</Button>}
       </div>
       {error && <p className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
       {!datos && !error && <Skeleton className="h-64 w-full" />}
@@ -97,7 +125,7 @@ export default function RegistroRobotPage() {
           <CardContent className="overflow-x-auto p-0">
             <table className="w-full text-sm">
               <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
-                <tr><th className="px-3 py-2">Cuándo</th><th className="px-3 py-2">Empresa</th><th className="px-3 py-2">Resultado</th><th className="px-3 py-2">Temperatura</th><th className="px-3 py-2">Puntuación</th><th className="px-3 py-2">Tono</th><th className="px-3 py-2">Duración</th><th className="px-3 py-2">Resumen y siguiente paso</th></tr>
+                <tr><th className="px-3 py-2">Cuándo</th><th className="px-3 py-2">Empresa</th><th className="px-3 py-2">Resultado</th><th className="px-3 py-2">Temperatura</th><th className="px-3 py-2">Puntuación</th><th className="px-3 py-2">Tono</th><th className="px-3 py-2">Duración</th><th className="px-3 py-2">Resumen y siguiente paso</th><th className="px-3 py-2">Seguimiento</th></tr>
               </thead>
               <tbody>
                 {datos.llamadas.map((f) => {
@@ -118,10 +146,16 @@ export default function RegistroRobotPage() {
                         {f.objecion && <div className="mt-0.5"><span className="text-muted-foreground">Objeción: </span>{f.objecion}</div>}
                         {f.siguiente_paso && <div className="mt-0.5 font-medium">→ {f.siguiente_paso}</div>}
                       </td>
+                      <td className="px-3 py-2 text-xs whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                        {f.telefono && <a href={`tel:${f.telefono}`} className="block text-primary hover:underline">📞 {f.telefono}</a>}
+                        {f.estado !== "en_curso" && (f.revisado
+                          ? <button type="button" className="mt-1 text-emerald-700 hover:underline dark:text-emerald-400" onClick={() => void marcar(f.id, false)}>✅ Contactado · deshacer</button>
+                          : <Button size="sm" variant="outline" className="mt-1 h-7 text-xs" onClick={() => void marcar(f.id, true)}>Ya contactado</Button>)}
+                      </td>
                     </tr>
                   );
                 })}
-                {!datos.llamadas.length && <tr><td colSpan={8} className="px-3 py-10 text-center text-muted-foreground">No hay llamadas con esos filtros.</td></tr>}
+                {!datos.llamadas.length && <tr><td colSpan={9} className="px-3 py-10 text-center text-muted-foreground">No hay llamadas con esos filtros.</td></tr>}
               </tbody>
             </table>
             <div className="flex items-center gap-2 border-t px-3 py-2 text-xs text-muted-foreground">

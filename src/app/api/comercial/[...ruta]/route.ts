@@ -38,6 +38,10 @@ const REGLAS: Regla[] = [
   { metodo: "GET", patron: /^ig\/sin-contacto$/, admin: false },
   { metodo: "GET", patron: /^robot\/agente$/, admin: true },
   { metodo: "GET", patron: /^robot\/cola$/, admin: true },
+  { metodo: "GET", patron: /^robot\/cola\/buscar$/, admin: true },
+  { metodo: "POST", patron: /^robot\/cola\/(anadir|quitar|restaurar|importar)$/, admin: true },
+  { metodo: "PUT", patron: /^robot\/cola\/orden$/, admin: true },
+  { metodo: "POST", patron: /^robot\/llamadas\/\d+\/revisado$/, admin: true },
   { metodo: "GET", patron: /^robot\/llamadas\/\d+\/grabacion$/, admin: true },
   { metodo: "PUT", patron: /^robot\/agente$/, admin: true },
   { metodo: "POST", patron: /^robot\/agente\/mejorar$/, admin: true },
@@ -95,7 +99,7 @@ const REGLAS: Regla[] = [
   { metodo: "POST", patron: /^calendario\/sincronizar$/, admin: true },
 ];
 
-const PARAMETROS = ["agente", "q", "estado", "listaId", "limit", "offset", "desde", "hasta", "antes", "leer", "fresco", "llamada", "resultado", "pestana", "origen", "sector", "ciudad", "zona", "cuenta", "temperatura", "sentimiento"];
+const PARAMETROS = ["agente", "q", "estado", "listaId", "limit", "offset", "desde", "hasta", "antes", "leer", "fresco", "llamada", "resultado", "pestana", "origen", "sector", "ciudad", "zona", "cuenta", "temperatura", "sentimiento", "grupo"];
 
 async function resolver(req: Request, params: Promise<{ ruta: string[] }>, metodo: Metodo) {
   const session = await auth();

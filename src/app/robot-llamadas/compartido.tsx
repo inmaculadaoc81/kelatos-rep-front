@@ -57,7 +57,7 @@ export const duracion = (s: number | null | undefined) => (s ? `${Math.floor(s /
 export interface FilaLlamada {
   id: number; contacto_id: string | null; modo: string; estado: string; resultado: string | null; intento: number; telefono: string; duracion_seg: number | null;
   coste: number | null; resumen: string | null; creada_en: string; terminada_en?: string | null; empresa: string | null; contacto: string | null;
-  temperatura?: string | null; sentimiento?: string | null; puntuacion?: number | null; objecion?: string | null; siguiente_paso?: string | null;
+  temperatura?: string | null; sentimiento?: string | null; puntuacion?: number | null; objecion?: string | null; siguiente_paso?: string | null; revisado?: boolean | null;
 }
 
 /** «assistant: …\nuser: …» → globos de chat (el robot a la izquierda, la persona a la derecha). */
