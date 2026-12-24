@@ -227,6 +227,41 @@ function DialogoAnadir({ abierto, onClose, onHecho }: { abierto: boolean; onClos
 }
 
 const TAMANOS = [12, 25, 50, 100];
+function Quitados({ lista, ocupado, accion }: { lista: Cola["excluidos"]; ocupado: boolean; accion: (ruta: string, cuerpo: Record<string, unknown>) => Promise<void> | void }) {
+  const [q, setQ] = useState("");
+  const [tam, setTam] = useState(25);
+  const [pag, setPag] = useState(0);
+  const t = q.trim().toLowerCase();
+  const filtradas = t ? lista.filter((x) => `${x.empresa} ${x.telefono} ${x.lista}`.toLowerCase().includes(t)) : lista;
+  const paginas = Math.max(1, Math.ceil(filtradas.length / tam));
+  const p = Math.min(pag, paginas - 1);
+  const vista = filtradas.slice(p * tam, p * tam + tam);
+  return (
+    <Card>
+      <CardHeader className="flex-row flex-wrap items-center gap-2 pb-2">
+        <CardTitle className="mr-auto text-sm">Quitados de la cola ({lista.length}) · el robot no los llamará</CardTitle>
+        <input className="h-8 w-56 rounded-md border bg-background px-2 text-sm" placeholder="Buscar empresa o teléfono…" value={q} onChange={(e) => { setQ(e.target.value); setPag(0); }} />
+        <select className="h-8 rounded-md border bg-background px-2 text-sm" value={tam} onChange={(e) => { setTam(Number(e.target.value)); setPag(0); }}>{[12, 25, 50, 100].map((n) => <option key={n} value={n}>{n} por página</option>)}</select>
+        <Button size="sm" variant="outline" disabled={ocupado} onClick={() => void accion("robot/cola/restaurar", {})}>Devolver todos</Button>
+      </CardHeader>
+      <CardContent className="p-0">
+        {vista.map((x) => (
+          <div key={x.id} className="flex items-center gap-2 border-t px-3 py-1.5 text-sm"><span className="min-w-0 flex-1 truncate">{x.empresa} <span className="text-xs text-muted-foreground">· {x.telefono} · {x.lista}</span></span><Button size="sm" variant="ghost" disabled={ocupado} onClick={() => void accion("robot/cola/restaurar", { ids: [x.id] })}>Devolver</Button></div>
+        ))}
+        {!vista.length && <div className="border-t px-3 py-4 text-center text-sm text-muted-foreground">Sin resultados.</div>}
+        <div className="flex items-center justify-end gap-1 border-t px-3 py-2 text-xs text-muted-foreground">
+          <span className="mr-2">{filtradas.length ? p * tam + 1 : 0}–{Math.min(filtradas.length, p * tam + tam)} de {filtradas.length}</span>
+          <Button size="sm" variant="outline" disabled={p === 0} onClick={() => setPag(0)}>«</Button>
+          <Button size="sm" variant="outline" disabled={p === 0} onClick={() => setPag(p - 1)}>‹</Button>
+          <span className="px-1">{p + 1} / {paginas}</span>
+          <Button size="sm" variant="outline" disabled={p >= paginas - 1} onClick={() => setPag(p + 1)}>›</Button>
+          <Button size="sm" variant="outline" disabled={p >= paginas - 1} onClick={() => setPag(paginas - 1)}>»</Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 function MasTarde({ resumen, onCambio }: { resumen: Cola["mas_tarde"]; onCambio: () => Promise<void> }) {
   const [q, setQ] = useState("");
   const [tam, setTam] = useState(25);
@@ -482,16 +517,7 @@ export default function ColaRobotPage() {
           </table>
         </CardContent>
       </Card>
-      {d.excluidos.length > 0 && (
-        <Card>
-          <CardHeader className="flex-row items-center gap-2 pb-2"><CardTitle className="mr-auto text-sm">Quitados de la cola ({d.excluidos.length}) · el robot no los llamará</CardTitle><Button size="sm" variant="outline" disabled={ocupado} onClick={() => void accion("robot/cola/restaurar", {})}>Devolver todos</Button></CardHeader>
-          <CardContent className="p-0">
-            {d.excluidos.map((x) => (
-              <div key={x.id} className="flex items-center gap-2 border-t px-3 py-1.5 text-sm"><span className="min-w-0 flex-1 truncate">{x.empresa} <span className="text-xs text-muted-foreground">· {x.telefono} · {x.lista}</span></span><Button size="sm" variant="ghost" disabled={ocupado} onClick={() => void accion("robot/cola/restaurar", { ids: [x.id] })}>Devolver</Button></div>
-            ))}
-          </CardContent>
-        </Card>
-      )}
+      {d.excluidos.length > 0 && <Quitados lista={d.excluidos} ocupado={ocupado} accion={accion} />}
     </div>
   );
 }

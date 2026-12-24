@@ -55,16 +55,34 @@ export async function kelatosApiGet<T>(path: string, params?: Record<string, str
   return body as T;
 }
 
+let buscandoUsuario = false;
+/** Email de quien hace el cambio, para el historial de cambios (antes → después). Nunca falla. */
+async function usuarioActual(): Promise<string> {
+  if (buscandoUsuario) return "";
+  buscandoUsuario = true;
+  try {
+    const { auth } = await import("@/auth");
+    const sesion = await auth();
+    return sesion?.user?.email || "";
+  } catch {
+    return "";
+  } finally {
+    buscandoUsuario = false;
+  }
+}
+
 export async function kelatosApiPost<T>(
   path: string,
   data: unknown,
   method: "POST" | "PATCH" | "PUT" | "DELETE" = "POST"
 ): Promise<T> {
+  const usuario = await usuarioActual();
   const res = await fetch(`${BASE_URL}${path}`, {
     method,
     headers: {
       Authorization: `Bearer ${TOKEN}`,
       "Content-Type": "application/json",
+      ...(usuario ? { "x-kelatos-usuario": usuario } : {}),
     },
     body: JSON.stringify(data),
     cache: "no-store",
