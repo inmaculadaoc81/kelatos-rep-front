@@ -13,6 +13,7 @@ export const RES: Record<string, { t: string; c: string }> = {
   derivado: { t: "Le derivan a otra persona", c: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400" },
   volver_a_llamar: { t: "Volver a llamar", c: "bg-orange-500/10 text-orange-700 dark:text-orange-400" },
   no_interesa: { t: "No le interesa", c: "bg-red-500/10 text-red-700 dark:text-red-400" },
+  colgo: { t: "Contestó y colgó", c: "bg-orange-500/10 text-orange-700 dark:text-orange-400" },
   sin_respuesta: { t: "No contestó", c: "bg-amber-500/10 text-amber-700 dark:text-amber-400" },
   buzon: { t: "Buzón de voz", c: "bg-amber-500/10 text-amber-700 dark:text-amber-400" },
   no_es_la_persona: { t: "No es la persona", c: "bg-slate-500/10 text-slate-600 dark:text-slate-300" },
