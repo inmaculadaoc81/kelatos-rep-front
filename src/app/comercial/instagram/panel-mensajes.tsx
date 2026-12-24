@@ -1,0 +1,132 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+import { Copy } from "@/lib/icons";
+import { Button } from "@/components/ui/button";
+import { apiComercial } from "@/lib/comercial";
+import { cn } from "@/lib/utils";
+
+interface Sugerencia { dm: string; whatsapp: string; asunto: string; correo: string; emails: string[]; telefonos: string[] }
+type Canal = "dm" | "whatsapp" | "correo";
+
+const soloDigitos = (t: string) => (t.match(/\d+/g) || []).join("");
+const telDe = (t: string) => { const m = t.match(/wa\.me\/(\d+)/); return m ? m[1] : soloDigitos(t); };
+
+/** Mensajes personalizados para un lead de Instagram: la IA solo SUGIERE (según el tema del vídeo y el negocio de la persona); nada se envía solo. */
+export function PanelMensajes({ cuenta, mensajeBase, perfil, emailsLead, telefonosLead, onEnviado }: {
+  cuenta: string; mensajeBase?: string; perfil?: string; emailsLead: string[]; telefonosLead: string[];
+  onEnviado: (estado: unknown) => void;
+}) {
+  const [canal, setCanal] = useState<Canal>("dm");
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [dm, setDm] = useState("");
+  const [wa, setWa] = useState("");
+  const [asunto, setAsunto] = useState("");
+  const [cuerpo, setCuerpo] = useState("");
+  const [para, setPara] = useState("");
+  const [tel, setTel] = useState("");
+  const [emails, setEmails] = useState<string[]>(emailsLead);
+  const [tels, setTels] = useState<string[]>(telefonosLead);
+  const [enviando, setEnviando] = useState(false);
+  const [enviado, setEnviado] = useState<string | null>(null);
+
+  const generar = useCallback(async () => {
+    setCargando(true); setError(null); setEnviado(null);
+    try {
+      const d = await apiComercial<Sugerencia>("leads-instagram/sugerir", { metodo: "POST", cuerpo: { cuenta } });
+      setDm(d.dm); setWa(d.whatsapp); setAsunto(d.asunto); setCuerpo(d.correo);
+      const em = [...new Set([...emailsLead, ...d.emails])]; const tl = [...new Set([...telefonosLead, ...d.telefonos])].filter((t) => telDe(t));
+      setEmails(em); setTels(tl); setPara((p) => p || em[0] || ""); setTel((t) => t || tl[0] || "");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo preparar el mensaje");
+      if (mensajeBase) { setDm(mensajeBase); setWa(mensajeBase); }
+    } finally { setCargando(false); }
+  }, [cuenta, mensajeBase, emailsLead, telefonosLead]);
+
+  // Se prepara solo al abrir la ficha (y al cambiar de lead).
+  useEffect(() => { void generar(); }, [cuenta]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const copiar = async (t: string) => { try { await navigator.clipboard.writeText(t); toast.success("Copiado"); } catch { toast.error("No se pudo copiar"); } };
+
+  async function enviarCorreo() {
+    if (!para.trim() || !asunto.trim() || !cuerpo.trim()) { toast.error("Faltan el correo, el asunto o el mensaje"); return; }
+    if (!window.confirm(`¿Enviar este correo a ${para.trim()}?`)) return;
+    setEnviando(true);
+    try {
+      const d = await apiComercial<{ estado?: unknown; aviso?: string | null }>("leads-instagram/correo", { metodo: "POST", cuerpo: { cuenta, para: para.trim(), asunto, texto: cuerpo } });
+      setEnviado(para.trim()); if (d.estado) onEnviado(d.estado);
+      toast.success(d.aviso || "Correo enviado");
+    } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo enviar"); }
+    finally { setEnviando(false); }
+  }
+
+  const campo = "w-full rounded-md border border-input bg-background p-2 text-sm";
+  const num = telDe(tel);
+
+  return (
+    <div className="space-y-3 rounded-xl border bg-muted/20 p-3">
+      <div className="flex items-center gap-2">
+        <p className="text-sm font-semibold">Mensajes sugeridos</p>
+        <span className="text-xs text-muted-foreground">según el tema del vídeo y su negocio · tú decides si se envía</span>
+        <Button size="sm" variant="ghost" className="ml-auto h-7 px-2 text-xs" disabled={cargando} onClick={() => void generar()}>{cargando ? "Preparando…" : "Regenerar"}</Button>
+      </div>
+      <div className="flex gap-1.5">
+        {([["dm", "Instagram"], ["whatsapp", "WhatsApp"], ["correo", "Correo"]] as const).map(([k, t]) => (
+          <Button key={k} size="sm" variant={canal === k ? "default" : "outline"} className="h-7 px-3 text-xs" onClick={() => setCanal(k)}>{t}</Button>
+        ))}
+      </div>
+      {error && <p className="rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-800 dark:text-amber-300">{error}{mensajeBase ? " · se muestra el mensaje genérico." : ""}</p>}
+      {cargando && !dm && <p className="text-sm text-muted-foreground">Preparando un mensaje para esta persona…</p>}
+
+      {canal === "dm" && (
+        <div className="space-y-2">
+          <textarea className={cn(campo, "min-h-36")} value={dm} onChange={(e) => setDm(e.target.value)} />
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => void copiar(dm)}><Copy className="size-4" /> Copiar mensaje</Button>
+            {perfil && <Button size="sm" nativeButton={false} render={<a href={perfil} target="_blank" rel="noreferrer" />}>Abrir perfil para pegarlo</Button>}
+          </div>
+        </div>
+      )}
+
+      {canal === "whatsapp" && (
+        <div className="space-y-2">
+          {tels.length > 0 ? (
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">Número
+              <select className="h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground" value={tel} onChange={(e) => setTel(e.target.value)}>
+                {tels.map((t) => <option key={t} value={t}>{telDe(t)}</option>)}
+              </select>
+            </label>
+          ) : <p className="text-xs text-muted-foreground">No hay teléfono guardado de esta persona. Puedes copiar el mensaje y enviarlo por otro canal.</p>}
+          <textarea className={cn(campo, "min-h-32")} value={wa} onChange={(e) => setWa(e.target.value)} />
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => void copiar(wa)}><Copy className="size-4" /> Copiar mensaje</Button>
+            {num && <Button size="sm" nativeButton={false} render={<a href={`https://wa.me/${num}?text=${encodeURIComponent(wa)}`} target="_blank" rel="noreferrer" />}>Abrir WhatsApp con el mensaje</Button>}
+          </div>
+        </div>
+      )}
+
+      {canal === "correo" && (
+        <div className="space-y-2">
+          {emails.length === 0 && <p className="text-xs text-muted-foreground">No hay correo guardado. Escríbelo abajo o añádelo en «Añadir un dato».</p>}
+          <div className="flex items-center gap-2">
+            <span className="w-14 shrink-0 text-xs text-muted-foreground">Para</span>
+            <input className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm" list="correos-lead" value={para} onChange={(e) => setPara(e.target.value)} placeholder="correo@empresa.com" />
+            <datalist id="correos-lead">{emails.map((e) => <option key={e} value={e} />)}</datalist>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="w-14 shrink-0 text-xs text-muted-foreground">Asunto</span>
+            <input className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm" value={asunto} maxLength={200} onChange={(e) => setAsunto(e.target.value)} />
+          </div>
+          <textarea className={cn(campo, "min-h-48")} value={cuerpo} onChange={(e) => setCuerpo(e.target.value)} />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" disabled={enviando || cargando || !!enviado} onClick={() => void enviarCorreo()}>{enviando ? "Enviando…" : enviado ? "Enviado ✓" : "Enviar correo"}</Button>
+            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => void copiar(`${asunto}\n\n${cuerpo}`)}><Copy className="size-4" /> Copiar</Button>
+            {enviado && <span className="text-xs text-green-700 dark:text-green-400">Enviado a {enviado} y anotado en el seguimiento</span>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

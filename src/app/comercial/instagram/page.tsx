@@ -6,6 +6,7 @@ import { ArrowDown2, Copy, SearchNormal1 } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PanelMensajes } from "./panel-mensajes";
 import { AnadirDato, BotonLlamar, FichaContacto, type InfoContacto, type TipoDato } from "../ficha-contacto";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { apiComercial } from "@/lib/comercial";
@@ -295,10 +296,12 @@ export default function LeadsInstagramPage() {
       )}
 
       <Dialog open={abierto != null} onOpenChange={(o) => { if (!o) setAbierto(null); }}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-5xl">
           {abierto && (
             <>
               <DialogTitle>{abierto.nombre}</DialogTitle>
+              <div className="grid gap-4 lg:grid-cols-2">
+              <div className="min-w-0 space-y-3">
               <DialogDescription>{abierto.usuario} · nota {abierto.nota}</DialogDescription>
               <dl className="grid grid-cols-2 gap-3">
                 <Dato etiqueta="Tipo de cuenta" valor={abierto.tipo} />
@@ -343,17 +346,18 @@ export default function LeadsInstagramPage() {
                   </ul>
                 ) : <p className="text-xs text-muted-foreground">Todavía sin seguimiento. Lo que marques lo ven todos los agentes.</p>}
               </div>
-              {abierto.mensaje && (
-                <div className="space-y-1.5">
-                  <p className="text-xs font-medium text-muted-foreground">Mensaje sugerido</p>
-                  <p className="rounded-md border p-2 text-sm">{abierto.mensaje}</p>
-                  <Button size="sm" variant="outline" className="gap-1.5" onClick={() => copiar(abierto.mensaje!)}><Copy className="size-4" /> Copiar mensaje</Button>
-                </div>
-              )}
               <div className="flex flex-wrap gap-2">
                 {abierto.perfil && <Button size="sm" nativeButton={false} render={<a href={abierto.perfil} target="_blank" rel="noreferrer" />}>Abrir perfil</Button>}
                 {abierto.comentario_url && <Button size="sm" variant="outline" nativeButton={false} render={<a href={abierto.comentario_url} target="_blank" rel="noreferrer" />}>Ver comentario</Button>}
                 {abierto.reel && <Button size="sm" variant="outline" nativeButton={false} render={<a href={abierto.reel} target="_blank" rel="noreferrer" />}>Ver reel</Button>}
+              </div>
+              </div>
+              <div className="min-w-0">
+                <PanelMensajes key={abierto.usuario} cuenta={abierto.usuario} mensajeBase={abierto.mensaje} perfil={abierto.perfil}
+                  emailsLead={[...new Set([abierto.email, ...((abierto.info?.emails as Array<{ email?: string } | string> | undefined) ?? []).map((x) => (typeof x === "string" ? x : x?.email)), ...(abierto.info?.email ? [abierto.info.email] : [])].filter((x): x is string => !!x && x.includes("@")))]}
+                  telefonosLead={[...new Set([abierto.whatsapp, abierto.telefono, abierto.info?.whatsapp, abierto.info?.telefono].filter((x): x is string => !!x))]}
+                  onEnviado={(e) => setEstados((x) => ({ ...x, [abierto.usuario]: e as EntradaEstado }))} />
+              </div>
               </div>
             </>
           )}

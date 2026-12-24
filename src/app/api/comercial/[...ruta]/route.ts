@@ -30,6 +30,7 @@ const REGLAS: Regla[] = [
   { metodo: "GET", patron: /^guion$/, admin: false },
   { metodo: "GET", patron: /^leads-instagram$/, admin: false },
   { metodo: "POST", patron: /^leads-instagram\/estado$/, admin: false },
+  { metodo: "POST", patron: /^leads-instagram\/(sugerir|correo)$/, admin: false },
   { metodo: "GET", patron: /^ig\/trabajos$/, admin: false },
   { metodo: "POST", patron: /^ig\/trabajos$/, admin: false },
   { metodo: "GET", patron: /^ig\/trabajos\/\d+$/, admin: false },
