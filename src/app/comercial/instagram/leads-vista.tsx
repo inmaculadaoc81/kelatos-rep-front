@@ -159,7 +159,6 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
       if (pais && l.pais !== pais) return false;
       if (tipo && l.tipo !== tipo) return false;
       if (filtroEstado && estadoDe(l) !== filtroEstado) return false;
-      if (tieneContacto(l) !== (vista === "con")) return false;
       if (datosSel.some((k) => !tieneDato(l, k))) return false;
       if (soloPalabra && l.pidio_palabra !== "sí") return false;
       if (!q) return true;
@@ -232,7 +231,7 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
   return (
     <div className="space-y-4 p-4">
       <div>
-        <h1 className="text-lg leading-tight font-semibold">{vista === "sin" ? "Leads de Instagram · Sin contacto" : "Leads de Instagram"}</h1>
+        <h1 className="text-lg leading-tight font-semibold">Leads de Instagram</h1>
         <p className="text-sm text-muted-foreground">Contactos que has pasado a lead desde «Reels virales». Aquí les haces el seguimiento: ya contactado, interesado, reunión…</p>
       </div>
 
@@ -241,7 +240,6 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
 
       {datos && (
         <>
-          {vista === "sin" && <p className="text-xs text-muted-foreground">Leads de los que no se ha encontrado ningún email, teléfono ni WhatsApp. Si añades un dato en su ficha, pasan solos a «Leads de Instagram».</p>}
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative w-full sm:w-72">
               <SearchNormal1 className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />

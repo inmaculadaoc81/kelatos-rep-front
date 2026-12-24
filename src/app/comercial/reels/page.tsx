@@ -134,7 +134,10 @@ export default function ReelsViralesPage() {
   const conInfo = (c: Comentarista) => { const i = c.info || {}; return !!(i.web || i.bio || (i.emails && i.emails.length) || i.email || i.telefono || i.whatsapp || i.empresa || i.cif || i.razon_social); };
   // Primero los que ya tienen información, luego los que se están buscando, luego el resto (personales al final); dentro de cada grupo, por nota.
   const rango = (c: Comentarista) => (conInfo(c) ? 0 : c.info_estado === "en_curso" || c.info_estado === "pendiente" ? 1 : c.info?.personal ? 3 : 2);
-  const filtrada = todos.filter((c) => (filtro === "todos" ? true : filtro === "descartados" ? !!c.descartado : filtro === "interesantes" ? c.interesante && !c.descartado : !c.interesante && !c.descartado));
+  // Buscados y sin ningún email/teléfono/WhatsApp: pasan a «Instagram › Sin contacto».
+  const sinContacto = (c: Comentarista) => { const i = c.info || {}; const m = i.manual || {}; return (c.info_estado === "hecho" || c.info_estado === "error") && !i.personal && !c.lead_creado && !i.email && !(i.emails && i.emails.length) && !i.telefono && !(i.telefonos && i.telefonos.length) && !i.whatsapp && !(m.email && m.email.length) && !(m.telefono && m.telefono.length) && !(m.whatsapp && m.whatsapp.length); };
+  const nSinContacto = todos.filter((c) => c.interesante && !c.descartado && sinContacto(c)).length;
+  const filtrada = todos.filter((c) => (filtro === "todos" ? true : filtro === "descartados" ? !!c.descartado : filtro === "interesantes" ? c.interesante && !c.descartado && !sinContacto(c) : !c.interesante && !c.descartado));
   const ordenada = [...filtrada].sort((a, b) => rango(a) - rango(b) || b.nota - a.nota || a.id - b.id);
   const nPaginas = Math.max(1, Math.ceil(ordenada.length / porPagina));
   const paginaOk = Math.min(pagina, nPaginas - 1);
@@ -258,6 +261,7 @@ export default function ReelsViralesPage() {
               {(desde || hasta) && <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { setDesde(""); setHasta(""); }}>Quitar fechas</Button>}
             </div>
           </div>
+          {nSinContacto > 0 && <p className="text-xs text-muted-foreground">{nSinContacto} cuenta(s) sin ningún email, teléfono ni WhatsApp se han apartado en <a className="text-blue-600 underline dark:text-blue-400" href="/comercial/instagram/sin-contacto">Instagram › Sin contacto</a>.</p>}
           {detalle && busqActivas > 0 && (
             <div className="space-y-1 rounded-xl border bg-card p-3 shadow-sm">
               <div className="flex items-center justify-between text-xs"><span className="font-medium">Buscando información de los contactos… {busqHechas} de {busq.length}</span><span className="tabular-nums text-muted-foreground">{pct}%</span></div>
