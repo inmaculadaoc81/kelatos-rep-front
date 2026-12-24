@@ -60,6 +60,20 @@ const ESTADOS_IG: { k: string; t: string; color: string }[] = [
 ];
 const infoEstado = (k?: string) => ESTADOS_IG.find((e) => e.k === (k || "pendiente")) ?? ESTADOS_IG[0];
 const tieneContacto = (l: LeadInstagram) => !!(l.email || l.telefono || l.whatsapp || l.info?.email || l.info?.telefono || l.info?.whatsapp || l.info?.emails?.length || l.info?.telefonos?.length || l.info?.manual?.email?.length || l.info?.manual?.telefono?.length || l.info?.manual?.whatsapp?.length);
+const DATOS_FILTRO = [
+  { k: "email", t: "Email" }, { k: "telefono", t: "Teléfono" }, { k: "whatsapp", t: "WhatsApp" }, { k: "web", t: "Web" }, { k: "direccion", t: "Dirección" },
+] as const;
+type DatoK = (typeof DATOS_FILTRO)[number]["k"];
+const tieneDato = (l: LeadInstagram, k: DatoK): boolean => {
+  const i = l.info; const m = i?.manual;
+  switch (k) {
+    case "email": return !!(l.email || i?.email || i?.emails?.length || m?.email?.length);
+    case "telefono": return !!(l.telefono || i?.telefono || i?.telefonos?.length || m?.telefono?.length);
+    case "whatsapp": return !!(l.whatsapp || i?.whatsapp || m?.whatsapp?.length);
+    case "web": return !!(l.web || i?.web || m?.web?.length);
+    case "direccion": return !!(l.direccion || i?.direccion || i?.ciudad);
+  }
+};
 const fechaCorta = (iso?: string) => (iso ? new Date(iso).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
 
 const colorNota = (n: number) => (n >= 60 ? "bg-green-500/10 text-green-700 dark:text-green-400" : n >= 30 ? "bg-amber-500/10 text-amber-700 dark:text-amber-400" : "bg-slate-500/10 text-slate-600 dark:text-slate-300");
@@ -110,6 +124,7 @@ export default function LeadsInstagramPage() {
   const [creador, setCreador] = useState("");
   const [pais, setPais] = useState("");
   const [tipo, setTipo] = useState("");
+  const [datosSel, setDatosSel] = useState<DatoK[]>([]);
   const [vista, setVista] = useState<"con" | "sin">("con");
   const [soloPalabra, setSoloPalabra] = useState(false);
   const [filtroEstado, setFiltroEstado] = useState("");
@@ -145,6 +160,7 @@ export default function LeadsInstagramPage() {
       if (tipo && l.tipo !== tipo) return false;
       if (filtroEstado && estadoDe(l) !== filtroEstado) return false;
       if (tieneContacto(l) !== (vista === "con")) return false;
+      if (datosSel.some((k) => !tieneDato(l, k))) return false;
       if (soloPalabra && l.pidio_palabra !== "sí") return false;
       if (!q) return true;
       return [l.usuario, l.nombre, l.pais, l.nicho, l.tipo, l.comentario, l.email, l.telefono, l.bio].some((v) => (v || "").toLowerCase().includes(q));
@@ -155,9 +171,9 @@ export default function LeadsInstagramPage() {
       const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "es");
       return c * dir || a.n - b.n;
     });
-  }, [datos, estados, buscar, creador, pais, tipo, filtroEstado, vista, soloPalabra, orden]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [datos, estados, buscar, creador, pais, tipo, filtroEstado, vista, datosSel, soloPalabra, orden]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { setPagina(1); }, [buscar, creador, pais, tipo, filtroEstado, vista, soloPalabra, orden, porPagina]);
+  useEffect(() => { setPagina(1); }, [buscar, creador, pais, tipo, filtroEstado, vista, datosSel, soloPalabra, orden, porPagina]);
   const totalPaginas = Math.max(1, Math.ceil(filtrados.length / porPagina));
   const paginaActual = Math.min(pagina, totalPaginas);
   const lista = filtrados.slice((paginaActual - 1) * porPagina, paginaActual * porPagina);
@@ -242,6 +258,12 @@ export default function LeadsInstagramPage() {
               <option value="">Todos los tipos</option>
               {tipos.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
+            <span className="flex flex-wrap items-center gap-1 text-sm"><span className="text-xs text-muted-foreground">Que tengan:</span>
+              {DATOS_FILTRO.map((d) => (
+                <Button key={d.k} size="sm" variant={datosSel.includes(d.k) ? "default" : "outline"} className="h-7 px-2 text-xs" onClick={() => setDatosSel((x) => (x.includes(d.k) ? x.filter((y) => y !== d.k) : [...x, d.k]))}>{d.t}</Button>
+              ))}
+              {datosSel.length > 0 && <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setDatosSel([])}>Quitar</Button>}
+            </span>
             <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={soloPalabra} onChange={(e) => setSoloPalabra(e.target.checked)} /> Pidió la palabra</label>
             <span className="ml-auto text-xs text-muted-foreground">{filtrados.length} de {datos.leads.length} · {conContacto} con email o teléfono{datos.actualizado_en ? ` · actualizado ${new Date(datos.actualizado_en).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} (se actualiza sola cada 30 min)` : ""}</span>
           </div>
