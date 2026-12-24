@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { Session } from "next-auth";
 import { signOut } from "next-auth/react";
-import { MoreCircle, Profile, Setting2, Logout, ShieldTick, ArrowSwapHorizontal, Clock, ClipboardTick, ClipboardText, Global, Cpu, Sms, SecuritySafe, Video, Profile2User, Send2, Chart, Message, Call, Flash } from "@/lib/icons";
+import { MoreCircle, Profile, Setting2, Logout, ShieldTick, ArrowSwapHorizontal, Clock, ClipboardTick, ClipboardText, Global, Cpu, Sms, SecuritySafe, Video, Profile2User, Send2, Chart, Message, Call } from "@/lib/icons";
 import type { Icon } from "@/lib/icons";
 import { esSuperadmin, puedeVerTransferencias } from "@/lib/superadmin";
 import { usePermisos } from "@/lib/permisos-context";
@@ -96,10 +96,10 @@ export function NavUser({ session }: { session: Session | null }) {
   const enCrm = pathname?.startsWith("/crm") ?? false;
   const enComercial = pathname?.startsWith("/comercial") ?? false;
   const enProspeccion = pathname?.startsWith("/prospeccion") ?? false;
-  const enN8nLabs = pathname?.startsWith("/n8nlabs") ?? false;
+  const enRobotLlamadas = pathname?.startsWith("/robot-llamadas") ?? false;
   const enDemos = pathname?.startsWith("/demos") ?? false;
   const enContenido = pathname?.startsWith("/asistencia/contenido") ?? false;
-  const enReparaciones = !enTransferencias && !enAsistencia && !enWebsKelatos && !enAgentes && !enAgentesV2 && !enRedesSociales && !enMails && !enWhatsapp && !enTareas && !enCrm && !enProspeccion && !enN8nLabs && !enRrhh && !enDemos;
+  const enReparaciones = !enTransferencias && !enAsistencia && !enWebsKelatos && !enAgentes && !enAgentesV2 && !enRedesSociales && !enMails && !enWhatsapp && !enTareas && !enCrm && !enProspeccion && !enRobotLlamadas && !enRrhh && !enDemos;
   const puedeVerWebsKelatos = usa("webs_kelatos.ver", esAdmin || esSuperadmin(email));
   const puedeVerAgentes = esAdmin || esSuperadmin(email);
   const puedeVerCrm = usa("crm.ver", esAdmin || esSuperadmin(email));
@@ -295,10 +295,10 @@ export function NavUser({ session }: { session: Session | null }) {
                   Prospección
                 </DropdownMenuItem>
               )}
-              {usa("n8nlabs.ver", puedeVerCrm) && !enN8nLabs && (
-                <DropdownMenuItem render={<Link href="/n8nlabs" />}>
-                  <IconoDashboard icon={Flash} className="from-blue-500 to-violet-600" />
-                  N8N Labs
+              {puedeVerCrm && !enRobotLlamadas && (
+                <DropdownMenuItem render={<Link href="/robot-llamadas" />}>
+                  <IconoDashboard icon={Call} className="from-blue-500 to-violet-600" />
+                  Robot de llamadas
                 </DropdownMenuItem>
               )}
               {/* Contenido y Agentes V2 viven ahora dentro de Redes sociales (petición del usuario, 2026-11-04); Agentes V2 sigue accesible desde su menú «avanzado». */}
