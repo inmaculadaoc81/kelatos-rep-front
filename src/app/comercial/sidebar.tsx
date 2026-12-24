@@ -17,7 +17,8 @@ const HISTORIAL: ItemNavegacionBase = { label: "Mis llamadas", href: "/comercial
 const ESTADISTICAS: ItemNavegacionBase = { label: "Estadísticas", href: "/comercial/estadisticas", icon: Chart };
 const REUNIONES: ItemNavegacionBase = { label: "Reuniones Cal.com", href: "/comercial/reuniones", icon: Calendar, exacto: true };
 const REUNIONES_CONTACTOS: ItemNavegacionBase = { label: "Reuniones de contactos", href: "/comercial/reuniones-contactos", icon: Profile2User };
-const INSTAGRAM: ItemNavegacionBase = { label: "Leads de Instagram", href: "/comercial/instagram", icon: Message };
+const INSTAGRAM: ItemNavegacionBase = { label: "Leads de Instagram", href: "/comercial/instagram", icon: Message, exacto: true };
+const INSTAGRAM_SIN: ItemNavegacionBase = { label: "Sin contacto", href: "/comercial/instagram/sin-contacto", icon: Message };
 const REELS: ItemNavegacionBase = { label: "Reels virales", href: "/comercial/reels", icon: Message };
 const MAPS_BUSCAR: ItemNavegacionBase = { label: "Buscar negocios", href: "/comercial/maps", icon: Location, exacto: true };
 const MAPS_LEADS: ItemNavegacionBase = { label: "Leads de Google Maps", href: "/comercial/maps/leads", icon: Message };
@@ -61,7 +62,7 @@ export function ComercialSidebar({ session, admin }: { session: Session | null; 
                 icon={SearchNormal1}
                 pathname={pathname}
                 subgrupos={[
-                  { titulo: "Instagram", icon: Message, items: [INSTAGRAM, REELS] },
+                  { titulo: "Instagram", icon: Message, items: [INSTAGRAM, INSTAGRAM_SIN, REELS] },
                   { titulo: "Google Maps", icon: Location, items: [MAPS_LEADS, MAPS_BUSCAR] },
                 ]}
               />
