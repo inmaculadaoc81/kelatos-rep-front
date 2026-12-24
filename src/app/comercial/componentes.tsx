@@ -244,7 +244,7 @@ function Dato({ etiqueta, valor, enlace }: { etiqueta: string; valor: string | n
 }
 
 /** Ficha completa de un contacto: datos, botones de llamar, historial de gestiones y reuniones. */
-export function FichaContacto({ id, onCambio, onCerrar }: { id: string; onCambio?: () => void; onCerrar?: () => void }) {
+export function FichaContacto({ id, onCambio, onCerrar, onEliminado }: { id: string; onCambio?: () => void; onCerrar?: () => void; onEliminado?: () => void }) {
   const [datos, setDatos] = useState<{ contacto: Contacto; gestiones: Gestion[]; reuniones: Reunion[]; llamadas?: LlamadaContacto[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [recarga, setRecarga] = useState(0);
@@ -298,6 +298,13 @@ export function FichaContacto({ id, onCambio, onCerrar }: { id: string; onCambio
           >
             <Calendar className="size-4" /> Agendar en Cal.com
           </a>
+          {onEliminado && (
+            <Button variant="outline" className="text-destructive hover:text-destructive" onClick={async () => {
+              if (!window.confirm(`¿Eliminar el contacto «${c.empresa}»?`) || !window.confirm("¿Seguro? Se borra con todo su historial y no se puede deshacer.")) return;
+              try { await apiComercial(`contactos/${id}/eliminar`, { metodo: "POST", cuerpo: {} }); toast.success("Contacto eliminado"); onEliminado(); }
+              catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo eliminar"); }
+            }}>Eliminar</Button>
+          )}
           {onCerrar && <Button variant="ghost" onClick={onCerrar}>Cerrar</Button>}
         </div>
       </div>
@@ -395,7 +402,7 @@ export function FichaDialog({ id, onCerrar, onCambio }: { id: string; onCerrar: 
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
         <DialogTitle className="sr-only">Ficha del contacto</DialogTitle>
         <DialogDescription className="sr-only">Datos, historial y reuniones del contacto</DialogDescription>
-        <FichaContacto id={id} onCambio={onCambio} />
+        <FichaContacto id={id} onCambio={onCambio} onEliminado={() => { onCambio?.(); onCerrar(); }} />
       </DialogContent>
     </Dialog>
   );

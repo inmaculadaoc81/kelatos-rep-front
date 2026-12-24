@@ -27,6 +27,11 @@ function Fila({ et, children }: { et: string; children: ReactNode }) {
   );
 }
 
+/** Pide confirmar dos veces antes de borrar algo. */
+export function confirmarDoble(primera: string, segunda = "¿Seguro? Esto no se puede deshacer."): boolean {
+  return window.confirm(primera) && window.confirm(segunda);
+}
+
 export function FichaContacto({ i: base, quitar }: { i: InfoContacto; quitar?: (tipo: TipoDato, valor: string) => void }) {
   const mn = base.manual || {};
   // Lo añadido a mano se suma a lo encontrado solo (sin duplicar) y se marca para poder quitarlo.
@@ -86,7 +91,7 @@ export function FichaContacto({ i: base, quitar }: { i: InfoContacto; quitar?: (
           {manualItems.map((m) => (
             <span key={m.tipo + m.valor} className="inline-flex items-center gap-1 rounded-full border bg-card px-2 py-0.5">
               {m.texto}
-              <button type="button" className="text-muted-foreground hover:text-destructive" title="Quitar" onClick={() => quitar(m.tipo, m.valor)}>×</button>
+              <button type="button" className="text-muted-foreground hover:text-destructive" title="Quitar" onClick={() => { if (confirmarDoble(`¿Quitar el dato «${m.texto}»?`)) quitar(m.tipo, m.valor); }}>×</button>
             </span>
           ))}
         </div>

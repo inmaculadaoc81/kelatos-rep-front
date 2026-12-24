@@ -18,6 +18,8 @@ const REGLAS: Regla[] = [
   { metodo: "GET", patron: /^filtros$/, admin: false },
   { metodo: "GET", patron: /^contactos$/, admin: false },
   { metodo: "POST", patron: /^contactos$/, admin: false },
+  { metodo: "POST", patron: /^contactos\/\d+\/eliminar$/, admin: false },
+  { metodo: "POST", patron: /^leads-instagram\/eliminar$/, admin: false },
   { metodo: "GET", patron: /^contactos\/\d+$/, admin: false },
   { metodo: "POST", patron: /^contactos\/\d+\/gestion$/, admin: false },
   { metodo: "GET", patron: /^historial$/, admin: false },

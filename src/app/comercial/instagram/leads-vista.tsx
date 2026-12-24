@@ -40,6 +40,7 @@ interface LeadInstagram {
   pidio_palabra?: string;
   fecha_comentario?: string;
   perfil?: string;
+  origen?: string;
 }
 interface EntradaEstado { estado: string; nota?: string; por?: string; en?: string; historial?: { estado: string; nota?: string; por?: string; en?: string }[] }
 interface Respuesta { ok: boolean; origen: string | null; importado: string | null; actualizado_en: string | null; leads: LeadInstagram[]; estados: Record<string, EntradaEstado> }
@@ -206,6 +207,15 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
       return true;
     } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo añadir"); return false; }
   }
+  async function eliminarLead(l: LeadInstagram) {
+    if (!window.confirm(`¿Eliminar el lead ${l.usuario}?`) || !window.confirm("¿Seguro? Se borra el lead y su historial de mensajes y no se puede deshacer.")) return;
+    try {
+      await apiComercial("leads-instagram/eliminar", { metodo: "POST", cuerpo: { cuenta: l.usuario } });
+      toast.success("Lead eliminado");
+      setAbierto(null);
+      setDatos((d) => (d ? { ...d, leads: d.leads.filter((x) => x.usuario !== l.usuario) } : d));
+    } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo eliminar"); }
+  }
   async function quitarDato(usuario: string, tipo: TipoDato, valor: string) {
     try {
       await apiComercial("ig/leads/dato-quitar", { metodo: "POST", cuerpo: { usuario, tipo, valor } });
@@ -333,6 +343,9 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
                   </DialogDescription>
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  {abierto.origen === "reel" && (
+                    <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={() => void eliminarLead(abierto)}>Eliminar lead</Button>
+                  )}
                   {abierto.perfil && <Button size="sm" nativeButton={false} render={<a href={abierto.perfil} target="_blank" rel="noreferrer" />}>Abrir perfil</Button>}
                   {abierto.comentario_url && <Button size="sm" variant="outline" nativeButton={false} render={<a href={abierto.comentario_url} target="_blank" rel="noreferrer" />}>Ver comentario</Button>}
                   {abierto.reel && <Button size="sm" variant="outline" nativeButton={false} render={<a href={abierto.reel} target="_blank" rel="noreferrer" />}>Ver reel</Button>}
