@@ -58,6 +58,8 @@ function DialogoAnadir({ abierto, onClose, onHecho }: { abierto: boolean; onClos
   const [sector, setSector] = useState<Sector | null>(null);
   const [qSec, setQSec] = useState("");
   const [resSec, setResSec] = useState<Hallado[] | null>(null);
+  const [totalSec, setTotalSec] = useState(0);
+  const [cargandoMas, setCargandoMas] = useState(false);
   const [texto, setTexto] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -69,7 +71,7 @@ function DialogoAnadir({ abierto, onClose, onHecho }: { abierto: boolean; onClos
   }, [q, abierto, modo]);
   useEffect(() => {
     if (!abierto || !sector) { setResSec(null); return; }
-    const t = setTimeout(() => { apiComercial<{ contactos: Hallado[] }>("robot/cola/buscar", { params: { listaId: sector.id, q: qSec.trim().length >= 2 ? qSec.trim() : undefined } }).then((d) => setResSec(d.contactos)).catch((e) => setMsg(e instanceof Error ? e.message : "Error")); }, qSec ? 300 : 0);
+    const t = setTimeout(() => { apiComercial<{ contactos: Hallado[]; total: number }>("robot/cola/buscar", { params: { listaId: sector.id, q: qSec.trim().length >= 2 ? qSec.trim() : undefined, limit: 100, offset: 0 } }).then((d) => { setResSec(d.contactos); setTotalSec(d.total); }).catch((e) => setMsg(e instanceof Error ? e.message : "Error")); }, qSec ? 300 : 0);
     return () => clearTimeout(t);
   }, [sector, qSec, abierto]);
   const cambiaModo = (m: Pestana) => { setModo(m); setSel(new Set()); setMsg(null); setSector(null); };
@@ -78,6 +80,14 @@ function DialogoAnadir({ abierto, onClose, onHecho }: { abierto: boolean; onClos
   const ejecutar = async (fn: () => Promise<string>) => { setOcupado(true); setMsg(null); try { setMsg(await fn()); onHecho(); setF(null); } catch (e) { setMsg(e instanceof Error ? e.message : "Error"); } finally { setOcupado(false); } };
   const sectoresATarde = () => ejecutar(async () => { await apiComercial("robot/cola/mas-tarde", { metodo: "POST", cuerpo: { listas: [...selSec] } }); setSelSec(new Set()); return "Sectores añadidos a «Llamar más tarde» (abajo, en la página)."; });
   const ultimo = useRef<number>(-1);
+  const cargarMas = async () => {
+    if (!sector || !resSec) return;
+    setCargandoMas(true);
+    try {
+      const d = await apiComercial<{ contactos: Hallado[]; total: number }>("robot/cola/buscar", { params: { listaId: sector.id, q: qSec.trim().length >= 2 ? qSec.trim() : undefined, limit: 200, offset: resSec.length } });
+      setResSec((x) => [...(x ?? []), ...d.contactos]); setTotalSec(d.total);
+    } catch (e) { setMsg(e instanceof Error ? e.message : "Error"); } finally { setCargandoMas(false); }
+  };
   const clicSector = (i: number, shift: boolean) => {
     if (!resSec) return;
     const disp = resSec;
@@ -126,7 +136,7 @@ function DialogoAnadir({ abierto, onClose, onHecho }: { abierto: boolean; onClos
             <div className="max-h-[52vh] overflow-y-auto rounded-md border">
               {resSec && resSec.length > 0 && (
                 <div className="flex items-center gap-2 border-b bg-muted/40 px-3 py-1.5 text-xs">
-                  <input type="checkbox" aria-label="Todos" checked={resSec.filter((x) => !x.en_cola).every((x) => sel.has(x.id)) && resSec.some((x) => !x.en_cola)} onChange={(e) => setSel(e.target.checked ? new Set(resSec.filter((x) => !x.en_cola).map((x) => x.id)) : new Set())} /> Seleccionar los {resSec.length} de la lista
+                  <input type="checkbox" aria-label="Todos" checked={resSec.filter((x) => !x.en_cola).every((x) => sel.has(x.id)) && resSec.some((x) => !x.en_cola)} onChange={(e) => setSel(e.target.checked ? new Set(resSec.filter((x) => !x.en_cola).map((x) => x.id)) : new Set())} /> Seleccionar los {resSec.length} mostrados
                 </div>
               )}
               {!resSec && <p className="px-3 py-6 text-center text-sm text-muted-foreground">Cargando…</p>}
@@ -138,8 +148,9 @@ function DialogoAnadir({ abierto, onClose, onHecho }: { abierto: boolean; onClos
                 </label>
               ))}
               {resSec && !resSec.length && <p className="px-3 py-6 text-center text-sm text-muted-foreground">Sin resultados.</p>}
+              {resSec && resSec.length < totalSec && <div className="p-2 text-center"><Button variant="outline" size="sm" disabled={cargandoMas} onClick={() => void cargarMas()}>{cargandoMas ? "Cargando…" : `Cargar 200 más (${resSec.length.toLocaleString("es-ES")} de ${totalSec.toLocaleString("es-ES")})`}</Button></div>}
             </div>
-            <p className="text-xs text-muted-foreground">Se muestran 60 a la vez; usa el buscador para encontrar otros. Mantén Mayús para marcar un rango. La selección se conserva al buscar. Para llevarte el sector entero, vuelve atrás y márcalo.</p>
+            <p className="text-xs text-muted-foreground">{resSec ? `Mostrando ${resSec.length.toLocaleString("es-ES")} de ${totalSec.toLocaleString("es-ES")}. ` : ""}Usa «Cargar más» o el buscador. Mantén Mayús para marcar un rango. La selección se conserva al buscar. Para llevarte el sector entero, vuelve atrás y márcalo.</p>
             {sel.size > 0 && <div className="flex flex-wrap justify-end gap-2"><Button variant="outline" disabled={ocupado} onClick={() => void aMasTarde()}>A «Llamar más tarde» ({sel.size})</Button><Button disabled={ocupado} onClick={() => void directoACola(true)}>A la cola manual, primeros ({sel.size})</Button></div>}
           </div>
         )}
