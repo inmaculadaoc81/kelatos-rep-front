@@ -422,6 +422,7 @@ interface FilaReparacionFacturadaSql {
   estado_ticket: string | null;
   forma_pago_ticket: string | null;
   forma_pago_ticket_desglose: { forma: string; monto: number; banco: string | null }[] | null;
+  forma_pago_ticket_revision_desglose?: { forma: string; monto: number; banco: string | null }[] | null;
   banco_ticket: string | null;
 
   numero_ticket_rectificativa: string | null;
@@ -547,6 +548,7 @@ export const COLUMNAS_REPARACION_FACTURADA = [
   "estado_ticket",
   "forma_pago_ticket",
   "forma_pago_ticket_desglose",
+  "forma_pago_ticket_revision_desglose",
   "banco_ticket",
   "numero_ticket_rectificativa",
   "url_ticket_rectificativa",
@@ -917,6 +919,9 @@ export function expandirFacturas(row: FilaReparacionFacturadaSql): FacturaClient
       fecha: row.fecha_ticket_revision,
       formaPago: texto(row.forma_pago_ticket_revision),
       banco: texto(row.banco_ticket_revision),
+      formaPagoDesglose: Array.isArray(row.forma_pago_ticket_revision_desglose)
+        ? row.forma_pago_ticket_revision_desglose.map((d) => ({ forma: d.forma, monto: num(d.monto), banco: d.banco }))
+        : null,
       estadoFactura: estadoDeTicket(row.estado_ticket_revision),
       tipo: "revision",
       esTicket: true,
