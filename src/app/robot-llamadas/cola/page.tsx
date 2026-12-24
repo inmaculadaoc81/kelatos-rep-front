@@ -226,6 +226,107 @@ function DialogoAnadir({ abierto, onClose, onHecho }: { abierto: boolean; onClos
   );
 }
 
+const TAMANOS = [12, 25, 50, 100];
+function MasTarde({ resumen, onCambio }: { resumen: Cola["mas_tarde"]; onCambio: () => Promise<void> }) {
+  const [q, setQ] = useState("");
+  const [tam, setTam] = useState(25);
+  const [pag, setPag] = useState(0);
+  const [datos, setDatos] = useState<{ total: number; filas: Fila[] } | null>(null);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [todos, setTodos] = useState(false); // «todos los que coinciden con el filtro», aunque no estén en esta página
+  const [ocupado, setOcupado] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const cargar = useCallback(async () => {
+    try { setDatos(await apiComercial<{ total: number; filas: Fila[] }>("robot/cola/mas-tarde", { params: { q: q.trim().length >= 2 ? q.trim() : undefined, limit: tam, offset: pag * tam } })); }
+    catch (e) { setAviso(e instanceof Error ? e.message : "No se pudo cargar"); }
+  }, [q, tam, pag]);
+  useEffect(() => { const t = setTimeout(() => void cargar(), q ? 300 : 0); return () => clearTimeout(t); }, [cargar, q, resumen.total, resumen.sueltos]);
+  const total = datos?.total ?? 0;
+  const paginas = Math.max(1, Math.ceil(total / tam));
+  const filas = datos?.filas ?? [];
+  const pagCompleta = !!filas.length && filas.every((x) => sel.has(x.id));
+  const nSel = todos ? total : sel.size;
+  const limpiar = () => { setSel(new Set()); setTodos(false); };
+  const filtra = (f: () => void) => { f(); setPag(0); limpiar(); };
+  const hacer = async (ruta: string, cuerpo: Record<string, unknown>, ok: string) => {
+    setOcupado(true); setAviso(null);
+    try { await apiComercial(ruta, { metodo: "POST", cuerpo }); limpiar(); await onCambio(); await cargar(); setAviso(ok); }
+    catch (e) { setAviso(e instanceof Error ? e.message : "No se pudo guardar"); } finally { setOcupado(false); }
+  };
+  const subir = (arriba: boolean) => todos
+    ? hacer("robot/cola/mas-tarde/subir", { q: q.trim().length >= 2 ? q.trim() : "", arriba }, "Subidos a la cola manual.")
+    : hacer("robot/cola/anadir", { ids: [...sel], arriba }, "Subidos a la cola manual.");
+  const quitar = () => {
+    if (todos && !window.confirm(`Se van a quitar ${total.toLocaleString("es-ES")} contactos (hasta 5.000 a la vez) y el robot no los llamará. ¿Seguro?`)) return;
+    return todos ? hacer("robot/cola/mas-tarde/quitar", { q: q.trim().length >= 2 ? q.trim() : "" }, "Quitados.") : hacer("robot/cola/quitar", { ids: [...sel] }, "Quitados.");
+  };
+  return (
+    <Card>
+      <CardHeader className="pb-2"><CardTitle className="text-sm">Llamar más tarde · importados en espera ({resumen.total.toLocaleString("es-ES")})</CardTitle></CardHeader>
+      <CardContent className="space-y-2 p-0">
+        {(resumen.grupos.length > 0 || resumen.sueltos > 0) && (
+          <div className="flex flex-wrap gap-1.5 border-t px-3 pt-2">
+            {resumen.grupos.map((g) => (
+              <span key={g.lista_id} className="inline-flex items-center gap-1 rounded-full border bg-muted/40 px-2 py-0.5 text-xs">{g.nombre.replace(/^Campaña · /, "")} · {g.n.toLocaleString("es-ES")}
+                <button type="button" title="Quitar este sector entero" disabled={ocupado} className="text-muted-foreground hover:text-destructive" onClick={() => void hacer("robot/cola/quitar-lista", { lista_id: g.lista_id }, "Sector quitado.")}>×</button></span>
+            ))}
+            {resumen.sueltos > 0 && <span className="inline-flex rounded-full border bg-muted/40 px-2 py-0.5 text-xs">{resumen.sueltos} sueltos (Instagram / Maps / buscados)</span>}
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-2 px-3 pt-1">
+          <Input className="h-8 w-60" placeholder="Filtrar por empresa, teléfono, sector, ciudad…" value={q} onChange={(e) => filtra(() => setQ(e.target.value))} />
+          <label className="flex items-center gap-1 text-xs text-muted-foreground">Mostrar
+            <select className="h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground" value={tam} onChange={(e) => filtra(() => setTam(Number(e.target.value)))}>{TAMANOS.map((n) => <option key={n} value={n}>{n}</option>)}</select>
+          </label>
+          <Button size="sm" variant="outline" disabled={!total} onClick={() => { setTodos(true); setSel(new Set(filas.map((x) => x.id))); }}>Seleccionar todos ({total.toLocaleString("es-ES")})</Button>
+          {nSel > 0 && (<>
+            <span className="text-xs font-medium">{nSel.toLocaleString("es-ES")} elegidos</span>
+            <Button size="sm" variant="ghost" onClick={limpiar}>Deseleccionar</Button>
+            <Button size="sm" disabled={ocupado} onClick={() => void subir(true)}>⏫ Subir a la cola manual (primeros)</Button>
+            <Button size="sm" variant="outline" disabled={ocupado} onClick={() => void subir(false)}>Subir al final</Button>
+            <Button size="sm" variant="destructive" disabled={ocupado} onClick={() => void quitar()}>Quitar</Button>
+          </>)}
+        </div>
+        {aviso && <p className="mx-3 rounded-md border bg-muted/40 px-2 py-1 text-xs">{aviso}</p>}
+        {pagCompleta && !todos && total > filas.length && (
+          <p className="mx-3 rounded-md border border-primary/30 bg-primary/5 px-2 py-1 text-xs">Elegidos los {filas.length} de esta página. <button type="button" className="font-medium text-primary underline" onClick={() => setTodos(true)}>Elegir los {total.toLocaleString("es-ES")} que coinciden con el filtro</button></p>
+        )}
+        {todos && <p className="mx-3 rounded-md border border-primary/30 bg-primary/5 px-2 py-1 text-xs">Están elegidos los {total.toLocaleString("es-ES")} contactos que coinciden con el filtro (las acciones se aplican a todos, hasta 5.000 a la vez).</p>}
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="border-y bg-muted/40 text-left text-xs text-muted-foreground"><tr>
+              <th className="w-8 px-3 py-2"><input type="checkbox" aria-label="Elegir esta página" checked={pagCompleta || todos} onChange={(e) => { if (e.target.checked) setSel(new Set(filas.map((x) => x.id))); else limpiar(); }} /></th>
+              <th className="px-3 py-2">Empresa</th><th className="px-3 py-2">Teléfono</th><th className="px-3 py-2">Sector · ciudad</th><th className="px-3 py-2">Lista</th></tr></thead>
+            <tbody>
+              {filas.map((x) => (
+                <tr key={x.id} className={cn("border-b last:border-0", (todos || sel.has(x.id)) && "bg-muted/50")}>
+                  <td className="px-3 py-2"><input type="checkbox" checked={todos || sel.has(x.id)} onChange={() => { setTodos(false); setSel((s) => { const n = new Set(s); if (n.has(x.id)) n.delete(x.id); else n.add(x.id); return n; }); }} /></td>
+                  <td className="max-w-56 px-3 py-2"><div className="truncate font-medium">{x.empresa}</div><div className="truncate text-xs text-muted-foreground">{[x.contacto, x.cargo].filter(Boolean).join(" · ")}</div></td>
+                  <td className="px-3 py-2 text-xs whitespace-nowrap">{x.telefono}</td>
+                  <td className="px-3 py-2 text-xs">{[x.sector, x.ciudad].filter(Boolean).join(" · ") || "—"}</td>
+                  <td className="px-3 py-2 text-xs">{x.lista}</td>
+                </tr>
+              ))}
+              {datos && !filas.length && <tr><td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">{q ? "Nada coincide con el filtro." : "Nada en espera. Con «+ Añadir / importar» eliges sectores o contactos de Instagram y Maps y quedan aquí; desde aquí los subes a la cola manual."}</td></tr>}
+              {!datos && <tr><td colSpan={5} className="px-3 py-6"><Skeleton className="h-8 w-full" /></td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 border-t px-3 py-2 text-xs text-muted-foreground">
+          <span>{total ? `${(pag * tam + 1).toLocaleString("es-ES")}–${Math.min(total, (pag + 1) * tam).toLocaleString("es-ES")} de ${total.toLocaleString("es-ES")}` : "0 contactos"}</span>
+          <div className="ml-auto flex items-center gap-1">
+            <Button size="sm" variant="outline" className="h-7 px-2" disabled={pag === 0} onClick={() => setPag(0)} title="Primera">«</Button>
+            <Button size="sm" variant="outline" className="h-7 px-2" disabled={pag === 0} onClick={() => setPag(pag - 1)} title="Anterior">‹</Button>
+            <span className="px-2">Página {pag + 1} de {paginas.toLocaleString("es-ES")}</span>
+            <Button size="sm" variant="outline" className="h-7 px-2" disabled={pag >= paginas - 1} onClick={() => setPag(pag + 1)} title="Siguiente">›</Button>
+            <Button size="sm" variant="outline" className="h-7 px-2" disabled={pag >= paginas - 1} onClick={() => setPag(paginas - 1)} title="Última">»</Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function ColaRobotPage() {
   const [d, setD] = useState<Cola | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -237,7 +338,6 @@ export default function ColaRobotPage() {
 
   const [selM, setSelM] = useState<Set<string>>(new Set());
   const [selA, setSelA] = useState<Set<string>>(new Set());
-  const [selT, setSelT] = useState<Set<string>>(new Set());
   const [anadir, setAnadir] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const arrastrando = useRef<string | null>(null);
@@ -362,49 +462,7 @@ export default function ColaRobotPage() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader className="flex-row flex-wrap items-center gap-2 pb-2">
-          <CardTitle className="mr-auto text-sm">Llamar más tarde · importados en espera ({d.mas_tarde.total.toLocaleString("es-ES")})</CardTitle>
-          {selT.size > 0 && (<>
-            <span className="text-xs text-muted-foreground">{selT.size} elegidos</span>
-            <Button size="sm" disabled={ocupado} onClick={() => { void accion("robot/cola/anadir", { ids: [...selT], arriba: true }); setSelT(new Set()); }}>⏫ Subir a la cola manual (primeros)</Button>
-            <Button size="sm" variant="outline" disabled={ocupado} onClick={() => { void accion("robot/cola/anadir", { ids: [...selT], arriba: false }); setSelT(new Set()); }}>Subir al final</Button>
-            <Button size="sm" variant="destructive" disabled={ocupado} onClick={() => { void accion("robot/cola/quitar", { ids: [...selT] }); setSelT(new Set()); }}>Quitar</Button>
-          </>)}
-        </CardHeader>
-        <CardContent className="p-0">
-          {(d.mas_tarde.grupos.length > 0 || d.mas_tarde.sueltos > 0) && (
-            <div className="flex flex-wrap gap-1.5 border-t px-3 py-2">
-              {d.mas_tarde.grupos.map((g) => (
-                <span key={g.lista_id} className="inline-flex items-center gap-1 rounded-full border bg-muted/40 px-2 py-0.5 text-xs">{g.nombre.replace(/^Campaña · /, "")} · {g.n.toLocaleString("es-ES")}
-                  <button type="button" title="Quitar este sector" disabled={ocupado} className="text-muted-foreground hover:text-destructive" onClick={() => void accion("robot/cola/quitar-lista", { lista_id: g.lista_id })}>×</button></span>
-              ))}
-              {d.mas_tarde.sueltos > 0 && <span className="inline-flex rounded-full border bg-muted/40 px-2 py-0.5 text-xs">{d.mas_tarde.sueltos} sueltos (Instagram / Maps / buscados)</span>}
-            </div>
-          )}
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-y bg-muted/40 text-left text-xs text-muted-foreground"><tr>
-                <th className="w-8 px-3 py-2"><input type="checkbox" aria-label="Todos" checked={!!d.mas_tarde.filas.length && d.mas_tarde.filas.every((x) => selT.has(x.id))} onChange={(e) => setSelT(e.target.checked ? new Set(d.mas_tarde.filas.map((x) => x.id)) : new Set())} /></th>
-                <th className="px-3 py-2">Empresa</th><th className="px-3 py-2">Teléfono</th><th className="px-3 py-2">Sector · ciudad</th><th className="px-3 py-2">Lista</th></tr></thead>
-              <tbody>
-                {d.mas_tarde.filas.map((x) => (
-                  <tr key={x.id} className={cn("border-b last:border-0", selT.has(x.id) && "bg-muted/50")}>
-                    <td className="px-3 py-2"><input type="checkbox" checked={selT.has(x.id)} onChange={() => setSelT((s) => toggle(s, x.id))} /></td>
-                    <td className="max-w-56 px-3 py-2"><div className="truncate font-medium">{x.empresa}</div><div className="truncate text-xs text-muted-foreground">{[x.contacto, x.cargo].filter(Boolean).join(" · ")}</div></td>
-                    <td className="px-3 py-2 text-xs whitespace-nowrap">{x.telefono}</td>
-                    <td className="px-3 py-2 text-xs">{[x.sector, x.ciudad].filter(Boolean).join(" · ") || "—"}</td>
-                    <td className="px-3 py-2 text-xs">{x.lista}</td>
-                  </tr>
-                ))}
-                {!d.mas_tarde.filas.length && <tr><td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">Nada en espera. Con «+ Añadir / importar» eliges sectores o contactos de Instagram y Maps y quedan aquí; desde aquí los subes a la cola manual.</td></tr>}
-              </tbody>
-            </table>
-          </div>
-          {d.mas_tarde.total > 100 && <p className="border-t px-3 py-1.5 text-xs text-muted-foreground">Se muestran los primeros 100 de {d.mas_tarde.total.toLocaleString("es-ES")}. Estos contactos no se llaman solos hasta que los subas a la cola manual.</p>}
-        </CardContent>
-      </Card>
-
+      <MasTarde resumen={d.mas_tarde} onCambio={cargar} />
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-sm">En espera: se vuelve a llamar más tarde {d.total_espera > 100 ? `(primeros 100 de ${d.total_espera})` : ""}</CardTitle></CardHeader>
         <CardContent className="overflow-x-auto p-0">
