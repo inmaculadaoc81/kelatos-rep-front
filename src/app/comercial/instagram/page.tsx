@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ArrowDown2, Copy, SearchNormal1 } from "@/lib/icons";
+import { ArrowDown2, SearchNormal1 } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -328,66 +328,100 @@ export default function LeadsInstagramPage() {
         <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-5xl">
           {abierto && (
             <>
-              <DialogTitle>{abierto.nombre}</DialogTitle>
-              <div className="grid gap-4 lg:grid-cols-2">
-              <div className="min-w-0 space-y-3">
-              <DialogDescription>{abierto.usuario} · nota {abierto.nota}</DialogDescription>
-              <dl className="grid grid-cols-2 gap-3">
-                <Dato etiqueta="Tipo de cuenta" valor={abierto.tipo} />
-                <Dato etiqueta="Nicho" valor={abierto.nicho} />
-                <Dato etiqueta="Oficio" valor={abierto.oficio} />
-                <Dato etiqueta="País" valor={abierto.pais} />
-                {!abierto.info && (<>
-                <Dato etiqueta="Email" valor={abierto.email} />
-                <Dato etiqueta="Teléfono" valor={abierto.telefono} />
-                <Dato etiqueta="WhatsApp" valor={abierto.whatsapp} />
-                <Dato etiqueta="Web" valor={abierto.web} />
-                <Dato etiqueta="Dirección" valor={abierto.direccion} />
-                <Dato etiqueta="Otros emails" valor={abierto.otros_emails} />
-                <Dato etiqueta="Otros teléfonos" valor={abierto.otros_telefonos} />
-                </>)}
-                <Dato etiqueta="Seguidores" valor={abierto.seguidores ? fmtMiles(numSeguidores(abierto.seguidores)) : undefined} />
-                <Dato etiqueta="Cómo contactar" valor={abierto.contactar} />
-                <Dato etiqueta="Comentó" valor={abierto.comentario} />
-                <Dato etiqueta="Fecha del comentario" valor={abierto.fecha_comentario} />
-                <Dato etiqueta="Reel de" valor={abierto.creador ? `@${abierto.creador}` : undefined} />
-              </dl>
-              {abierto.info && <FichaContacto i={abierto.info} quitar={(tp, v) => void quitarDato(abierto.usuario, tp, v)} />}
-              <div className="mt-2 text-xs"><AnadirDato onAnadir={(tp, v, et) => anadirDato(abierto.usuario, tp, v, et)} /></div>
-              {abierto.bio && !abierto.info && <p className="rounded-md bg-muted/40 p-2 text-sm"><span className="text-xs text-muted-foreground">Bio: </span>{abierto.bio}</p>}
-              <div className="space-y-2 rounded-md border p-3">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-medium text-muted-foreground">Estado del seguimiento</p>
-                  <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", infoEstado(estadoDe(abierto)).color)}>{infoEstado(estadoDe(abierto)).t}</span>
+              <div className="flex flex-wrap items-start gap-x-3 gap-y-2 pr-8">
+                <div className="min-w-0 flex-1">
+                  <DialogTitle className="text-lg leading-tight">{abierto.nombre}</DialogTitle>
+                  <DialogDescription className="mt-0.5 flex flex-wrap items-center gap-2">
+                    <span>{abierto.usuario}</span>
+                    <span className={cn("inline-flex rounded-md px-2 py-0.5 text-xs font-medium tabular-nums", colorNota(abierto.nota))}>Nota {abierto.nota}</span>
+                    <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", infoEstado(estadoDe(abierto)).color)}>{infoEstado(estadoDe(abierto)).t}</span>
+                  </DialogDescription>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {ESTADOS_IG.map((x) => (
-                    <Button key={x.k} size="sm" variant={estadoDe(abierto) === x.k ? "default" : "outline"} className="h-7 px-2 text-xs" disabled={guardando} onClick={() => guardarEstado(abierto, x.k, nota)}>{x.t}</Button>
-                  ))}
+                <div className="flex flex-wrap gap-2">
+                  {abierto.perfil && <Button size="sm" nativeButton={false} render={<a href={abierto.perfil} target="_blank" rel="noreferrer" />}>Abrir perfil</Button>}
+                  {abierto.comentario_url && <Button size="sm" variant="outline" nativeButton={false} render={<a href={abierto.comentario_url} target="_blank" rel="noreferrer" />}>Ver comentario</Button>}
+                  {abierto.reel && <Button size="sm" variant="outline" nativeButton={false} render={<a href={abierto.reel} target="_blank" rel="noreferrer" />}>Ver reel</Button>}
                 </div>
-                <textarea className="min-h-16 w-full rounded-md border border-input bg-background p-2 text-sm" placeholder="Nota opcional (se guarda al pulsar un estado o con «Guardar nota»)" maxLength={500} value={nota} onChange={(e) => setNota(e.target.value)} />
-                <Button size="sm" className="h-7 px-3 text-xs" disabled={guardando || !nota.trim()} onClick={() => guardarEstado(abierto, estadoDe(abierto), nota)}>Guardar nota</Button>
-                {estados[abierto.usuario]?.historial?.length ? (
-                  <ul className="space-y-1 text-xs text-muted-foreground">
-                    {estados[abierto.usuario]!.historial!.slice(0, 5).map((h, i) => (
-                      <li key={i}><span className="font-medium text-foreground">{infoEstado(h.estado).t}</span> · {h.por} · {fechaCorta(h.en)}{h.nota ? ` — ${h.nota}` : ""}</li>
+              </div>
+
+              <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+                {/* Izquierda: quién es */}
+                <div className="min-w-0 space-y-4">
+                  <section className="space-y-2">
+                    <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Sobre la cuenta</h3>
+                    <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-xl border bg-muted/20 p-3">
+                      <Dato etiqueta="Tipo de cuenta" valor={abierto.tipo} />
+                      <Dato etiqueta="Nicho" valor={abierto.nicho} />
+                      <Dato etiqueta="Oficio" valor={abierto.oficio} />
+                      <Dato etiqueta="País" valor={abierto.pais} />
+                      <Dato etiqueta="Seguidores" valor={abierto.seguidores ? fmtMiles(numSeguidores(abierto.seguidores)) : undefined} />
+                      <Dato etiqueta="Cómo contactar" valor={abierto.contactar} />
+                      <Dato etiqueta="Reel de" valor={abierto.creador ? `@${abierto.creador}` : undefined} />
+                      <Dato etiqueta="Fecha del comentario" valor={abierto.fecha_comentario} />
+                    </dl>
+                    {abierto.bio && <p className="rounded-xl border bg-muted/20 p-3 text-sm whitespace-pre-line">{abierto.bio}</p>}
+                  </section>
+
+                  {abierto.comentario && (
+                    <section className="space-y-2">
+                      <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Lo que comentó</h3>
+                      <blockquote className="rounded-xl border-l-4 border-primary/40 bg-muted/20 p-3 text-sm italic">“{abierto.comentario}”</blockquote>
+                    </section>
+                  )}
+
+                  <section className="space-y-2">
+                    <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Datos de contacto</h3>
+                    {abierto.info
+                      ? <FichaContacto i={abierto.info} quitar={(tp, v) => void quitarDato(abierto.usuario, tp, v)} />
+                      : (
+                        <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-xl border bg-muted/20 p-3">
+                          <Dato etiqueta="Email" valor={abierto.email} />
+                          <Dato etiqueta="Teléfono" valor={abierto.telefono} />
+                          <Dato etiqueta="WhatsApp" valor={abierto.whatsapp} />
+                          <Dato etiqueta="Web" valor={abierto.web} />
+                          <Dato etiqueta="Dirección" valor={abierto.direccion} />
+                          <Dato etiqueta="Otros emails" valor={abierto.otros_emails} />
+                          <Dato etiqueta="Otros teléfonos" valor={abierto.otros_telefonos} />
+                        </dl>
+                      )}
+                    <div className="text-xs"><AnadirDato onAnadir={(tp, v, et) => anadirDato(abierto.usuario, tp, v, et)} /></div>
+                  </section>
+                </div>
+
+                {/* Derecha: qué hacer */}
+                <div className="min-w-0 space-y-4">
+                  <PanelMensajes key={abierto.usuario} cuenta={abierto.usuario} mensajeBase={abierto.mensaje} perfil={abierto.perfil}
+                    emailsLead={[...new Set([abierto.email, ...((abierto.info?.emails as Array<{ email?: string } | string> | undefined) ?? []).map((x) => (typeof x === "string" ? x : x?.email)), ...(abierto.info?.email ? [abierto.info.email] : [])].filter((x): x is string => !!x && x.includes("@")))]}
+                    telefonosLead={[...new Set([abierto.whatsapp, abierto.telefono, abierto.info?.whatsapp, abierto.info?.telefono].filter((x): x is string => !!x))]}
+                    onEnviado={(e) => setEstados((x) => ({ ...x, [abierto.usuario]: e as EntradaEstado }))}
+                    onMarcar={(k, n) => void guardarEstado(abierto, k, n)} />
+
+                  <section className="space-y-3 rounded-xl border p-3">
+                    <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Seguimiento</h3>
+                    {[{ t: "Envíos", ks: ["pendiente", "contactado", "dm_enviado", "whatsapp_enviado", "correo_enviado"] }, { t: "Respuesta del lead", ks: ["no_contesta", "volver_a_llamar", "interesado", "reunion", "ganado", "no_interesa", "perdido"] }].map((g) => (
+                      <div key={g.t} className="space-y-1.5">
+                        <p className="text-xs text-muted-foreground">{g.t}</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {ESTADOS_IG.filter((x) => g.ks.includes(x.k)).map((x) => (
+                            <Button key={x.k} size="sm" variant={estadoDe(abierto) === x.k ? "default" : "outline"} className="h-7 px-2 text-xs" disabled={guardando} onClick={() => guardarEstado(abierto, x.k, nota)}>{x.t}</Button>
+                          ))}
+                        </div>
+                      </div>
                     ))}
-                  </ul>
-                ) : <p className="text-xs text-muted-foreground">Todavía sin seguimiento. Lo que marques lo ven todos los agentes.</p>}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {abierto.perfil && <Button size="sm" nativeButton={false} render={<a href={abierto.perfil} target="_blank" rel="noreferrer" />}>Abrir perfil</Button>}
-                {abierto.comentario_url && <Button size="sm" variant="outline" nativeButton={false} render={<a href={abierto.comentario_url} target="_blank" rel="noreferrer" />}>Ver comentario</Button>}
-                {abierto.reel && <Button size="sm" variant="outline" nativeButton={false} render={<a href={abierto.reel} target="_blank" rel="noreferrer" />}>Ver reel</Button>}
-              </div>
-              </div>
-              <div className="min-w-0">
-                <PanelMensajes key={abierto.usuario} cuenta={abierto.usuario} mensajeBase={abierto.mensaje} perfil={abierto.perfil}
-                  emailsLead={[...new Set([abierto.email, ...((abierto.info?.emails as Array<{ email?: string } | string> | undefined) ?? []).map((x) => (typeof x === "string" ? x : x?.email)), ...(abierto.info?.email ? [abierto.info.email] : [])].filter((x): x is string => !!x && x.includes("@")))]}
-                  telefonosLead={[...new Set([abierto.whatsapp, abierto.telefono, abierto.info?.whatsapp, abierto.info?.telefono].filter((x): x is string => !!x))]}
-                  onEnviado={(e) => setEstados((x) => ({ ...x, [abierto.usuario]: e as EntradaEstado }))}
-                  onMarcar={(k, n) => void guardarEstado(abierto, k, n)} />
-              </div>
+                    <textarea className="min-h-16 w-full rounded-md border border-input bg-background p-2 text-sm" placeholder="Nota opcional (se guarda al pulsar un estado o con «Guardar nota»)" maxLength={500} value={nota} onChange={(e) => setNota(e.target.value)} />
+                    <Button size="sm" className="h-7 px-3 text-xs" disabled={guardando || !nota.trim()} onClick={() => guardarEstado(abierto, estadoDe(abierto), nota)}>Guardar nota</Button>
+                    <div className="border-t pt-2">
+                      <p className="mb-1 text-xs text-muted-foreground">Historial</p>
+                      {estados[abierto.usuario]?.historial?.length ? (
+                        <ul className="space-y-1.5 text-xs text-muted-foreground">
+                          {estados[abierto.usuario]!.historial!.slice(0, 6).map((h, i) => (
+                            <li key={i}><span className="font-medium text-foreground">{infoEstado(h.estado).t}</span> · {h.por} · {fechaCorta(h.en)}{h.nota ? <span className="block">{h.nota}</span> : null}</li>
+                          ))}
+                        </ul>
+                      ) : <p className="text-xs text-muted-foreground">Todavía sin seguimiento. Lo que marques lo ven todos los agentes.</p>}
+                    </div>
+                  </section>
+                </div>
               </div>
             </>
           )}

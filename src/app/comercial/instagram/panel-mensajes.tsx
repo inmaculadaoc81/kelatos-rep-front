@@ -76,11 +76,13 @@ export function PanelMensajes({ cuenta, mensajeBase, perfil, emailsLead, telefon
   const num = telDe(tel);
 
   return (
-    <div className="space-y-3 rounded-xl border bg-muted/20 p-3">
-      <div className="flex items-center gap-2">
-        <p className="text-sm font-semibold">Mensajes sugeridos</p>
-        <span className="text-xs text-muted-foreground">según el tema del vídeo y su negocio · tú decides si se envía</span>
-        <Button size="sm" variant="ghost" className="ml-auto h-7 px-2 text-xs" disabled={cargando} onClick={() => void generar()}>{cargando ? "Preparando…" : "Regenerar"}</Button>
+    <div className="space-y-3 rounded-xl border bg-card p-3 shadow-sm">
+      <div>
+        <div className="flex items-center gap-2">
+          <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Mensajes sugeridos</h3>
+          <Button size="sm" variant="ghost" className="ml-auto h-7 px-2 text-xs" disabled={cargando} onClick={() => void generar()}>{cargando ? "Preparando…" : "Regenerar"}</Button>
+        </div>
+        <p className="text-xs text-muted-foreground">Según el tema del vídeo y su negocio. Tú decides si se envía.</p>
       </div>
       <div className="flex gap-1.5">
         {([["dm", "Instagram"], ["whatsapp", "WhatsApp"], ["correo", "Correo"]] as const).map(([k, t]) => (
