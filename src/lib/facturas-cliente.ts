@@ -1520,6 +1520,8 @@ interface FilaVentaSql {
   total_factura: string | number | null;
   estado_factura: string | null;
   forma_pago_factura: string | null;
+  forma_pago_factura_desglose?: { forma: string; monto: string | number; banco: string | null }[] | null;
+  forma_pago_ticket_desglose?: { forma: string; monto: string | number; banco: string | null }[] | null;
   banco_factura: string | null;
   cliente_nombre: string | null;
   cliente_telefono: string | null;
@@ -1585,6 +1587,7 @@ export function expandirVenta(row: FilaVentaSql): FacturaCliente[] {
       fecha: row.fecha_factura,
       formaPago: texto(row.forma_pago_factura),
       banco: texto(row.banco_factura),
+      formaPagoDesglose: Array.isArray(row.forma_pago_factura_desglose) ? row.forma_pago_factura_desglose.map((d) => ({ forma: d.forma, monto: num(d.monto), banco: d.banco })) : null,
       estadoFactura: texto(row.estado_factura),
       tipo: "venta",
     });
@@ -1633,6 +1636,7 @@ export function expandirVenta(row: FilaVentaSql): FacturaCliente[] {
       fecha: row.fecha_ticket,
       formaPago: texto(row.forma_pago_ticket),
       banco: texto(row.banco_ticket),
+      formaPagoDesglose: Array.isArray(row.forma_pago_ticket_desglose) ? row.forma_pago_ticket_desglose.map((d) => ({ forma: d.forma, monto: num(d.monto), banco: d.banco })) : null,
       estadoFactura: estadoDeTicket(row.estado_ticket),
       tipo: "ticket",
       motivo: texto(row.motivo_ticket_negativo),
