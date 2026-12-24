@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import type { Session } from "next-auth";
 import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarTrigger } from "@/components/ui/sidebar";
 import { GrupoAnidado, ItemDirecto, type ItemNavegacionBase } from "@/components/sidebar-grupo-colapsable";
-import { Message, Category, Clock, Calendar, DocumentText, Profile2User, Chart, DocumentUpload, SearchNormal1, Global, Money, Setting2, Sms, Tag, Location } from "@/lib/icons";
+import { Message, Category, Clock, Calendar, DocumentText, Profile2User, Chart, DocumentUpload, SearchNormal1, Global, Money, Setting2, Sms, Tag, Location, Call } from "@/lib/icons";
 import { NavUser } from "../(app)/nav-user";
 import { esComercialConWhatsapp } from "@/lib/whatsapp-acceso-lista";
 
@@ -29,6 +29,7 @@ const VENTAS: ItemNavegacionBase = { label: "Ventas y comisión", href: "/comerc
 const AJUSTES: ItemNavegacionBase = { label: "Ajustes", href: "/comercial/admin/ajustes", icon: Setting2 };
 const LISTAS: ItemNavegacionBase = { label: "Listas e importación", href: "/comercial/admin/listas", icon: DocumentUpload };
 const AGENTES: ItemNavegacionBase = { label: "Agentes", href: "/comercial/admin/agentes", icon: Profile2User };
+const ROBOT: ItemNavegacionBase = { label: "Robot de llamadas", href: "/comercial/admin/robot", icon: Call };
 const CONTROL: ItemNavegacionBase = { label: "Control diario", href: "/comercial/admin/control", icon: Chart };
 const BAJAS: ItemNavegacionBase = { label: "Bajas de correo", href: "/comercial/admin/bajas", icon: Sms };
 const ACTIVIDAD: ItemNavegacionBase = { label: "Actividad", href: "/comercial/admin/actividad", icon: Chart };
@@ -85,6 +86,7 @@ export function ComercialSidebar({ session, admin }: { session: Session | null; 
               <SidebarMenu className="gap-1.5">
                 <ItemDirecto item={CONTROL} pathname={pathname} />
                 <ItemDirecto item={LISTAS} pathname={pathname} />
+                <ItemDirecto item={ROBOT} pathname={pathname} />
                 <ItemDirecto item={AGENTES} pathname={pathname} />
                 <ItemDirecto item={ACTIVIDAD} pathname={pathname} />
                 <ItemDirecto item={BAJAS} pathname={pathname} />
