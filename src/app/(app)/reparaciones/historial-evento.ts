@@ -53,6 +53,7 @@ const MAPA: Record<string, MetaEventoHistorial> = {
   presupuesto_anulado: { icon: CloseCircle, clase: "bg-slate-500/10 text-slate-600" },
 
   pedido_registrado: { icon: Box1, clase: "bg-amber-500/10 text-amber-600" },
+  pedido_editado: { icon: Edit2, clase: "bg-amber-500/10 text-amber-600" },
   pedido_estado: { icon: Box1, clase: "bg-amber-500/10 text-amber-600" },
   problema_pieza: { icon: Warning2, clase: "bg-amber-500/10 text-amber-600" },
 
