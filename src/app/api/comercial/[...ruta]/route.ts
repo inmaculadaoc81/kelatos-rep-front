@@ -47,7 +47,7 @@ const REGLAS: Regla[] = [
   { metodo: "POST", patron: /^robot\/agente\/mejorar$/, admin: true },
   { metodo: "POST", patron: /^ig\/trabajos$/, admin: false },
   { metodo: "GET", patron: /^ig\/trabajos\/\d+$/, admin: false },
-  { metodo: "POST", patron: /^ig\/trabajos\/\d+\/(cerrar|cancelar|enriquecer-todos)$/, admin: false },
+  { metodo: "POST", patron: /^ig\/trabajos\/\d+\/(cerrar|cancelar|enriquecer-todos|a-llamadas)$/, admin: false },
   { metodo: "POST", patron: /^ig\/contactos\/\d+\/(enriquecer|lead|descartar|dato|dato-quitar)$/, admin: false },
   { metodo: "POST", patron: /^ig\/leads\/(dato|dato-quitar)$/, admin: false },
   { metodo: "POST", patron: /^ig\/(pausa|cola\/vaciar-info)$/, admin: false },

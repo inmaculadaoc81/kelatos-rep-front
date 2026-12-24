@@ -12,6 +12,7 @@ import { AvisoCuando, useAhora } from "./reuniones/aviso-cuando";
 import { useSoftphone, type ResumenFinLlamada } from "../(app)/softphone";
 import { useComercial } from "./contexto";
 import { ObjetivosDelDia } from "./objetivos";
+import { puntosLlamada } from "./puntos-llamada";
 import { FiltrosSectorCiudad } from "./filtros-contacto";
 import { AvisoSinTelefonia, FichaDialog, InsigniaEstado, ResultadoDialog, SelectorAgente, useLlamarContacto } from "./componentes";
 
@@ -104,7 +105,9 @@ export default function HoyPage() {
     }
     setPendiente({ contacto: c, llamadaId: fin.llamadaId, contestada: fin.contestada });
   }, []);
-  const { llamar, ocupado } = useLlamarContacto(alColgar);
+  const { llamar: llamarBase, ocupado } = useLlamarContacto(alColgar);
+  const [enCurso, setEnCurso] = useState<Contacto | null>(null);
+  const llamar = useCallback((c: Contacto) => { setEnCurso(c); llamarBase(c); }, [llamarBase]);
 
   const lista = (cola?.contactos ?? []).filter((c) => !saltados.includes(c.id) && !(auto && llamadosAuto.includes(c.id)));
   const siguiente = lista[0];
@@ -178,6 +181,34 @@ export default function HoyPage() {
               <Button variant="destructive" onClick={() => { setAuto(false); setCuenta(null); }}>Pausar</Button>
             )}
           </div>
+
+          {enCurso && (ocupado || pendiente) && (() => {
+            const p = puntosLlamada(enCurso);
+            return (
+              <div className="rounded-2xl border-2 border-emerald-500/50 bg-emerald-500/5 p-4 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="relative flex size-3"><span className={`absolute inline-flex size-full rounded-full bg-emerald-500 ${ocupado ? "animate-ping opacity-75" : "opacity-0"}`} /><span className="relative inline-flex size-3 rounded-full bg-emerald-500" /></span>
+                    <span className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">{ocupado ? "Llamada en curso" : "Llamada terminada: anota el resultado"}</span>
+                  </div>
+                  <span className="rounded-md bg-background px-2 py-0.5 text-xs text-muted-foreground">{p.tipo}</span>
+                </div>
+                <div className="mt-2 text-xl font-semibold">{enCurso.empresa}</div>
+                <div className="text-sm text-muted-foreground">{[enCurso.contacto, enCurso.cargo, enCurso.telefono].filter(Boolean).join(" · ")}</div>
+                <div className="mt-3 grid gap-4 md:grid-cols-2">
+                  <div>
+                    <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">A qué se dedica</div>
+                    {p.queHace.length ? <ul className="space-y-1 text-sm">{p.queHace.map((x, k) => <li key={k}>• {x}</li>)}</ul> : <p className="text-sm text-muted-foreground">No tenemos más datos: pregúntale a qué se dedica.</p>}
+                  </div>
+                  <div>
+                    <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Qué contarle</div>
+                    <p className="rounded-lg bg-background p-2.5 text-sm">{p.gancho}</p>
+                    <ul className="mt-2 space-y-1 text-xs text-muted-foreground">{p.consejos.map((x, k) => <li key={k}>{k + 1}. {x}</li>)}</ul>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {[

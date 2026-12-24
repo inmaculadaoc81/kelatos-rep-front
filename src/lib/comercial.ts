@@ -81,6 +81,13 @@ export interface Contacto {
   no_llamar?: boolean;
   /** Su correo está en la lista de bajas: no se le puede escribir. */
   baja_correo?: boolean;
+  /** Si viene de un reel de Instagram: a qué se dedica y por qué es interesante. */
+  ficha?: FichaContacto | null;
+}
+
+export interface FichaContacto {
+  instagram?: string; comentario?: string; bio?: string; categoria?: string; nicho?: string; tipo?: string; seguidores?: number | null;
+  razon_social?: string; direccion?: string; reel_autor?: string; plataforma_web?: string; tiene_chat_o_reservas?: string;
 }
 
 /** Llamada hecha a un contacto, tal como sale en su ficha. */

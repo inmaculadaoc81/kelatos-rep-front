@@ -115,6 +115,14 @@ export default function ReelsViralesPage() {
     } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo quitar"); }
   }
 
+  async function mandarALlamar(t: Trabajo) {
+    setOcupado(t.id);
+    try {
+      const d = await apiComercial<{ creados: number; ya_estaban: number; sin_telefono: number }>(`ig/trabajos/${t.id}/a-llamadas`, { metodo: "POST" });
+      toast.success(`${d.creados} contactos pasaron a la cola de llamadas${d.ya_estaban ? ` (${d.ya_estaban} ya estaban)` : ""}${d.sin_telefono ? ` · ${d.sin_telefono} sin teléfono se quedan aquí` : ""}`);
+    } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo pasar a llamadas"); } finally { setOcupado(null); }
+  }
+
   async function cerrar(t: Trabajo) {
     if (!window.confirm("Se borran los comentarios de este reel. Los contactos que ya hayas pasado a lead se quedan. ¿Cerrar?")) return;
     try {
@@ -232,6 +240,7 @@ export default function ReelsViralesPage() {
                   <td className="px-3 py-2 text-xs text-muted-foreground">{(t.creado_por || "").split("@")[0]} · {fechaCorta(t.creado_en)}</td>
                   <td className="px-3 py-2 text-right" onClick={(e) => e.stopPropagation()}>
                     {t.estado === "pendiente" && <Button size="sm" variant="outline" className="h-6 px-2 text-xs" onClick={() => accion(`ig/trabajos/${t.id}/cancelar`, t.id, "Cancelado")}>Cancelar</Button>}
+                    {t.estado === "hecho" && t.tipo !== "cuenta" && t.interesantes > 0 && <Button size="sm" className="mr-1 h-6 px-2 text-xs" disabled={ocupado === t.id} onClick={() => void mandarALlamar(t)} title="Pasa a la cola de llamadas los interesantes de este reel que tienen teléfono">Mandar a llamar</Button>}
                     {(t.estado === "hecho" || t.estado === "error" || t.estado === "cancelado") && <Button size="sm" variant="outline" className="h-6 px-2 text-xs" onClick={() => cerrar(t)}>Cerrar</Button>}
                   </td>
                 </tr>
