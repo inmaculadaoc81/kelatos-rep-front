@@ -14,10 +14,19 @@ const soloDigitos = (t: string) => (t.match(/\d+/g) || []).join("");
 const telDe = (t: string) => { const m = t.match(/wa\.me\/(\d+)/); return m ? m[1] : soloDigitos(t); };
 
 /** Mensajes personalizados para un lead de Instagram: la IA solo SUGIERE (según el tema del vídeo y el negocio de la persona); nada se envía solo. */
-export function PanelMensajes({ cuenta, mensajeBase, perfil, emailsLead, telefonosLead, onEnviado }: {
+interface CorreoHist { id: string; direccion: string; asunto: string | null; remitente: string | null; destinatarios: unknown; fecha: string; texto: string; enviado_por: string | null }
+const fechaHora = (iso: string) => new Date(iso).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" });
+
+export function PanelMensajes({ cuenta, mensajeBase, perfil, emailsLead, telefonosLead, onEnviado, onMarcar }: {
   cuenta: string; mensajeBase?: string; perfil?: string; emailsLead: string[]; telefonosLead: string[];
-  onEnviado: (estado: unknown) => void;
+  onEnviado: (estado: unknown) => void; onMarcar: (estado: string, nota: string) => void;
 }) {
+  const [hist, setHist] = useState<CorreoHist[] | null>(null);
+  const [verCorreo, setVerCorreo] = useState<string | null>(null);
+  const cargarHist = useCallback(async () => {
+    try { const d = await apiComercial<{ correos: CorreoHist[] }>(`leads-instagram/correos?cuenta=${encodeURIComponent(cuenta)}`); setHist(d.correos); } catch { setHist([]); }
+  }, [cuenta]);
+  useEffect(() => { void cargarHist(); }, [cargarHist]);
   const [canal, setCanal] = useState<Canal>("dm");
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -52,11 +61,12 @@ export function PanelMensajes({ cuenta, mensajeBase, perfil, emailsLead, telefon
 
   async function enviarCorreo() {
     if (!para.trim() || !asunto.trim() || !cuerpo.trim()) { toast.error("Faltan el correo, el asunto o el mensaje"); return; }
-    if (!window.confirm(`¿Enviar este correo a ${para.trim()}?`)) return;
+    if (!window.confirm(`¿Enviar este correo a ${para.trim()}?\n\nAsunto: ${asunto.trim()}`)) return;
+    if (!window.confirm(`CONFIRMACIÓN FINAL: el correo saldrá ahora mismo a ${para.trim()} y no se puede deshacer. ¿Enviarlo?`)) return;
     setEnviando(true);
     try {
       const d = await apiComercial<{ estado?: unknown; aviso?: string | null }>("leads-instagram/correo", { metodo: "POST", cuerpo: { cuenta, para: para.trim(), asunto, texto: cuerpo } });
-      setEnviado(para.trim()); if (d.estado) onEnviado(d.estado);
+      setEnviado(para.trim()); if (d.estado) onEnviado(d.estado); void cargarHist();
       toast.success(d.aviso || "Correo enviado");
     } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo enviar"); }
     finally { setEnviando(false); }
@@ -86,6 +96,7 @@ export function PanelMensajes({ cuenta, mensajeBase, perfil, emailsLead, telefon
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" className="gap-1.5" onClick={() => void copiar(dm)}><Copy className="size-4" /> Copiar mensaje</Button>
             {perfil && <Button size="sm" nativeButton={false} render={<a href={perfil} target="_blank" rel="noreferrer" />}>Abrir perfil para pegarlo</Button>}
+            <Button size="sm" variant="outline" onClick={() => onMarcar("dm_enviado", "Mensaje de Instagram enviado")}>Marcar como enviado</Button>
           </div>
         </div>
       )}
@@ -103,6 +114,7 @@ export function PanelMensajes({ cuenta, mensajeBase, perfil, emailsLead, telefon
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" className="gap-1.5" onClick={() => void copiar(wa)}><Copy className="size-4" /> Copiar mensaje</Button>
             {num && <Button size="sm" nativeButton={false} render={<a href={`https://wa.me/${num}?text=${encodeURIComponent(wa)}`} target="_blank" rel="noreferrer" />}>Abrir WhatsApp con el mensaje</Button>}
+            <Button size="sm" variant="outline" onClick={() => onMarcar("whatsapp_enviado", `WhatsApp enviado${num ? ` al ${num}` : ""}`)}>Marcar como enviado</Button>
           </div>
         </div>
       )}
@@ -127,6 +139,30 @@ export function PanelMensajes({ cuenta, mensajeBase, perfil, emailsLead, telefon
           </div>
         </div>
       )}
+      <div className="space-y-1.5 border-t pt-3">
+        <p className="text-xs font-semibold">Historial de correos{hist && hist.length ? ` (${hist.length})` : ""}</p>
+        {hist === null && <p className="text-xs text-muted-foreground">Cargando…</p>}
+        {hist && hist.length === 0 && <p className="text-xs text-muted-foreground">Todavía no se le ha enviado ningún correo.</p>}
+        {hist?.map((c) => {
+          const saliente = c.direccion !== "entrada";
+          const abierto = verCorreo === c.id;
+          return (
+            <div key={c.id} className="rounded-md border bg-background text-xs">
+              <button type="button" className="flex w-full items-center gap-2 p-2 text-left" onClick={() => setVerCorreo(abierto ? null : c.id)}>
+                <span className={cn("shrink-0 rounded-full px-2 py-0.5 font-medium", saliente ? "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400" : "bg-green-500/10 text-green-700 dark:text-green-400")}>{saliente ? "Enviado" : "Respuesta"}</span>
+                <span className="min-w-0 flex-1 truncate font-medium">{c.asunto || "(sin asunto)"}</span>
+                <span className="shrink-0 text-muted-foreground">{fechaHora(c.fecha)}</span>
+              </button>
+              {abierto && (
+                <div className="space-y-1 border-t p-2">
+                  <p className="text-muted-foreground">{saliente ? `Por ${(c.enviado_por || "").split("@")[0] || "—"}` : `De ${c.remitente || "—"}`}</p>
+                  <p className="whitespace-pre-wrap">{c.texto || "—"}</p>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

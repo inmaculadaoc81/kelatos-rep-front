@@ -47,6 +47,9 @@ interface Respuesta { ok: boolean; origen: string | null; importado: string | nu
 const ESTADOS_IG: { k: string; t: string; color: string }[] = [
   { k: "pendiente", t: "Pendiente", color: "bg-slate-500/10 text-slate-600 dark:text-slate-300" },
   { k: "contactado", t: "Ya contactado", color: "bg-sky-500/10 text-sky-700 dark:text-sky-400" },
+  { k: "dm_enviado", t: "Mensaje de Instagram enviado", color: "bg-fuchsia-500/10 text-fuchsia-700 dark:text-fuchsia-400" },
+  { k: "whatsapp_enviado", t: "WhatsApp enviado", color: "bg-teal-500/10 text-teal-700 dark:text-teal-400" },
+  { k: "correo_enviado", t: "Correo enviado", color: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400" },
   { k: "no_contesta", t: "No contesta", color: "bg-amber-500/10 text-amber-700 dark:text-amber-400" },
   { k: "volver_a_llamar", t: "Volver a contactar", color: "bg-orange-500/10 text-orange-700 dark:text-orange-400" },
   { k: "interesado", t: "Interesado", color: "bg-green-500/10 text-green-700 dark:text-green-400" },
@@ -260,7 +263,6 @@ export default function LeadsInstagramPage() {
                     <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center gap-1.5">
                         <span className={cn("inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", infoEstado(estadoDe(l)).color)} title={estados[l.usuario]?.por ? `${estados[l.usuario]?.por} · ${fechaCorta(estados[l.usuario]?.en)}` : undefined}>{infoEstado(estadoDe(l)).t}</span>
-                        {estadoDe(l) === "pendiente" && <Button size="sm" variant="outline" className="h-6 px-2 text-xs" disabled={guardando} onClick={() => guardarEstado(l, "contactado")}>Ya contactado</Button>}
                       </div>
                     </td>
                     <td className="max-w-44 px-3 py-2"><div className="truncate">{l.tipo || "—"}</div><div className="truncate text-xs text-muted-foreground">{l.nicho || ""}</div></td>
@@ -356,7 +358,8 @@ export default function LeadsInstagramPage() {
                 <PanelMensajes key={abierto.usuario} cuenta={abierto.usuario} mensajeBase={abierto.mensaje} perfil={abierto.perfil}
                   emailsLead={[...new Set([abierto.email, ...((abierto.info?.emails as Array<{ email?: string } | string> | undefined) ?? []).map((x) => (typeof x === "string" ? x : x?.email)), ...(abierto.info?.email ? [abierto.info.email] : [])].filter((x): x is string => !!x && x.includes("@")))]}
                   telefonosLead={[...new Set([abierto.whatsapp, abierto.telefono, abierto.info?.whatsapp, abierto.info?.telefono].filter((x): x is string => !!x))]}
-                  onEnviado={(e) => setEstados((x) => ({ ...x, [abierto.usuario]: e as EntradaEstado }))} />
+                  onEnviado={(e) => setEstados((x) => ({ ...x, [abierto.usuario]: e as EntradaEstado }))}
+                  onMarcar={(k, n) => void guardarEstado(abierto, k, n)} />
               </div>
               </div>
             </>

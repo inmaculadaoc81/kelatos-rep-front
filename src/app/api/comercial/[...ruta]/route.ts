@@ -31,6 +31,7 @@ const REGLAS: Regla[] = [
   { metodo: "GET", patron: /^leads-instagram$/, admin: false },
   { metodo: "POST", patron: /^leads-instagram\/estado$/, admin: false },
   { metodo: "POST", patron: /^leads-instagram\/(sugerir|correo)$/, admin: false },
+  { metodo: "GET", patron: /^leads-instagram\/correos$/, admin: false },
   { metodo: "GET", patron: /^ig\/trabajos$/, admin: false },
   { metodo: "POST", patron: /^ig\/trabajos$/, admin: false },
   { metodo: "GET", patron: /^ig\/trabajos\/\d+$/, admin: false },
@@ -80,7 +81,7 @@ const REGLAS: Regla[] = [
   { metodo: "POST", patron: /^calendario\/sincronizar$/, admin: true },
 ];
 
-const PARAMETROS = ["agente", "q", "estado", "listaId", "limit", "offset", "desde", "hasta", "antes", "leer", "fresco", "llamada", "resultado", "pestana", "origen", "sector", "ciudad", "zona"];
+const PARAMETROS = ["agente", "q", "estado", "listaId", "limit", "offset", "desde", "hasta", "antes", "leer", "fresco", "llamada", "resultado", "pestana", "origen", "sector", "ciudad", "zona", "cuenta"];
 
 async function resolver(req: Request, params: Promise<{ ruta: string[] }>, metodo: Metodo) {
   const session = await auth();
