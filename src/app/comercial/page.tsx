@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import Link from "next/link";
 import { Call, Calendar, Clock, Refresh2, Profile2User, TickCircle, Timer1 } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
@@ -76,13 +77,58 @@ export default function HoyPage() {
     const t = setTimeout(() => void cargar(), 0);
     return () => clearTimeout(t);
   }, [cargar]);
+  const cargarRef = useRef<() => Promise<void>>(async () => {});
+  useEffect(() => { cargarRef.current = cargar; }, [cargar]);
 
-  const alColgar = useCallback((c: Contacto, fin: ResumenFinLlamada) => setPendiente({ contacto: c, llamadaId: fin.llamadaId, contestada: fin.contestada }), []);
+  // Modo automático: marca solo al siguiente contacto, uno tras otro, con cuenta atrás entre llamadas.
+  const [auto, setAuto] = useState(false);
+  const autoRef = useRef(false);
+  const [segundos, setSegundos] = useState(10);
+  const [cuenta, setCuenta] = useState<number | null>(null);
+  const [llamadosAuto, setLlamadosAuto] = useState<string[]>([]);
+  const [hechasAuto, setHechasAuto] = useState(0);
+  useEffect(() => { autoRef.current = auto; }, [auto]);
+  useEffect(() => {
+    const t = setTimeout(() => { try { const v = Number(localStorage.getItem("comercial-auto-segundos")); if (v >= 3 && v <= 120) setSegundos(v); } catch {} }, 0);
+    return () => clearTimeout(t);
+  }, []);
+
+  const alColgar = useCallback((c: Contacto, fin: ResumenFinLlamada) => {
+    if (autoRef.current && fin.contestada === false) {
+      // No contestó: se anota solo y se sigue, sin pedir nada al agente.
+      void apiComercial(`contactos/${c.id}/gestion`, { metodo: "POST", cuerpo: { resultado: "no_contesta", llamadaId: fin.llamadaId || undefined } })
+        .then(() => { toast.message(`${c.empresa}: no contestó`); })
+        .catch(() => toast.error(`No se pudo anotar «no contesta» de ${c.empresa}`))
+        .finally(() => void cargarRef.current());
+      return;
+    }
+    setPendiente({ contacto: c, llamadaId: fin.llamadaId, contestada: fin.contestada });
+  }, []);
   const { llamar, ocupado } = useLlamarContacto(alColgar);
 
-  const lista = (cola?.contactos ?? []).filter((c) => !saltados.includes(c.id));
+  const lista = (cola?.contactos ?? []).filter((c) => !saltados.includes(c.id) && !(auto && llamadosAuto.includes(c.id)));
   const siguiente = lista[0];
   const resto = lista.slice(1, 9);
+  const llamarAuto = useCallback((c: Contacto) => {
+    setLlamadosAuto((l) => [...l, c.id]);
+    setHechasAuto((n) => n + 1);
+    setCuenta(null);
+    llamar(c);
+  }, [llamar]);
+  const esperando = auto && !pendiente && !ocupado && !cargando && softphone.disponible;
+  // Arranca la cuenta atrás cuando no hay nada en curso y hay a quién llamar.
+  useEffect(() => {
+    if (!esperando) { const t = setTimeout(() => setCuenta(null), 0); return () => clearTimeout(t); }
+    if (!siguiente) { const t = setTimeout(() => { setAuto(false); setCuenta(null); toast.message("Llamadas automáticas terminadas: no quedan contactos en la cola."); }, 0); return () => clearTimeout(t); }
+    const t = setTimeout(() => setCuenta((c) => (c === null ? segundos : c)), 0);
+    return () => clearTimeout(t);
+  }, [esperando, siguiente, segundos]);
+  useEffect(() => {
+    if (cuenta === null || !esperando) return;
+    if (cuenta <= 0) { if (siguiente) llamarAuto(siguiente); return; }
+    const t = setTimeout(() => setCuenta((c) => (c === null ? null : c - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [cuenta, esperando, siguiente, llamarAuto]);
   const porEstado = cola?.por_estado ?? {};
   const totalEnCola = (porEstado.pendiente ?? 0) + (porEstado.volver_a_llamar ?? 0) + (porEstado.no_contesta ?? 0) + (porEstado.interesado ?? 0);
 
@@ -105,6 +151,34 @@ export default function HoyPage() {
 
       {agente && (
         <>
+          <div className={`flex flex-wrap items-center gap-3 rounded-xl border p-3.5 shadow-sm ${auto ? "border-primary/50 bg-primary/5" : "bg-card"}`}>
+            <div className="min-w-60 flex-1">
+              <div className="text-sm font-semibold">{auto ? "Llamadas automáticas activadas" : "Llamadas automáticas"}</div>
+              <div className="text-xs text-muted-foreground">
+                {!auto && "El sistema marca solo al siguiente contacto, tú contestas y cierras la venta. Al terminar, cuenta atrás y marca el siguiente."}
+                {auto && ocupado && "En llamada… al colgar te pedirá el resultado (si no contestan, se anota solo)."}
+                {auto && !ocupado && pendiente && "Anota cómo ha ido la llamada para seguir con la siguiente."}
+                {auto && !ocupado && !pendiente && cuenta !== null && siguiente && <>Llamando a <b>{siguiente.empresa}</b> en <b className="tabular-nums">{cuenta}</b> s</>}
+                {auto && !ocupado && !pendiente && cuenta === null && cargando && "Buscando al siguiente contacto…"}
+              </div>
+            </div>
+            {auto && <span className="rounded-md bg-background px-2 py-1 text-xs tabular-nums">Esta tanda: {hechasAuto}</span>}
+            {!auto && (
+              <label className="flex items-center gap-1.5 text-xs text-muted-foreground">Pausa entre llamadas
+                <select className="h-8 rounded-md border bg-background px-2 text-sm text-foreground" value={segundos} onChange={(e) => { const v = Number(e.target.value); setSegundos(v); try { localStorage.setItem("comercial-auto-segundos", String(v)); } catch {} }}>
+                  {[5, 10, 15, 20, 30, 60].map((n) => <option key={n} value={n}>{n} segundos</option>)}
+                </select>
+              </label>
+            )}
+            {auto && cuenta !== null && siguiente && <Button size="sm" onClick={() => llamarAuto(siguiente)}>Llamar ya</Button>}
+            {auto && cuenta !== null && siguiente && <Button size="sm" variant="outline" onClick={() => { setLlamadosAuto((l) => [...l, siguiente.id]); setCuenta(null); }}>Saltar este</Button>}
+            {!auto ? (
+              <Button className="gap-2" disabled={!softphone.disponible || !siguiente || ocupado} onClick={() => { setLlamadosAuto([]); setHechasAuto(0); setAuto(true); if (siguiente) llamarAuto(siguiente); }}><Call className="size-4" /> Iniciar llamadas automáticas</Button>
+            ) : (
+              <Button variant="destructive" onClick={() => { setAuto(false); setCuenta(null); }}>Pausar</Button>
+            )}
+          </div>
+
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {[
               { t: "Llamadas hoy", v: resumen?.hoy.llamadas, i: Call },
