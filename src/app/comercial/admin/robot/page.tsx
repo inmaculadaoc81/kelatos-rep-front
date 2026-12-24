@@ -183,7 +183,7 @@ export default function RobotLlamadasPage() {
                     <td className="max-w-56 px-3 py-2"><div className="truncate font-medium">{f.empresa || "(prueba)"}</div><div className="truncate text-xs text-muted-foreground">{f.contacto}</div></td>
                     <td className="px-3 py-2 whitespace-nowrap text-xs">{f.telefono}</td>
                     <td className="px-3 py-2"><span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap", r.c)}>{r.t}</span></td>
-                    <td className="px-3 py-2 text-xs tabular-nums">{f.duracion_seg ? `${f.duracion_seg} s` : "—"}{f.coste ? <div className="text-muted-foreground">{f.coste.toFixed(2)} $</div> : null}</td>
+                    <td className="px-3 py-2 text-xs tabular-nums">{f.duracion_seg ? `${f.duracion_seg} s` : "—"}{f.coste ? <div className="text-muted-foreground">{f.coste.toFixed(1)} c</div> : null}</td>
                     <td className="max-w-96 px-3 py-2 text-xs text-muted-foreground">{f.resumen || ""}</td>
                   </tr>
                 );
