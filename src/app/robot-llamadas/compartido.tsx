@@ -60,7 +60,7 @@ export function Transcripcion({ texto, seguir = false }: { texto: string; seguir
   );
 }
 
-interface Detalle { llamada: FilaLlamada & { transcripcion: string | null; datos: Record<string, string | null>; cargo?: string | null; sector?: string | null; ciudad?: string | null }; vivo: { estado: string; segundos: number; transcripcion: string } | null }
+interface Detalle { llamada: FilaLlamada & { transcripcion: string | null; bolna_id?: string | null; datos: Record<string, string | null>; cargo?: string | null; sector?: string | null; ciudad?: string | null }; vivo: { estado: string; segundos: number; transcripcion: string } | null }
 
 export function DetalleLlamada({ id, onClose }: { id: number | null; onClose: () => void }) {
   const [d, setD] = useState<Detalle | null>(null);
@@ -73,6 +73,17 @@ export function DetalleLlamada({ id, onClose }: { id: number | null; onClose: ()
     const t = setInterval(() => { if (!d || d.llamada.estado === "en_curso") void cargar(); }, 3000);
     return () => { vivo = false; clearInterval(t); };
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [audio, setAudio] = useState<string | null>(null);
+  const [sinAudio, setSinAudio] = useState(false);
+  const bolnaId = d?.llamada.bolna_id;
+  const terminada = d?.llamada.estado === "terminada";
+  useEffect(() => {
+    setAudio(null); setSinAudio(false);
+    if (id == null || !bolnaId || !terminada) return;
+    let vivo = true;
+    apiComercial<{ url: string }>(`robot/llamadas/${id}/grabacion`).then((x) => { if (vivo) setAudio(x.url); }).catch(() => { if (vivo) setSinAudio(true); });
+    return () => { vivo = false; };
+  }, [id, bolnaId, terminada]);
   const l = d?.llamada;
   const r = l ? resultadoDe(l.estado, l.resultado) : null;
   const texto = l ? (l.estado === "en_curso" ? d?.vivo?.transcripcion || "" : l.transcripcion || "") : "";
@@ -92,7 +103,9 @@ export function DetalleLlamada({ id, onClose }: { id: number | null; onClose: ()
             </DialogDescription>
             {l.resumen && <p className="rounded-lg border bg-muted/30 p-3 text-sm"><span className="text-xs font-medium text-muted-foreground">Resumen · </span>{l.resumen}</p>}
             {datos.fecha_reunion && <p className="text-sm"><span className="text-xs font-medium text-muted-foreground">Reunión acordada · </span>{datos.fecha_reunion}</p>}
-            {datos.grabacion && <audio controls className="w-full" src={datos.grabacion} />}
+            {audio && <audio controls preload="metadata" className="w-full" src={audio} />}
+            {!audio && !sinAudio && terminada && bolnaId && <p className="text-xs text-muted-foreground">Cargando la grabación…</p>}
+            {sinAudio && <p className="text-xs text-muted-foreground">La grabación no está disponible (todavía se está procesando o esta llamada no la tiene).</p>}
             <div><h3 className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Conversación</h3><Transcripcion texto={texto} seguir={l.estado === "en_curso"} /></div>
           </>
         )}

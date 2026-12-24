@@ -37,6 +37,7 @@ const REGLAS: Regla[] = [
   { metodo: "GET", patron: /^ig\/trabajos$/, admin: false },
   { metodo: "GET", patron: /^ig\/sin-contacto$/, admin: false },
   { metodo: "GET", patron: /^robot\/agente$/, admin: true },
+  { metodo: "GET", patron: /^robot\/llamadas\/\d+\/grabacion$/, admin: true },
   { metodo: "PUT", patron: /^robot\/agente$/, admin: true },
   { metodo: "POST", patron: /^robot\/agente\/mejorar$/, admin: true },
   { metodo: "POST", patron: /^ig\/trabajos$/, admin: false },
