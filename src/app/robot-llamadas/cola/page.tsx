@@ -77,6 +77,21 @@ function DialogoAnadir({ abierto, onClose, onHecho }: { abierto: boolean; onClos
   const tog = <T,>(s: Set<T>, v: T) => { const n = new Set(s); if (n.has(v)) n.delete(v); else n.add(v); return n; };
   const ejecutar = async (fn: () => Promise<string>) => { setOcupado(true); setMsg(null); try { setMsg(await fn()); onHecho(); setF(null); } catch (e) { setMsg(e instanceof Error ? e.message : "Error"); } finally { setOcupado(false); } };
   const sectoresATarde = () => ejecutar(async () => { await apiComercial("robot/cola/mas-tarde", { metodo: "POST", cuerpo: { listas: [...selSec] } }); setSelSec(new Set()); return "Sectores añadidos a «Llamar más tarde» (abajo, en la página)."; });
+  const ultimo = useRef<number>(-1);
+  const clicSector = (i: number, shift: boolean) => {
+    if (!resSec) return;
+    const disp = resSec;
+    setSel((s) => {
+      const n = new Set(s);
+      if (shift && ultimo.current >= 0) {
+        const [a, b] = [Math.min(ultimo.current, i), Math.max(ultimo.current, i)];
+        const poner = !n.has(disp[i].id);
+        for (let k = a; k <= b; k++) if (!disp[k].en_cola) { if (poner) n.add(disp[k].id); else n.delete(disp[k].id); }
+      } else if (n.has(disp[i].id)) n.delete(disp[i].id); else n.add(disp[i].id);
+      return n;
+    });
+    ultimo.current = i;
+  };
   const aMasTarde = () => ejecutar(async () => { await apiComercial("robot/cola/mas-tarde", { metodo: "POST", cuerpo: { ids: [...sel] } }); setSel(new Set()); return "Añadidos a «Llamar más tarde»."; });
   const directoACola = (arriba: boolean) => ejecutar(async () => { await apiComercial("robot/cola/anadir", { metodo: "POST", cuerpo: { ids: [...sel], arriba } }); setSel(new Set()); return "Añadidos a la cola manual."; });
   const importarFuente = (fuente: "ig" | "maps") => ejecutar(async () => {
@@ -95,7 +110,7 @@ function DialogoAnadir({ abierto, onClose, onHecho }: { abierto: boolean; onClos
   const validas = (filasFuente ?? []).filter((x) => x.telefono);
   return (
     <Dialog open={abierto} onOpenChange={(o) => { if (!o) cerrar(); }}>
-      <DialogContent className="overflow-x-hidden sm:max-w-3xl">
+      <DialogContent className="h-[92vh] w-[96vw] overflow-x-hidden sm:max-w-6xl">
         <DialogHeader><DialogTitle>Añadir contactos al robot</DialogTitle></DialogHeader>
         <div className="flex gap-1 rounded-lg bg-muted p-1 text-sm">
           {TABS.map(([m, t]) => <button key={m} type="button" onClick={() => cambiaModo(m)} className={cn("flex-1 rounded-md px-3 py-1.5", modo === m ? "bg-background font-medium shadow-sm" : "text-muted-foreground")}>{t}</button>)}
@@ -108,23 +123,23 @@ function DialogoAnadir({ abierto, onClose, onHecho }: { abierto: boolean; onClos
               <span className="min-w-0 flex-1 truncate text-sm font-medium">{sector.nombre.replace(/^Campaña · /, "")} <span className="font-normal text-muted-foreground">· {sector.por_llamar.toLocaleString("es-ES")} por llamar</span></span>
             </div>
             <Input autoFocus placeholder="Buscar dentro de este sector (empresa, teléfono, ciudad)…" value={qSec} onChange={(e) => setQSec(e.target.value)} />
-            <div className="max-h-72 overflow-y-auto rounded-md border">
+            <div className="max-h-[52vh] overflow-y-auto rounded-md border">
               {resSec && resSec.length > 0 && (
                 <div className="flex items-center gap-2 border-b bg-muted/40 px-3 py-1.5 text-xs">
                   <input type="checkbox" aria-label="Todos" checked={resSec.filter((x) => !x.en_cola).every((x) => sel.has(x.id)) && resSec.some((x) => !x.en_cola)} onChange={(e) => setSel(e.target.checked ? new Set(resSec.filter((x) => !x.en_cola).map((x) => x.id)) : new Set())} /> Seleccionar los {resSec.length} de la lista
                 </div>
               )}
               {!resSec && <p className="px-3 py-6 text-center text-sm text-muted-foreground">Cargando…</p>}
-              {resSec?.map((x) => (
-                <label key={x.id} className={cn("flex cursor-pointer items-center gap-2 border-b px-3 py-1.5 text-sm last:border-0 hover:bg-muted/40", x.en_cola && "opacity-50")}>
-                  <input type="checkbox" disabled={x.en_cola} checked={sel.has(x.id)} onChange={() => setSel((s) => tog(s, x.id))} />
+              {resSec?.map((x, i) => (
+                <label key={x.id} className={cn("flex cursor-pointer items-center gap-2 border-b px-3 py-1.5 text-sm select-none last:border-0 hover:bg-muted/40", x.en_cola && "opacity-50", sel.has(x.id) && "bg-primary/5")}>
+                  <input type="checkbox" disabled={x.en_cola} checked={sel.has(x.id)} onChange={() => undefined} onClick={(e) => clicSector(i, e.shiftKey)} />
                   <span className="min-w-0 flex-1"><span className="block truncate font-medium">{x.empresa}</span><span className="block truncate text-xs text-muted-foreground">{[x.contacto, x.sector, x.ciudad].filter(Boolean).join(" · ")}</span></span>
                   <span className="text-xs whitespace-nowrap">{x.telefono}{x.en_cola ? " · ya en cola" : ""}</span>
                 </label>
               ))}
               {resSec && !resSec.length && <p className="px-3 py-6 text-center text-sm text-muted-foreground">Sin resultados.</p>}
             </div>
-            <p className="text-xs text-muted-foreground">Se muestran 60 a la vez; usa el buscador para encontrar otros. Para llevarte el sector entero, vuelve atrás y márcalo.</p>
+            <p className="text-xs text-muted-foreground">Se muestran 60 a la vez; usa el buscador para encontrar otros. Mantén Mayús para marcar un rango. La selección se conserva al buscar. Para llevarte el sector entero, vuelve atrás y márcalo.</p>
             {sel.size > 0 && <div className="flex flex-wrap justify-end gap-2"><Button variant="outline" disabled={ocupado} onClick={() => void aMasTarde()}>A «Llamar más tarde» ({sel.size})</Button><Button disabled={ocupado} onClick={() => void directoACola(true)}>A la cola manual, primeros ({sel.size})</Button></div>}
           </div>
         )}
@@ -133,7 +148,7 @@ function DialogoAnadir({ abierto, onClose, onHecho }: { abierto: boolean; onClos
           <div className="space-y-3">
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-medium">Por sector: marca varios o pulsa «Ver ›» para elegir contactos de uno</span><Input className="ml-auto h-8 w-40 shrink-0" placeholder="Filtrar sectores…" value={filtroSec} onChange={(e) => setFiltroSec(e.target.value)} /></div>
-              <div className="grid max-h-52 grid-cols-1 gap-x-3 overflow-y-auto rounded-md border p-1 sm:grid-cols-2">
+              <div className="grid max-h-[38vh] grid-cols-1 gap-x-3 overflow-y-auto rounded-md border p-1 sm:grid-cols-2 lg:grid-cols-3">
                 {!f && <p className="col-span-2 p-3 text-sm text-muted-foreground">Cargando…</p>}
                 {secs.map((x) => (
                   <label key={x.id} className={cn("flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted/50", x.en_mas_tarde && "opacity-50")}>
@@ -150,7 +165,7 @@ function DialogoAnadir({ abierto, onClose, onHecho }: { abierto: boolean; onClos
               <span className="text-sm font-medium">O busca contactos uno a uno</span>
               <Input placeholder="Empresa, persona, teléfono, sector o ciudad (mín. 2 letras)…" value={q} onChange={(e) => setQ(e.target.value)} />
               {q.trim().length >= 2 && (
-                <div className="max-h-48 overflow-y-auto rounded-md border">
+                <div className="max-h-[28vh] overflow-y-auto rounded-md border">
                   {res.map((x) => (
                     <label key={x.id} className={cn("flex cursor-pointer items-center gap-2 border-b px-3 py-1.5 text-sm last:border-0 hover:bg-muted/40", x.en_cola && "opacity-50")}>
                       <input type="checkbox" disabled={x.en_cola} checked={sel.has(x.id)} onChange={() => setSel((s) => tog(s, x.id))} />
@@ -169,7 +184,7 @@ function DialogoAnadir({ abierto, onClose, onHecho }: { abierto: boolean; onClos
         {(modo === "instagram" || modo === "maps") && (
           <div className="space-y-2">
             <p className="text-xs text-muted-foreground">{modo === "instagram" ? "Leads de Instagram" : "Negocios de Google Maps"} con teléfono válido. Se crean como contactos y quedan en «Llamar más tarde», abajo en la página, desde donde los subes a la cola manual.</p>
-            <div className="max-h-80 overflow-y-auto rounded-md border">
+            <div className="max-h-[52vh] overflow-y-auto rounded-md border">
               <div className="flex items-center gap-2 border-b bg-muted/40 px-3 py-1.5 text-xs">
                 <input type="checkbox" aria-label="Todos" checked={!!validas.length && validas.every((x) => sel.has(x.id))} onChange={(e) => setSel(e.target.checked ? new Set(validas.map((x) => x.id)) : new Set())} /> Seleccionar todos con teléfono ({validas.length})
               </div>
