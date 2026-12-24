@@ -113,7 +113,7 @@ async function resolver(req: Request, params: Promise<{ ruta: string[] }>, metod
         if (v) q[k] = v;
       }
       if (!admin) q.agente = email; // un agente solo ve lo suyo
-      else if (!regla.admin) q.admin = "1";
+      else if (!regla.admin || ruta.startsWith("robot")) q.admin = "1";
       // El guion, los recursos y los avisos son personales también para un administrador: siempre los de la sesión.
       if (/^(guion|recursos|avisos)$/.test(ruta)) q.agente = email;
       return NextResponse.json(await kelatosApiGet<object>(`/v1/comercial/${ruta}`, q));
@@ -123,6 +123,7 @@ async function resolver(req: Request, params: Promise<{ ruta: string[] }>, metod
     delete data.admin;
     if (!admin) data.agente = email;
     else if (!regla.admin) { data.admin = true; if (!data.agente) data.agente = email; }
+    else if (ruta.startsWith("robot")) data.admin = true; // el robot comprueba el rol en la API
     return NextResponse.json(await kelatosApiPost<object>(`/v1/comercial/${ruta}`, data, metodo));
   } catch (error) {
     return NextResponse.json({ ok: false, error: error instanceof Error ? error.message : "Error desconocido" }, { status: 400 });
