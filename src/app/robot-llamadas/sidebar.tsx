@@ -17,7 +17,7 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import type { ComponentType } from "react";
-import { Call, Clock, Setting2 } from "@/lib/icons";
+import { Call, Clock, Message, Setting2 } from "@/lib/icons";
 import { NavUser } from "../(app)/nav-user";
 
 const SECCIONES: { titulo: string; vistas: { href: string; etiqueta: string; icono: ComponentType<{ className?: string }> }[] }[] = [
@@ -26,6 +26,7 @@ const SECCIONES: { titulo: string; vistas: { href: string; etiqueta: string; ico
     vistas: [
       { href: "/robot-llamadas", etiqueta: "En vivo", icono: Call },
       { href: "/robot-llamadas/registro", etiqueta: "Registro de llamadas", icono: Clock },
+      { href: "/robot-llamadas/agente", etiqueta: "Guion del agente", icono: Message },
       { href: "/robot-llamadas/ajustes", etiqueta: "Ajustes", icono: Setting2 },
     ],
   },
