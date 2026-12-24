@@ -14,6 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { CambiosDatos } from "./cambios-datos";
 import { EventoRegistro } from "@/lib/registro-acciones";
 import { derivarEventoHistorial } from "../reparaciones/historial-evento";
 import { estiloEntidad, humanizarTipo, colorAvatar, iniciales } from "@/lib/registro-acciones-estilo";
@@ -78,6 +79,7 @@ function UsuarioCelda({ nombre }: { nombre: string }) {
 }
 
 export default function RegistroAccionesPage() {
+  const [vista, setVista] = useState<"eventos" | "cambios">("eventos");
   const [eventos, setEventos] = useState<EventoRegistro[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -150,6 +152,12 @@ export default function RegistroAccionesPage() {
         </Button>
       </div>
 
+      <div className="mb-3 flex gap-2">
+        <Button size="sm" variant={vista === "eventos" ? "default" : "outline"} onClick={() => setVista("eventos")}>Acciones</Button>
+        <Button size="sm" variant={vista === "cambios" ? "default" : "outline"} onClick={() => setVista("cambios")}>Cambios de datos (antes → después)</Button>
+      </div>
+      {vista === "cambios" ? <CambiosDatos /> : (
+      <>
       {error && (
         <div className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
           Error al cargar: {error}
@@ -285,6 +293,8 @@ export default function RegistroAccionesPage() {
             Siguiente <ArrowDown2 className="size-3.5 -rotate-90" />
           </Button>
         </div>
+      )}
+      </>
       )}
     </div>
   );
