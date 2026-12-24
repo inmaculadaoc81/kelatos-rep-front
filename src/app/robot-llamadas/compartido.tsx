@@ -9,6 +9,8 @@ import { cn } from "@/lib/utils";
 export const RES: Record<string, { t: string; c: string }> = {
   reunion: { t: "Reunión", c: "bg-violet-500/10 text-violet-700 dark:text-violet-400" },
   interesado: { t: "Interesado", c: "bg-green-500/10 text-green-700 dark:text-green-400" },
+  pide_informacion: { t: "Pide información", c: "bg-teal-500/10 text-teal-700 dark:text-teal-400" },
+  derivado: { t: "Le derivan a otra persona", c: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400" },
   volver_a_llamar: { t: "Volver a llamar", c: "bg-orange-500/10 text-orange-700 dark:text-orange-400" },
   no_interesa: { t: "No le interesa", c: "bg-red-500/10 text-red-700 dark:text-red-400" },
   sin_respuesta: { t: "No contestó", c: "bg-amber-500/10 text-amber-700 dark:text-amber-400" },
@@ -21,6 +23,28 @@ export const RES: Record<string, { t: string; c: string }> = {
 export const resultadoDe = (estado: string, resultado: string | null) =>
   estado === "en_curso" ? { t: "En curso", c: "bg-sky-500/10 text-sky-700 dark:text-sky-400" } : RES[resultado || ""] || { t: resultado || "—", c: "bg-slate-500/10 text-slate-600" };
 
+export const TEMP: Record<string, { t: string; c: string; e: string }> = {
+  caliente: { t: "Caliente", c: "bg-red-500/10 text-red-700 dark:text-red-400", e: "🔥" },
+  tibio: { t: "Tibio", c: "bg-amber-500/10 text-amber-700 dark:text-amber-400", e: "🌤️" },
+  frio: { t: "Frío", c: "bg-sky-500/10 text-sky-700 dark:text-sky-400", e: "❄️" },
+  descartado: { t: "Descartado", c: "bg-slate-500/10 text-slate-600 dark:text-slate-300", e: "⛔" },
+};
+export const SENT: Record<string, { t: string; c: string; e: string }> = {
+  positivo: { t: "Positivo", c: "text-green-700 dark:text-green-400", e: "😊" },
+  neutral: { t: "Neutral", c: "text-slate-600 dark:text-slate-300", e: "😐" },
+  negativo: { t: "Negativo", c: "text-red-700 dark:text-red-400", e: "😠" },
+};
+export function Puntuacion({ n }: { n: number | null | undefined }) {
+  if (n == null) return <span className="text-xs text-muted-foreground">—</span>;
+  const color = n >= 70 ? "bg-red-500" : n >= 40 ? "bg-amber-500" : n >= 15 ? "bg-sky-500" : "bg-slate-400";
+  return (
+    <div className="flex items-center gap-1.5" title={`Puntuación ${n}/100`}>
+      <div className="h-1.5 w-14 overflow-hidden rounded-full bg-muted"><div className={cn("h-full rounded-full", color)} style={{ width: `${n}%` }} /></div>
+      <span className="text-xs tabular-nums">{n}</span>
+    </div>
+  );
+}
+
 export const ESTADO_BOLNA: Record<string, string> = {
   queued: "Preparando la llamada…", prepared: "Preparando la llamada…", scheduled: "Programada", initiated: "Marcando…", ringing: "Sonando…",
   "in-progress": "En conversación", completed: "Terminada", "call-disconnected": "Colgó",
@@ -32,6 +56,7 @@ export const duracion = (s: number | null | undefined) => (s ? `${Math.floor(s /
 export interface FilaLlamada {
   id: number; contacto_id: string | null; modo: string; estado: string; resultado: string | null; intento: number; telefono: string; duracion_seg: number | null;
   coste: number | null; resumen: string | null; creada_en: string; terminada_en?: string | null; empresa: string | null; contacto: string | null;
+  temperatura?: string | null; sentimiento?: string | null; puntuacion?: number | null; objecion?: string | null; siguiente_paso?: string | null;
 }
 
 /** «assistant: …\nuser: …» → globos de chat (el robot a la izquierda, la persona a la derecha). */
@@ -102,6 +127,20 @@ export function DetalleLlamada({ id, onClose }: { id: number | null; onClose: ()
               <span>{fechaHora(l.creada_en)} · {duracion(l.duracion_seg)}{l.coste ? ` · ${l.coste.toFixed(1)} c` : ""}</span>
             </DialogDescription>
             {l.resumen && <p className="rounded-lg border bg-muted/30 p-3 text-sm"><span className="text-xs font-medium text-muted-foreground">Resumen · </span>{l.resumen}</p>}
+            {datos.puntuacion != null && (
+              <div className="space-y-2 rounded-lg border p-3 text-sm">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Evaluación</span>
+                  {datos.temperatura && TEMP[datos.temperatura] && <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", TEMP[datos.temperatura].c)}>{TEMP[datos.temperatura].e} {TEMP[datos.temperatura].t}</span>}
+                  {datos.sentimiento && SENT[datos.sentimiento] && <span className={cn("text-xs font-medium", SENT[datos.sentimiento].c)}>{SENT[datos.sentimiento].e} Tono {SENT[datos.sentimiento].t.toLowerCase()}</span>}
+                  <Puntuacion n={Number(datos.puntuacion)} />
+                  {datos.interes != null && <span className="text-xs text-muted-foreground">Interés declarado {datos.interes}/100</span>}
+                </div>
+                {datos.necesidad && <p className="text-xs"><span className="text-muted-foreground">Necesidad: </span>{datos.necesidad}</p>}
+                {datos.objecion && <p className="text-xs"><span className="text-muted-foreground">Objeción: </span>{datos.objecion}</p>}
+                {datos.siguiente_paso && <p className="text-xs"><span className="text-muted-foreground">Siguiente paso sugerido: </span>{datos.siguiente_paso}</p>}
+              </div>
+            )}
             {datos.fecha_reunion && <p className="text-sm"><span className="text-xs font-medium text-muted-foreground">Reunión acordada · </span>{datos.fecha_reunion}</p>}
             {audio && <audio controls preload="metadata" className="w-full" src={audio} />}
             {!audio && !sinAudio && terminada && bolnaId && <p className="text-xs text-muted-foreground">Cargando la grabación…</p>}

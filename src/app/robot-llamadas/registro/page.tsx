@@ -7,47 +7,88 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiComercial } from "@/lib/comercial";
 import { cn } from "@/lib/utils";
-import { DetalleLlamada, RES, duracion, fechaHora, resultadoDe, type FilaLlamada } from "../compartido";
+import { DetalleLlamada, Puntuacion, RES, SENT, TEMP, duracion, fechaHora, resultadoDe, type FilaLlamada } from "../compartido";
 
 const POR_PAGINA = 25;
+interface Resumen {
+  llamadas: number; contestadas: number; reuniones: number; interesados: number; calientes: number; tibios: number; frios: number; descartados: number;
+  positivos: number; neutrales: number; negativos: number; puntuacion_media: number; coste: number; duracion_media: number;
+}
+
+function Dato({ t, v, sub, activo, onClick }: { t: string; v: string | number; sub?: string; activo?: boolean; onClick?: () => void }) {
+  return (
+    <button type="button" onClick={onClick} disabled={!onClick} className={cn("rounded-xl border bg-card px-3 py-2 text-left shadow-sm", onClick && "hover:bg-muted/40", activo && "ring-2 ring-primary")}>
+      <div className="text-xs text-muted-foreground">{t}</div>
+      <div className="text-xl font-semibold tabular-nums">{v}</div>
+      {sub && <div className="text-xs text-muted-foreground">{sub}</div>}
+    </button>
+  );
+}
 
 export default function RegistroRobotPage() {
   const [q, setQ] = useState("");
   const [resultado, setResultado] = useState("");
+  const [temperatura, setTemperatura] = useState("");
+  const [sentimiento, setSentimiento] = useState("");
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
   const [pagina, setPagina] = useState(0);
-  const [datos, setDatos] = useState<{ total: number; llamadas: FilaLlamada[] } | null>(null);
+  const [datos, setDatos] = useState<{ total: number; llamadas: FilaLlamada[]; resumen: Resumen } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [abierta, setAbierta] = useState<number | null>(null);
 
   const cargar = useCallback(async () => {
     try {
-      const d = await apiComercial<{ total: number; llamadas: FilaLlamada[] }>("robot/llamadas", { params: { q, resultado, desde, hasta, limit: POR_PAGINA, offset: pagina * POR_PAGINA } });
+      const d = await apiComercial<{ total: number; llamadas: FilaLlamada[]; resumen: Resumen }>("robot/llamadas", { params: { q, resultado, temperatura, sentimiento, desde, hasta, limit: POR_PAGINA, offset: pagina * POR_PAGINA } });
       setDatos(d); setError(null);
     } catch (e) { setError(e instanceof Error ? e.message : "No se pudo cargar"); }
-  }, [q, resultado, desde, hasta, pagina]);
+  }, [q, resultado, temperatura, sentimiento, desde, hasta, pagina]);
   useEffect(() => { const t = setTimeout(() => void cargar(), q ? 300 : 0); return () => clearTimeout(t); }, [cargar, q]);
-  useEffect(() => { const t = setInterval(() => void cargar(), 15000); return () => clearInterval(t); }, [cargar]);
+  useEffect(() => { const t = setInterval(() => void cargar(), 30000); return () => clearInterval(t); }, [cargar]);
 
   const paginas = datos ? Math.max(1, Math.ceil(datos.total / POR_PAGINA)) : 1;
   const cambia = (f: () => void) => { f(); setPagina(0); };
+  const hayFiltros = !!(q || resultado || temperatura || sentimiento || desde || hasta);
+  const r = datos?.resumen;
+  const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : "—");
 
   return (
     <div className="space-y-4">
       <div>
         <h1 className="text-lg leading-tight font-semibold">Registro de llamadas</h1>
-        <p className="text-sm text-muted-foreground">Todas las llamadas que ha hecho el robot, con su resumen, resultado y conversación. Pulsa una para verla completa.</p>
+        <p className="text-sm text-muted-foreground">Todas las llamadas del robot con su resultado, la temperatura del contacto (según el interés y el tono de la conversación) y el resumen. Pulsa una para ver la conversación y la grabación.</p>
       </div>
+
+      {r && (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
+          <Dato t="Llamadas" v={r.llamadas} sub={`${pct(r.contestadas, r.llamadas)} contestadas`} />
+          <Dato t="Reuniones" v={r.reuniones} sub={r.contestadas ? `${pct(r.reuniones, r.contestadas)} de las contestadas` : undefined} />
+          <Dato t="Interesados" v={r.interesados} />
+          <Dato t="🔥 Calientes" v={r.calientes} activo={temperatura === "caliente"} onClick={() => cambia(() => setTemperatura(temperatura === "caliente" ? "" : "caliente"))} />
+          <Dato t="🌤️ Tibios" v={r.tibios} activo={temperatura === "tibio"} onClick={() => cambia(() => setTemperatura(temperatura === "tibio" ? "" : "tibio"))} />
+          <Dato t="❄️ Fríos" v={r.frios} activo={temperatura === "frio"} onClick={() => cambia(() => setTemperatura(temperatura === "frio" ? "" : "frio"))} />
+          <Dato t="Puntuación media" v={r.puntuacion_media || "—"} sub={`😊 ${r.positivos} · 😐 ${r.neutrales} · 😠 ${r.negativos}`} />
+          <Dato t="Duración media" v={duracion(r.duracion_media)} sub={`Coste ${r.coste.toFixed(1)} c`} />
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center gap-2">
         <Input className="w-64" placeholder="Buscar empresa, teléfono o resumen…" value={q} onChange={(e) => cambia(() => setQ(e.target.value))} />
         <select className="h-9 rounded-md border border-input bg-background px-2 text-sm" value={resultado} onChange={(e) => cambia(() => setResultado(e.target.value))} aria-label="Resultado">
           <option value="">Todos los resultados</option>
           {Object.entries(RES).map(([k, x]) => <option key={k} value={k}>{x.t}</option>)}
         </select>
+        <select className="h-9 rounded-md border border-input bg-background px-2 text-sm" value={temperatura} onChange={(e) => cambia(() => setTemperatura(e.target.value))} aria-label="Temperatura">
+          <option value="">Toda temperatura</option>
+          {Object.entries(TEMP).map(([k, x]) => <option key={k} value={k}>{x.e} {x.t}</option>)}
+        </select>
+        <select className="h-9 rounded-md border border-input bg-background px-2 text-sm" value={sentimiento} onChange={(e) => cambia(() => setSentimiento(e.target.value))} aria-label="Tono">
+          <option value="">Todo tono</option>
+          {Object.entries(SENT).map(([k, x]) => <option key={k} value={k}>{x.e} {x.t}</option>)}
+        </select>
         <label className="flex items-center gap-1 text-xs text-muted-foreground">desde <input type="date" className="h-9 rounded-md border bg-background px-2 text-sm text-foreground" value={desde} onChange={(e) => cambia(() => setDesde(e.target.value))} /></label>
         <label className="flex items-center gap-1 text-xs text-muted-foreground">hasta <input type="date" className="h-9 rounded-md border bg-background px-2 text-sm text-foreground" value={hasta} onChange={(e) => cambia(() => setHasta(e.target.value))} /></label>
-        {(q || resultado || desde || hasta) && <Button size="sm" variant="ghost" onClick={() => { setQ(""); setResultado(""); setDesde(""); setHasta(""); setPagina(0); }}>Quitar filtros</Button>}
+        {hayFiltros && <Button size="sm" variant="ghost" onClick={() => { setQ(""); setResultado(""); setTemperatura(""); setSentimiento(""); setDesde(""); setHasta(""); setPagina(0); }}>Quitar filtros</Button>}
       </div>
       {error && <p className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
       {!datos && !error && <Skeleton className="h-64 w-full" />}
@@ -56,23 +97,31 @@ export default function RegistroRobotPage() {
           <CardContent className="overflow-x-auto p-0">
             <table className="w-full text-sm">
               <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
-                <tr><th className="px-3 py-2">Cuándo</th><th className="px-3 py-2">Empresa</th><th className="px-3 py-2">Teléfono</th><th className="px-3 py-2">Resultado</th><th className="px-3 py-2">Duración</th><th className="px-3 py-2">Resumen</th></tr>
+                <tr><th className="px-3 py-2">Cuándo</th><th className="px-3 py-2">Empresa</th><th className="px-3 py-2">Resultado</th><th className="px-3 py-2">Temperatura</th><th className="px-3 py-2">Puntuación</th><th className="px-3 py-2">Tono</th><th className="px-3 py-2">Duración</th><th className="px-3 py-2">Resumen y siguiente paso</th></tr>
               </thead>
               <tbody>
                 {datos.llamadas.map((f) => {
-                  const r = resultadoDe(f.estado, f.resultado);
+                  const res = resultadoDe(f.estado, f.resultado);
+                  const tp = f.temperatura ? TEMP[f.temperatura] : null;
+                  const st = f.sentimiento ? SENT[f.sentimiento] : null;
                   return (
                     <tr key={f.id} className="cursor-pointer border-b align-top last:border-0 hover:bg-muted/30" onClick={() => setAbierta(f.id)}>
                       <td className="px-3 py-2 text-xs whitespace-nowrap">{fechaHora(f.creada_en)}<div className="text-muted-foreground">{f.modo === "prueba" ? "prueba" : `intento ${f.intento}`}</div></td>
-                      <td className="max-w-56 px-3 py-2"><div className="truncate font-medium">{f.empresa || "(prueba)"}</div><div className="truncate text-xs text-muted-foreground">{f.contacto}</div></td>
-                      <td className="px-3 py-2 text-xs whitespace-nowrap">{f.telefono}</td>
-                      <td className="px-3 py-2"><span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap", r.c)}>{r.t}</span></td>
+                      <td className="max-w-52 px-3 py-2"><div className="truncate font-medium">{f.empresa || "(prueba)"}</div><div className="truncate text-xs text-muted-foreground">{f.contacto ? `${f.contacto} · ` : ""}{f.telefono}</div></td>
+                      <td className="px-3 py-2"><span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap", res.c)}>{res.t}</span></td>
+                      <td className="px-3 py-2">{tp ? <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap", tp.c)}>{tp.e} {tp.t}</span> : <span className="text-xs text-muted-foreground">—</span>}</td>
+                      <td className="px-3 py-2"><Puntuacion n={f.puntuacion} /></td>
+                      <td className="px-3 py-2 text-xs whitespace-nowrap">{st ? <span className={st.c}>{st.e} {st.t}</span> : "—"}</td>
                       <td className="px-3 py-2 text-xs tabular-nums">{duracion(f.duracion_seg)}{f.coste ? <div className="text-muted-foreground">{f.coste.toFixed(1)} c</div> : null}</td>
-                      <td className="max-w-md px-3 py-2 text-xs text-muted-foreground">{f.resumen || ""}</td>
+                      <td className="max-w-md px-3 py-2 text-xs">
+                        <div className="text-muted-foreground">{f.resumen || ""}</div>
+                        {f.objecion && <div className="mt-0.5"><span className="text-muted-foreground">Objeción: </span>{f.objecion}</div>}
+                        {f.siguiente_paso && <div className="mt-0.5 font-medium">→ {f.siguiente_paso}</div>}
+                      </td>
                     </tr>
                   );
                 })}
-                {!datos.llamadas.length && <tr><td colSpan={6} className="px-3 py-10 text-center text-muted-foreground">No hay llamadas con esos filtros.</td></tr>}
+                {!datos.llamadas.length && <tr><td colSpan={8} className="px-3 py-10 text-center text-muted-foreground">No hay llamadas con esos filtros.</td></tr>}
               </tbody>
             </table>
             <div className="flex items-center gap-2 border-t px-3 py-2 text-xs text-muted-foreground">
