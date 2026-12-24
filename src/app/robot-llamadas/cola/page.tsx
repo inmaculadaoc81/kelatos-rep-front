@@ -55,6 +55,9 @@ function DialogoAnadir({ abierto, onClose, onHecho }: { abierto: boolean; onClos
   const [selSec, setSelSec] = useState<Set<number>>(new Set());
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [filtroSec, setFiltroSec] = useState("");
+  const [sector, setSector] = useState<Sector | null>(null);
+  const [qSec, setQSec] = useState("");
+  const [resSec, setResSec] = useState<Hallado[] | null>(null);
   const [texto, setTexto] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -64,11 +67,17 @@ function DialogoAnadir({ abierto, onClose, onHecho }: { abierto: boolean; onClos
     const t = setTimeout(() => { apiComercial<{ contactos: Hallado[] }>("robot/cola/buscar", { params: { q: q.trim() } }).then((d) => setRes(d.contactos)).catch((e) => setMsg(e instanceof Error ? e.message : "Error")); }, 300);
     return () => clearTimeout(t);
   }, [q, abierto, modo]);
-  const cambiaModo = (m: Pestana) => { setModo(m); setSel(new Set()); setMsg(null); };
-  const cerrar = () => { setQ(""); setRes([]); setSel(new Set()); setSelSec(new Set()); setTexto(""); setMsg(null); setF(null); onClose(); };
+  useEffect(() => {
+    if (!abierto || !sector) { setResSec(null); return; }
+    const t = setTimeout(() => { apiComercial<{ contactos: Hallado[] }>("robot/cola/buscar", { params: { listaId: sector.id, q: qSec.trim().length >= 2 ? qSec.trim() : undefined } }).then((d) => setResSec(d.contactos)).catch((e) => setMsg(e instanceof Error ? e.message : "Error")); }, qSec ? 300 : 0);
+    return () => clearTimeout(t);
+  }, [sector, qSec, abierto]);
+  const cambiaModo = (m: Pestana) => { setModo(m); setSel(new Set()); setMsg(null); setSector(null); };
+  const cerrar = () => { setQ(""); setRes([]); setSel(new Set()); setSelSec(new Set()); setTexto(""); setMsg(null); setF(null); setSector(null); setQSec(""); onClose(); };
   const tog = <T,>(s: Set<T>, v: T) => { const n = new Set(s); if (n.has(v)) n.delete(v); else n.add(v); return n; };
   const ejecutar = async (fn: () => Promise<string>) => { setOcupado(true); setMsg(null); try { setMsg(await fn()); onHecho(); setF(null); } catch (e) { setMsg(e instanceof Error ? e.message : "Error"); } finally { setOcupado(false); } };
   const sectoresATarde = () => ejecutar(async () => { await apiComercial("robot/cola/mas-tarde", { metodo: "POST", cuerpo: { listas: [...selSec] } }); setSelSec(new Set()); return "Sectores añadidos a «Llamar más tarde» (abajo, en la página)."; });
+  const aMasTarde = () => ejecutar(async () => { await apiComercial("robot/cola/mas-tarde", { metodo: "POST", cuerpo: { ids: [...sel] } }); setSel(new Set()); return "Añadidos a «Llamar más tarde»."; });
   const directoACola = (arriba: boolean) => ejecutar(async () => { await apiComercial("robot/cola/anadir", { metodo: "POST", cuerpo: { ids: [...sel], arriba } }); setSel(new Set()); return "Añadidos a la cola manual."; });
   const importarFuente = (fuente: "ig" | "maps") => ejecutar(async () => {
     const d = await apiComercial<{ importados: number; sin_telefono: number }>("robot/cola/importar-fuente", { metodo: "POST", cuerpo: { fuente, ids: [...sel] } });
@@ -86,16 +95,44 @@ function DialogoAnadir({ abierto, onClose, onHecho }: { abierto: boolean; onClos
   const validas = (filasFuente ?? []).filter((x) => x.telefono);
   return (
     <Dialog open={abierto} onOpenChange={(o) => { if (!o) cerrar(); }}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="overflow-x-hidden sm:max-w-3xl">
         <DialogHeader><DialogTitle>Añadir contactos al robot</DialogTitle></DialogHeader>
         <div className="flex gap-1 rounded-lg bg-muted p-1 text-sm">
           {TABS.map(([m, t]) => <button key={m} type="button" onClick={() => cambiaModo(m)} className={cn("flex-1 rounded-md px-3 py-1.5", modo === m ? "bg-background font-medium shadow-sm" : "text-muted-foreground")}>{t}</button>)}
         </div>
 
-        {modo === "contactos" && (
+        {modo === "contactos" && sector && (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant="ghost" onClick={() => { setSector(null); setQSec(""); setSel(new Set()); }}>← Sectores</Button>
+              <span className="min-w-0 flex-1 truncate text-sm font-medium">{sector.nombre.replace(/^Campaña · /, "")} <span className="font-normal text-muted-foreground">· {sector.por_llamar.toLocaleString("es-ES")} por llamar</span></span>
+            </div>
+            <Input autoFocus placeholder="Buscar dentro de este sector (empresa, teléfono, ciudad)…" value={qSec} onChange={(e) => setQSec(e.target.value)} />
+            <div className="max-h-72 overflow-y-auto rounded-md border">
+              {resSec && resSec.length > 0 && (
+                <div className="flex items-center gap-2 border-b bg-muted/40 px-3 py-1.5 text-xs">
+                  <input type="checkbox" aria-label="Todos" checked={resSec.filter((x) => !x.en_cola).every((x) => sel.has(x.id)) && resSec.some((x) => !x.en_cola)} onChange={(e) => setSel(e.target.checked ? new Set(resSec.filter((x) => !x.en_cola).map((x) => x.id)) : new Set())} /> Seleccionar los {resSec.length} de la lista
+                </div>
+              )}
+              {!resSec && <p className="px-3 py-6 text-center text-sm text-muted-foreground">Cargando…</p>}
+              {resSec?.map((x) => (
+                <label key={x.id} className={cn("flex cursor-pointer items-center gap-2 border-b px-3 py-1.5 text-sm last:border-0 hover:bg-muted/40", x.en_cola && "opacity-50")}>
+                  <input type="checkbox" disabled={x.en_cola} checked={sel.has(x.id)} onChange={() => setSel((s) => tog(s, x.id))} />
+                  <span className="min-w-0 flex-1"><span className="block truncate font-medium">{x.empresa}</span><span className="block truncate text-xs text-muted-foreground">{[x.contacto, x.sector, x.ciudad].filter(Boolean).join(" · ")}</span></span>
+                  <span className="text-xs whitespace-nowrap">{x.telefono}{x.en_cola ? " · ya en cola" : ""}</span>
+                </label>
+              ))}
+              {resSec && !resSec.length && <p className="px-3 py-6 text-center text-sm text-muted-foreground">Sin resultados.</p>}
+            </div>
+            <p className="text-xs text-muted-foreground">Se muestran 60 a la vez; usa el buscador para encontrar otros. Para llevarte el sector entero, vuelve atrás y márcalo.</p>
+            {sel.size > 0 && <div className="flex flex-wrap justify-end gap-2"><Button variant="outline" disabled={ocupado} onClick={() => void aMasTarde()}>A «Llamar más tarde» ({sel.size})</Button><Button disabled={ocupado} onClick={() => void directoACola(true)}>A la cola manual, primeros ({sel.size})</Button></div>}
+          </div>
+        )}
+
+        {modo === "contactos" && !sector && (
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <div className="flex items-center gap-2"><span className="text-sm font-medium">Por sector (elige varios)</span><Input className="ml-auto h-8 w-48" placeholder="Filtrar sectores…" value={filtroSec} onChange={(e) => setFiltroSec(e.target.value)} /></div>
+              <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-medium">Por sector: marca varios o pulsa «Ver ›» para elegir contactos de uno</span><Input className="ml-auto h-8 w-40 shrink-0" placeholder="Filtrar sectores…" value={filtroSec} onChange={(e) => setFiltroSec(e.target.value)} /></div>
               <div className="grid max-h-52 grid-cols-1 gap-x-3 overflow-y-auto rounded-md border p-1 sm:grid-cols-2">
                 {!f && <p className="col-span-2 p-3 text-sm text-muted-foreground">Cargando…</p>}
                 {secs.map((x) => (
@@ -103,6 +140,7 @@ function DialogoAnadir({ abierto, onClose, onHecho }: { abierto: boolean; onClos
                     <input type="checkbox" disabled={x.en_mas_tarde} checked={selSec.has(x.id)} onChange={() => setSelSec((s) => tog(s, x.id))} />
                     <span className="min-w-0 flex-1 truncate">{x.nombre.replace(/^Campaña · /, "")}</span>
                     <span className="text-xs text-muted-foreground tabular-nums">{x.en_mas_tarde ? "ya añadido" : x.por_llamar.toLocaleString("es-ES")}</span>
+                    <button type="button" title="Entrar y elegir contactos uno a uno" className="rounded border px-1.5 text-xs text-primary hover:bg-primary/10" onClick={(e) => { e.preventDefault(); setSector(x); setQSec(""); setSel(new Set()); }}>Ver ›</button>
                   </label>
                 ))}
               </div>
