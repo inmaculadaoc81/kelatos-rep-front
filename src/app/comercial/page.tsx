@@ -128,7 +128,7 @@ export default function HoyPage() {
   }, [esperando, siguiente, segundos]);
   useEffect(() => {
     if (cuenta === null || !esperando) return;
-    if (cuenta <= 0) { if (siguiente) llamarAuto(siguiente); return; }
+    if (cuenta <= 0) { const t0 = setTimeout(() => { if (siguiente) llamarAuto(siguiente); }, 0); return () => clearTimeout(t0); }
     const t = setTimeout(() => setCuenta((c) => (c === null ? null : c - 1)), 1000);
     return () => clearTimeout(t);
   }, [cuenta, esperando, siguiente, llamarAuto]);
@@ -140,7 +140,7 @@ export default function HoyPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold">{admin ? "Hoy" : `Hola, ${nombre.split(" ")[0]}`}</h1>
-          <p className="text-sm text-muted-foreground">{admin ? "Elige un agente para ver su día." : "Estas son tus llamadas de hoy. Pulsa Llamar y el sistema marca desde tu ordenador."}</p>
+          <p className="text-sm text-muted-foreground">{admin ? "Elige un agente para ver su día." : "Estos son los contactos que sacamos de los reels: ya comentaron y les interesa. Pulsa Llamar y el sistema marca desde tu ordenador."}</p>
         </div>
         <div className="flex items-end gap-2">
           <SelectorAgente valor={agente} onCambio={setAgente} conTodos={false} />
@@ -195,17 +195,7 @@ export default function HoyPage() {
                 </div>
                 <div className="mt-2 text-xl font-semibold">{enCurso.empresa}</div>
                 <div className="text-sm text-muted-foreground">{[enCurso.contacto, enCurso.cargo, enCurso.telefono].filter(Boolean).join(" · ")}</div>
-                <div className="mt-3 grid gap-4 md:grid-cols-2">
-                  <div>
-                    <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">A qué se dedica</div>
-                    {p.queHace.length ? <ul className="space-y-1 text-sm">{p.queHace.map((x, k) => <li key={k}>• {x}</li>)}</ul> : <p className="text-sm text-muted-foreground">No tenemos más datos: pregúntale a qué se dedica.</p>}
-                  </div>
-                  <div>
-                    <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Qué contarle</div>
-                    <p className="rounded-lg bg-background p-2.5 text-sm">{p.gancho}</p>
-                    <ul className="mt-2 space-y-1 text-xs text-muted-foreground">{p.consejos.map((x, k) => <li key={k}>{k + 1}. {x}</li>)}</ul>
-                  </div>
-                </div>
+                <Preparacion p={p} />
               </div>
             );
           })()}
@@ -217,7 +207,7 @@ export default function HoyPage() {
               { t: "Tiempo hablado", v: resumen ? tiempoHablado(resumen.hoy.segundos) : undefined, i: Timer1 },
               { t: "Interesados hoy", v: resumen?.hoy.interesados, i: Profile2User },
               { t: "Reuniones agendadas hoy", v: resumen?.hoy.reuniones, i: Calendar },
-              { t: "Pendientes en cola", v: cola ? totalEnCola : undefined, i: Clock },
+              { t: "Contactos de reels en cola", v: cola ? totalEnCola : undefined, i: Clock },
             ].map((x) => (
               <div key={x.t} className="rounded-xl border bg-card p-3 shadow-sm">
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><x.i className="size-3.5" /> {x.t}</div>
@@ -228,12 +218,6 @@ export default function HoyPage() {
 
           <ObjetivosDelDia agente={agente} llamadas={resumen?.hoy.llamadas} reuniones={resumen?.hoy.reuniones} />
 
-          <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3.5 shadow-sm">
-            <FiltrosSectorCiudad agente={agente} sector={sectorElegido} ciudad={filtro?.ciudad ?? ""} onSector={(v) => cambiarFiltro({ sector: v })} onCiudad={(v) => cambiarFiltro({ ciudad: v })} soloPendientes />
-            {(filtro?.sector || filtro?.ciudad) && <Button variant="ghost" size="sm" className="h-9" onClick={() => cambiarFiltro({ sector: "", ciudad: "" })}>Quitar filtro</Button>}
-            <p className="min-w-52 flex-1 pb-1 text-xs text-muted-foreground">Elige a quién llamar ahora. Solo filtra los contactos nuevos: los «volver a llamar» y los seguimientos salen siempre.</p>
-          </div>
-
           <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
             <section className="space-y-3">
               <h2 className="text-sm font-semibold text-primary">Siguiente llamada</h2>
@@ -241,7 +225,7 @@ export default function HoyPage() {
                 <Skeleton className="h-44 w-full" />
               ) : !siguiente ? (
                 <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-                  No tienes llamadas pendientes ahora mismo. {filtro?.sector || filtro?.ciudad ? "No quedan contactos nuevos con ese sector y ciudad. Cambia o quita el filtro." : totalEnCola === 0 ? "Cuando un administrador te asigne una lista, aparecerá aquí." : "Los «volver a llamar» y «no contesta» volverán cuando toque."}
+                  No tienes llamadas pendientes ahora mismo. {totalEnCola === 0 ? "Aquí solo salen contactos de reels virales. En Scrapping → Reels virales pulsa «Mandar a llamar» en un reel para traerlos." : "Los «volver a llamar» y «no contesta» volverán cuando toque."}
                 </div>
               ) : (
                 <div className="rounded-2xl border-2 border-primary/30 bg-card p-5 shadow-sm">
@@ -260,7 +244,18 @@ export default function HoyPage() {
                     {siguiente.intentos > 0 && <div><span className="text-muted-foreground">Intentos:</span> {siguiente.intentos}</div>}
                     {siguiente.proxima_llamada && <div><span className="text-muted-foreground">Quedó en:</span> {fechaHoraCorta(siguiente.proxima_llamada)}</div>}
                   </div>
-                  {siguiente.notas && <p className="mt-3 rounded-lg bg-muted/40 p-2 text-sm">{siguiente.notas}</p>}
+                  {siguiente.ficha?.instagram && (
+                    <div className="mt-3 rounded-lg bg-muted/40 p-2.5 text-sm">
+                      <a href={`https://instagram.com/${siguiente.ficha.instagram}`} target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">@{siguiente.ficha.instagram}</a>
+                      {siguiente.ficha.seguidores ? <span className="text-muted-foreground"> · {siguiente.ficha.seguidores.toLocaleString("es-ES")} seguidores</span> : null}
+                      {siguiente.ficha.comentario && <p className="mt-1 text-muted-foreground">Comentó en un reel{siguiente.ficha.reel_autor ? ` de @${siguiente.ficha.reel_autor}` : ""}: «{siguiente.ficha.comentario}»</p>}
+                    </div>
+                  )}
+                  {!siguiente.ficha?.instagram && siguiente.notas && <p className="mt-3 rounded-lg bg-muted/40 p-2 text-sm">{siguiente.notas}</p>}
+                  <div className="mt-4 rounded-xl border bg-muted/20 p-3">
+                    <div className="mb-2 flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-wide text-primary">Prepárate antes de llamar</span><span className="rounded-md bg-background px-2 py-0.5 text-xs text-muted-foreground">{puntosLlamada(siguiente).tipo}</span></div>
+                    <Preparacion p={puntosLlamada(siguiente)} />
+                  </div>
                   <div className="mt-4 flex flex-wrap gap-2">
                     <Button size="lg" className="gap-2" disabled={ocupado || !softphone.disponible} onClick={() => llamar(siguiente)}><Call className="size-5" /> Llamar</Button>
                     <Button variant="outline" onClick={() => setFicha(siguiente.id)}>Ver ficha</Button>
@@ -275,7 +270,7 @@ export default function HoyPage() {
                   <ul className="divide-y rounded-xl border bg-card">
                     {resto.map((c) => (
                       <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
-                        <button type="button" onClick={() => setFicha(c.id)} className="min-w-0 flex-1 text-left hover:underline"><span className="font-medium">{c.empresa}</span> <span className="text-muted-foreground">· {c.telefono}</span></button>
+                        <button type="button" onClick={() => setFicha(c.id)} className="min-w-0 flex-1 text-left hover:underline"><span className="font-medium">{c.empresa}</span> <span className="text-muted-foreground">· {c.telefono}{c.ficha?.instagram ? ` · @${c.ficha.instagram}` : ""}{c.sector ? ` · ${c.sector}` : ""}</span></button>
                         <InsigniaEstado estado={c.estado} />
                         <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" disabled={ocupado || !softphone.disponible} onClick={() => llamar(c)}><Call className="size-3.5" /> Llamar</Button>
                       </li>
@@ -321,6 +316,22 @@ export default function HoyPage() {
           onGuardado={() => { setPendiente(null); void cargar(); }}
         />
       )}
+    </div>
+  );
+}
+
+function Preparacion({ p }: { p: ReturnType<typeof puntosLlamada> }) {
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      <div>
+        <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">A qué se dedica</div>
+        {p.queHace.length ? <ul className="space-y-1 text-sm">{p.queHace.map((x, k) => <li key={k}>• {x}</li>)}</ul> : <p className="text-sm text-muted-foreground">No tenemos más datos: pregúntale a qué se dedica.</p>}
+      </div>
+      <div>
+        <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Qué contarle</div>
+        <p className="rounded-lg bg-background p-2.5 text-sm">{p.gancho}</p>
+        <ul className="mt-2 space-y-1 text-xs text-muted-foreground">{p.consejos.map((x, k) => <li key={k}>{k + 1}. {x}</li>)}</ul>
+      </div>
     </div>
   );
 }
