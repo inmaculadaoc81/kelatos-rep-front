@@ -59,6 +59,7 @@ const ESTADOS_IG: { k: string; t: string; color: string }[] = [
   { k: "perdido", t: "Perdido", color: "bg-red-500/10 text-red-700 dark:text-red-400" },
 ];
 const infoEstado = (k?: string) => ESTADOS_IG.find((e) => e.k === (k || "pendiente")) ?? ESTADOS_IG[0];
+const tieneContacto = (l: LeadInstagram) => !!(l.email || l.telefono || l.whatsapp || l.info?.email || l.info?.telefono || l.info?.whatsapp || l.info?.emails?.length || l.info?.telefonos?.length || l.info?.manual?.email?.length || l.info?.manual?.telefono?.length || l.info?.manual?.whatsapp?.length);
 const fechaCorta = (iso?: string) => (iso ? new Date(iso).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
 
 const colorNota = (n: number) => (n >= 60 ? "bg-green-500/10 text-green-700 dark:text-green-400" : n >= 30 ? "bg-amber-500/10 text-amber-700 dark:text-amber-400" : "bg-slate-500/10 text-slate-600 dark:text-slate-300");
@@ -109,7 +110,7 @@ export default function LeadsInstagramPage() {
   const [creador, setCreador] = useState("");
   const [pais, setPais] = useState("");
   const [tipo, setTipo] = useState("");
-  const [soloContacto, setSoloContacto] = useState(false);
+  const [vista, setVista] = useState<"con" | "sin">("con");
   const [soloPalabra, setSoloPalabra] = useState(false);
   const [filtroEstado, setFiltroEstado] = useState("");
   const [estados, setEstados] = useState<Record<string, EntradaEstado>>({});
@@ -143,7 +144,7 @@ export default function LeadsInstagramPage() {
       if (pais && l.pais !== pais) return false;
       if (tipo && l.tipo !== tipo) return false;
       if (filtroEstado && estadoDe(l) !== filtroEstado) return false;
-      if (soloContacto && !(l.email || l.telefono || l.whatsapp)) return false;
+      if (tieneContacto(l) !== (vista === "con")) return false;
       if (soloPalabra && l.pidio_palabra !== "sí") return false;
       if (!q) return true;
       return [l.usuario, l.nombre, l.pais, l.nicho, l.tipo, l.comentario, l.email, l.telefono, l.bio].some((v) => (v || "").toLowerCase().includes(q));
@@ -154,9 +155,9 @@ export default function LeadsInstagramPage() {
       const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "es");
       return c * dir || a.n - b.n;
     });
-  }, [datos, estados, buscar, creador, pais, tipo, filtroEstado, soloContacto, soloPalabra, orden]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [datos, estados, buscar, creador, pais, tipo, filtroEstado, vista, soloPalabra, orden]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { setPagina(1); }, [buscar, creador, pais, tipo, filtroEstado, soloContacto, soloPalabra, orden, porPagina]);
+  useEffect(() => { setPagina(1); }, [buscar, creador, pais, tipo, filtroEstado, vista, soloPalabra, orden, porPagina]);
   const totalPaginas = Math.max(1, Math.ceil(filtrados.length / porPagina));
   const paginaActual = Math.min(pagina, totalPaginas);
   const lista = filtrados.slice((paginaActual - 1) * porPagina, paginaActual * porPagina);
@@ -201,7 +202,7 @@ export default function LeadsInstagramPage() {
     try { await navigator.clipboard.writeText(texto); toast.success("Copiado"); } catch { toast.error("No se pudo copiar"); }
   }
 
-  const conContacto = (datos?.leads ?? []).filter((l) => l.email || l.telefono || l.whatsapp).length;
+  const conContacto = (datos?.leads ?? []).filter(tieneContacto).length;
 
   return (
     <div className="space-y-4 p-4">
@@ -215,6 +216,11 @@ export default function LeadsInstagramPage() {
 
       {datos && (
         <>
+          <div className="flex gap-1.5">
+            <Button size="sm" variant={vista === "con" ? "default" : "outline"} onClick={() => setVista("con")}>Con contacto ({datos.leads.filter(tieneContacto).length})</Button>
+            <Button size="sm" variant={vista === "sin" ? "default" : "outline"} onClick={() => setVista("sin")}>Sin contacto ({datos.leads.filter((l) => !tieneContacto(l)).length})</Button>
+          </div>
+          {vista === "sin" && <p className="text-xs text-muted-foreground">Leads de los que no se ha encontrado ningún email, teléfono ni WhatsApp. Si añades un dato en su ficha, pasan solos a «Con contacto».</p>}
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative w-full sm:w-72">
               <SearchNormal1 className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -236,7 +242,6 @@ export default function LeadsInstagramPage() {
               <option value="">Todos los tipos</option>
               {tipos.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
-            <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={soloContacto} onChange={(e) => setSoloContacto(e.target.checked)} /> Con email o teléfono</label>
             <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={soloPalabra} onChange={(e) => setSoloPalabra(e.target.checked)} /> Pidió la palabra</label>
             <span className="ml-auto text-xs text-muted-foreground">{filtrados.length} de {datos.leads.length} · {conContacto} con email o teléfono{datos.actualizado_en ? ` · actualizado ${new Date(datos.actualizado_en).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} (se actualiza sola cada 30 min)` : ""}</span>
           </div>
