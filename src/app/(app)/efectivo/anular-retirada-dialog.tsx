@@ -64,12 +64,12 @@ export function AnularRetiradaDialog({
 
   return (
     <Dialog open={retirada !== null} onOpenChange={cerrar}>
-      <DialogContent className="max-w-md sm:max-w-md" showCloseButton={!enviando}>
+      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto sm:max-w-2xl" showCloseButton={!enviando}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-destructive">
             <CloseCircle className="size-5" /> {retirada?.tipo === "cobro" ? "Anular cobro" : retirada?.tipo === "conteo" ? "Anular conteo" : "Anular retirada"}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="whitespace-normal break-words">
             {retirada?.tipo === "cobro"
               ? "El cobro dejará de sumar a la caja"
               : retirada?.tipo === "conteo"
@@ -86,9 +86,9 @@ export function AnularRetiradaDialog({
                 <span className="text-muted-foreground">{retirada.tipo === "conteo" ? "Diferencia" : "Importe"}</span>
                 <span className="font-semibold tabular-nums">{retirada.tipo === "conteo" ? eurosConSigno(retirada.importe) : euros(Math.abs(retirada.importe))}</span>
               </div>
-              <div className="mt-1 flex items-center justify-between gap-3">
-                <span className="text-muted-foreground">Concepto</span>
-                <span className="truncate text-right">{retirada.concepto}</span>
+              <div className="mt-1 flex items-start justify-between gap-3">
+                <span className="shrink-0 text-muted-foreground">Concepto</span>
+                <span className="min-w-0 whitespace-normal break-words text-right">{retirada.concepto}</span>
               </div>
             </div>
             <div className="space-y-1.5">
