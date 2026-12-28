@@ -18,11 +18,11 @@ import {
 } from "@/lib/catalogo-n8nlabs";
 import { cn } from "@/lib/utils";
 
-interface Linea { n: number; nombre: string; descripcion: string; precio: number; mant: number | null }
+interface Linea { n: number; nombre: string; descripcion: string; categoria: string; precio: number; mant: number | null }
 
 const eur = (n: number) => `${n.toLocaleString("es-ES", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2, useGrouping: true })} €`;
 const sinTildes = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-const aLinea = (a: Automatizacion): Linea => ({ n: a.n, nombre: a.nombre, descripcion: a.descripcion, precio: a.precio, mant: a.mant });
+const aLinea = (a: Automatizacion): Linea => ({ n: a.n, nombre: a.nombre, descripcion: a.descripcion, categoria: a.categoria, precio: a.precio, mant: a.mant });
 
 /** Catálogo de n8nlabs + creador de presupuestos en PDF (con IA local para los textos). */
 export default function PreciosPage() {
@@ -46,14 +46,14 @@ function Presupuestos() {
   const [titulo, setTitulo] = useState("");
   const [tipo, setTipo] = useState<"completo" | "resumido">("completo");
   const [diasPrueba, setDiasPrueba] = useState("10");
-  const [entrega, setEntrega] = useState("7–14 días");
+  const [entrega, setEntrega] = useState("");
   const [garantia, setGarantia] = useState("12");
   const [mesesGratis, setMesesGratis] = useState("1");
   const [pagoInicial, setPagoInicial] = useState("50");
   const [validez, setValidez] = useState("15");
   const [contexto, setContexto] = useState("");
   const [usarIA, setUsarIA] = useState(true);
-  const [gantt, setGantt] = useState(false);
+  const [gantt, setGantt] = useState(true);
   const [creando, setCreando] = useState(false);
   const [modal, setModal] = useState(!!q.get("contacto"));
   const [orden, setOrden] = useState("n");
@@ -104,7 +104,7 @@ function Presupuestos() {
     if (lineas.length === 0) return toast.error("Elige al menos una automatización");
     setCreando(true);
     try {
-      const r = await apiComercial<{ ok: boolean; nombre: string; total: number; ia: boolean; pdf: string }>("presupuesto", {
+      const ini = await apiComercial<{ id: string }>("presupuesto/iniciar", {
         metodo: "POST",
         cuerpo: {
           cliente, contacto, email, sector, titulo, tipo, pack, lineas,
@@ -113,6 +113,15 @@ function Presupuestos() {
           contexto, usarIA, gantt, contactoId,
         },
       });
+      type Estado = { estado: "trabajando" | "listo" | "error"; error?: string; nombre: string; total: number; ia: boolean; pdf: string };
+      let r: Estado | null = null;
+      for (let i = 0; i < 120 && !r; i++) {
+        await new Promise((x) => setTimeout(x, 3000));
+        const e = await apiComercial<Estado>(`presupuesto/estado/${ini.id}`);
+        if (e.estado === "error") throw new Error(e.error || "No se pudo crear el presupuesto");
+        if (e.estado === "listo") r = e;
+      }
+      if (!r) throw new Error("Tarda demasiado. Inténtalo otra vez, o sin IA.");
       const bin = atob(r.pdf);
       const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -265,7 +274,7 @@ function Presupuestos() {
                 {barra("Mant. gratis", mesesGratis, setMesesGratis, 0, 6, 1, " meses")}
                 {barra("Pago inicial", pagoInicial, setPagoInicial, 0, 100, 5, " %")}
                 {barra("Validez", validez, setValidez, 5, 60, 5, " días")}
-                {campo("Entrega", entrega, setEntrega)}
+                {campo("Entrega", entrega, setEntrega, { placeholder: "Automática: 7–18 días" })}
               </div>
             </div>
 
@@ -309,7 +318,7 @@ function Presupuestos() {
                 <label className="flex items-center justify-between gap-2"><span>Redactar con IA local</span><Switch checked={usarIA} onCheckedChange={setUsarIA} /></label>
                 <label className="flex items-center justify-between gap-2"><span>Añadir plazos (Gantt)</span><Switch checked={gantt} onCheckedChange={setGantt} /></label>
               </div>
-              <Button size="lg" className="w-full text-base" onClick={crear} disabled={creando}>{creando ? "Creando PDF… (hasta 30 s)" : "Crear presupuesto en PDF"}</Button>
+              <Button size="lg" className="w-full text-base" onClick={crear} disabled={creando}>{creando ? "Creando PDF… (hasta 2–3 min con IA)" : "Crear presupuesto en PDF"}</Button>
             </div>
           </div>
         </DialogContent>
