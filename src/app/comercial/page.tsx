@@ -12,6 +12,7 @@ import { AvisoCuando, useAhora } from "./reuniones/aviso-cuando";
 import { useSoftphone, type ResumenFinLlamada } from "../(app)/softphone";
 import { useComercial } from "./contexto";
 import { ObjetivosDelDia } from "./objetivos";
+import { HoySeller } from "./hoy-seller";
 import { puntosLlamada } from "./puntos-llamada";
 import { FiltrosSectorCiudad } from "./filtros-contacto";
 import { AvisoSinTelefonia, FichaDialog, InsigniaEstado, ResultadoDialog, SelectorAgente, useLlamarContacto } from "./componentes";
@@ -19,7 +20,7 @@ import { AvisoSinTelefonia, FichaDialog, InsigniaEstado, ResultadoDialog, Select
 interface Resumen { hoy: { llamadas: number; contestadas: number; segundos: number; interesados: number; reuniones: number; ventas: number }; reuniones_proximas: number }
 interface Cola { contactos: Contacto[]; por_estado: Record<string, number> }
 
-export default function HoyPage() {
+function HoySetter() {
   const { admin, email, nombre } = useComercial();
   const softphone = useSoftphone();
   const [agente, setAgente] = useState(admin ? "" : email);
@@ -334,4 +335,10 @@ function Preparacion({ p }: { p: ReturnType<typeof puntosLlamada> }) {
       </div>
     </div>
   );
+}
+
+/** Cada rol ve su propio «Hoy»: el setter, la cola de llamadas; el seller, sus reuniones, propuestas y seguimientos. */
+export default function HoyPage() {
+  const { admin, rol } = useComercial();
+  return rol === "seller" && !admin ? <HoySeller /> : <HoySetter />;
 }

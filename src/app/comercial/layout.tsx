@@ -18,9 +18,9 @@ export default async function ComercialLayout({ children }: { children: React.Re
 
   return (
     <SoftphoneProvider>
-      <ComercialProvider valor={{ admin, email: session.user.email.toLowerCase(), nombre: session.user.name || session.user.email }}>
+      <ComercialProvider valor={{ admin, email: session.user.email.toLowerCase(), nombre: session.user.name || session.user.email, rol: admin ? "setter" : session.user.comercialRol }}>
         <SidebarProvider>
-          <ComercialSidebar session={session} admin={admin} />
+          <ComercialSidebar session={session} admin={admin} rol={admin ? "setter" : session.user.comercialRol} />
           <SidebarInset>
             <ComercialHeader admin={admin} />
             <main className="flex-1 p-6">{children}</main>

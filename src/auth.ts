@@ -46,10 +46,10 @@ async function buscarEmpleadoAsistencia(email: string): Promise<{ id: number; ac
 }
 
 /** ¿Es un agente comercial activo? (panel Comercial). `undefined` = no se pudo consultar. */
-async function buscarAgenteComercial(email: string): Promise<boolean | undefined> {
+async function buscarAgenteComercial(email: string): Promise<{ es: boolean; rol: "setter" | "seller" } | undefined> {
   try {
-    const data = await kelatosApiGet<{ ok: boolean; agente: { email: string } | null }>("/v1/comercial/agente", { email });
-    return !!data.agente;
+    const data = await kelatosApiGet<{ ok: boolean; agente: { email: string; rol?: string } | null }>("/v1/comercial/agente", { email });
+    return { es: !!data.agente, rol: data.agente?.rol === "seller" ? "seller" : "setter" };
   } catch {
     return undefined;
   }
@@ -141,7 +141,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!vigente) {
           const info = await buscarEmpleadoAsistencia(token.email);
           const comercial = await buscarAgenteComercial(token.email);
-          if (comercial !== undefined) token.comercial = comercial;
+          if (comercial !== undefined) { token.comercial = comercial.es; token.comercialRol = comercial.rol; }
           if (info !== undefined) {
             token.asistenciaEmpleadoId = info ? info.id : null;
             token.accesoCompleto = info ? info.accesoCompleto : false;
@@ -183,6 +183,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       session.user.viaCredentials = !!token.viaCredentials;
       session.user.accesoCompleto = !!token.accesoCompleto;
       session.user.comercial = token.comercial === true;
+      session.user.comercialRol = token.comercialRol === "seller" ? "seller" : "setter";
       return session;
     },
   },

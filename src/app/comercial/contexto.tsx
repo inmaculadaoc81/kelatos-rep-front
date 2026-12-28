@@ -7,9 +7,11 @@ export interface ContextoComercial {
   admin: boolean;
   email: string;
   nombre: string;
+  /** setter = llama en frío; seller = cierra lo que le pasa el setter. El administrador ve todo. */
+  rol: "setter" | "seller";
 }
 
-const Ctx = createContext<ContextoComercial>({ admin: false, email: "", nombre: "" });
+const Ctx = createContext<ContextoComercial>({ admin: false, email: "", nombre: "", rol: "setter" });
 
 export function ComercialProvider({ valor, children }: { valor: ContextoComercial; children: React.ReactNode }) {
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>;
