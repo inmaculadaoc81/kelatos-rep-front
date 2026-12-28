@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 
 interface Linea { n: number; nombre: string; descripcion: string; precio: number; mant: number | null }
 
-const eur = (n: number) => `${n.toLocaleString("es-ES", { maximumFractionDigits: 2 })} €`;
+const eur = (n: number) => `${n.toLocaleString("es-ES", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2, useGrouping: true })} €`;
 const sinTildes = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const aLinea = (a: Automatizacion): Linea => ({ n: a.n, nombre: a.nombre, descripcion: a.descripcion, precio: a.precio, mant: a.mant });
 
@@ -246,7 +246,7 @@ function Presupuestos() {
           <DialogDescription>Rellena los datos del cliente y las condiciones. Se crea un PDF con el diseño de n8nlabs.</DialogDescription>
           <div className="grid gap-5 md:grid-cols-2">
             <div className="space-y-3">
-              <h3 className="text-sm font-semibold">Cliente</h3>
+              <h3 className="flex items-center gap-2 text-sm font-semibold"><span className="flex size-5 items-center justify-center rounded-full bg-primary text-[11px] text-primary-foreground">1</span>Cliente</h3>
               <div className="grid grid-cols-2 gap-2">
                 <div className="col-span-2">{campo("Empresa del cliente *", cliente, setCliente)}</div>
                 {campo("Persona de contacto", contacto, setContacto)}
@@ -258,7 +258,7 @@ function Presupuestos() {
                 <Label className="text-xs">Qué necesita el cliente (la IA lo usa para redactar)</Label>
                 <Textarea rows={4} value={contexto} onChange={(e) => setContexto(e.target.value)} placeholder="Ej. Pierde citas por no contestar al WhatsApp fuera de horario…" />
               </div>
-              <h3 className="pt-1 text-sm font-semibold">Condiciones</h3>
+              <h3 className="flex items-center gap-2 pt-1 text-sm font-semibold"><span className="flex size-5 items-center justify-center rounded-full bg-primary text-[11px] text-primary-foreground">3</span>Condiciones</h3>
               <div className="grid grid-cols-2 gap-x-4 gap-y-3">
                 {barra("Días de prueba", diasPrueba, setDiasPrueba, 0, 30, 1, " d")}
                 {barra("Garantía", garantia, setGarantia, 0, 36, 1, " meses")}
@@ -270,7 +270,7 @@ function Presupuestos() {
             </div>
 
             <div className="space-y-3">
-              <h3 className="text-sm font-semibold">Qué incluye ({lineas.length}){pack ? ` · ${pack}` : ""}</h3>
+              <h3 className="flex items-center gap-2 text-sm font-semibold"><span className="flex size-5 items-center justify-center rounded-full bg-primary text-[11px] text-primary-foreground">2</span>Qué incluye ({lineas.length}){pack ? <Badge variant="secondary" className="font-normal">{pack}</Badge> : null}</h3>
               {lineas.length === 0 ? (
                 <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">Todavía no hay nada. Cierra esta ventana y pulsa «Añadir al presupuesto» en las automatizaciones, o usa un pack.</p>
               ) : (
@@ -286,13 +286,14 @@ function Presupuestos() {
                   ))}
                 </ul>
               )}
-              <div className="grid grid-cols-2 items-end gap-2 rounded-lg bg-muted/60 p-3">
+              <div className="space-y-3 rounded-xl border bg-gradient-to-br from-primary/5 to-primary/10 p-4">
                 {barra("Descuento", descuento, setDescuento, 0, 50, 0.5, " %")}
-                <div className="space-y-0.5 text-right">
-                  <div className="text-xs text-muted-foreground">Mantenimiento {eur(mant)}/mes</div>
-                  <div className="text-xl font-semibold">Total {eur(total)}</div>
-                  <div className="text-xs text-muted-foreground">sin IVA</div>
-                </div>
+                <dl className="space-y-1 border-t pt-2 text-sm">
+                  <div className="flex justify-between"><dt className="text-muted-foreground">Suma de automatizaciones</dt><dd>{eur(bruto)}</dd></div>
+                  {pct > 0 && <div className="flex justify-between text-primary"><dt>Descuento {pct}%</dt><dd>−{eur(bruto - total)}</dd></div>}
+                  <div className="flex items-baseline justify-between pt-1"><dt className="font-semibold">Total implantación</dt><dd className="text-2xl font-bold tabular-nums">{eur(total)}</dd></div>
+                  <div className="flex justify-between text-xs text-muted-foreground"><dt>Sin IVA · pago único</dt><dd>Mantenimiento opcional {eur(mant)}/mes</dd></div>
+                </dl>
               </div>
               <div className="space-y-2 text-sm">
                 <div className="flex items-center justify-between gap-2">
@@ -308,7 +309,7 @@ function Presupuestos() {
                 <label className="flex items-center justify-between gap-2"><span>Redactar con IA local</span><Switch checked={usarIA} onCheckedChange={setUsarIA} /></label>
                 <label className="flex items-center justify-between gap-2"><span>Añadir plazos (Gantt)</span><Switch checked={gantt} onCheckedChange={setGantt} /></label>
               </div>
-              <Button className="w-full" onClick={crear} disabled={creando}>{creando ? "Creando PDF… (hasta 30 s)" : "Crear presupuesto en PDF"}</Button>
+              <Button size="lg" className="w-full text-base" onClick={crear} disabled={creando}>{creando ? "Creando PDF… (hasta 30 s)" : "Crear presupuesto en PDF"}</Button>
             </div>
           </div>
         </DialogContent>
