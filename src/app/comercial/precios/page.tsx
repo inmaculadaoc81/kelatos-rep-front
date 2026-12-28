@@ -135,6 +135,13 @@ function Presupuestos() {
     </div>
   );
 
+  const barra = (etiqueta: string, valor: string, set: (v: string) => void, min: number, max: number, paso: number, sufijo: string) => (
+    <div className="space-y-1">
+      <div className="flex items-baseline justify-between"><Label className="text-xs">{etiqueta}</Label><span className="text-xs font-semibold tabular-nums">{valor || min}{sufijo}</span></div>
+      <input type="range" min={min} max={max} step={paso} value={Number(valor) || 0} onChange={(e) => set(e.target.value)} aria-label={etiqueta} className="h-2 w-full cursor-pointer accent-primary" />
+    </div>
+  );
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -252,13 +259,13 @@ function Presupuestos() {
                 <Textarea rows={4} value={contexto} onChange={(e) => setContexto(e.target.value)} placeholder="Ej. Pierde citas por no contestar al WhatsApp fuera de horario…" />
               </div>
               <h3 className="pt-1 text-sm font-semibold">Condiciones</h3>
-              <div className="grid grid-cols-3 gap-2">
-                {campo("Días de prueba", diasPrueba, setDiasPrueba)}
+              <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                {barra("Días de prueba", diasPrueba, setDiasPrueba, 0, 30, 1, " d")}
+                {barra("Garantía", garantia, setGarantia, 0, 36, 1, " meses")}
+                {barra("Mant. gratis", mesesGratis, setMesesGratis, 0, 6, 1, " meses")}
+                {barra("Pago inicial", pagoInicial, setPagoInicial, 0, 100, 5, " %")}
+                {barra("Validez", validez, setValidez, 5, 60, 5, " días")}
                 {campo("Entrega", entrega, setEntrega)}
-                {campo("Garantía (meses)", garantia, setGarantia)}
-                {campo("Mant. gratis (meses)", mesesGratis, setMesesGratis)}
-                {campo("Pago inicial %", pagoInicial, setPagoInicial)}
-                {campo("Validez (días)", validez, setValidez)}
               </div>
             </div>
 
@@ -280,7 +287,7 @@ function Presupuestos() {
                 </ul>
               )}
               <div className="grid grid-cols-2 items-end gap-2 rounded-lg bg-muted/60 p-3">
-                {campo("Descuento %", descuento, setDescuento)}
+                {barra("Descuento", descuento, setDescuento, 0, 50, 0.5, " %")}
                 <div className="space-y-0.5 text-right">
                   <div className="text-xs text-muted-foreground">Mantenimiento {eur(mant)}/mes</div>
                   <div className="text-xl font-semibold">Total {eur(total)}</div>
