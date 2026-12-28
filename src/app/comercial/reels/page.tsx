@@ -47,6 +47,8 @@ export default function ReelsViralesPage() {
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
   const [ocupado, setOcupado] = useState<number | null>(null);
+  const [sel, setSel] = useState<Set<number>>(new Set());
+  const [masa, setMasa] = useState(false);
   const [fichaId, setFichaId] = useState<number | null>(null);
   const [previa, setPrevia] = useState<{ code: string; autor?: string } | null>(null);
   const { admin } = useComercial();
@@ -100,6 +102,31 @@ export default function ReelsViralesPage() {
     finally { setOcupado(null); }
   }
 
+  /** Acción en masa sobre los marcados: hasta 3 a la vez, con progreso, y un resumen al final. */
+  async function enMasa(ids: number[], ruta: (id: number) => string, cuerpo: Record<string, unknown> | undefined, verbo: string) {
+    if (!ids.length || masa) return;
+    setMasa(true);
+    const t = toast.loading(`${verbo}… 0 de ${ids.length}`);
+    const cola = [...ids];
+    let ok = 0, ya = 0, fallos = 0, primerError = "";
+    const trabajador = async () => {
+      while (cola.length) {
+        const id = cola.shift()!;
+        try {
+          const d = await apiComercial<{ ya_existia?: boolean }>(ruta(id), { metodo: "POST", ...(cuerpo ? { cuerpo } : {}) });
+          if (d.ya_existia) ya++; else ok++;
+        } catch (e) { fallos++; if (!primerError) primerError = e instanceof Error ? e.message : "Error"; }
+        toast.loading(`${verbo}… ${ok + ya + fallos} de ${ids.length}`, { id: t });
+      }
+    };
+    await Promise.all([trabajador(), trabajador(), trabajador()]);
+    const partes = [`${ok} hechos`, ya ? `${ya} ya existían` : "", fallos ? `${fallos} con error${primerError ? ` (${primerError})` : ""}` : ""].filter(Boolean).join(" · ");
+    if (fallos) toast.error(partes, { id: t, duration: 9000 }); else toast.success(partes, { id: t });
+    setSel(new Set());
+    await cargar();
+    setMasa(false);
+  }
+
   async function anadirDato(id: number, tipo: TipoDato, valor: string, etiqueta: string): Promise<boolean> {
     try {
       await apiComercial(`ig/contactos/${id}/dato`, { metodo: "POST", cuerpo: { tipo, valor, etiqueta } });
@@ -150,6 +177,12 @@ export default function ReelsViralesPage() {
   const nPaginas = Math.max(1, Math.ceil(ordenada.length / porPagina));
   const paginaOk = Math.min(pagina, nPaginas - 1);
   const lista = ordenada.slice(paginaOk * porPagina, (paginaOk + 1) * porPagina);
+  const marcables = ordenada.filter((c) => !c.lead_creado);
+  const idsMarcados = marcables.filter((c) => sel.has(c.id)).map((c) => c.id);
+  const marcablesPagina = lista.filter((c) => !c.lead_creado);
+  const todaLaPaginaMarcada = marcablesPagina.length > 0 && marcablesPagina.every((c) => sel.has(c.id));
+  const alternarPagina = () => setSel((a) => { const n = new Set(a); for (const c of marcablesPagina) { if (todaLaPaginaMarcada) n.delete(c.id); else n.add(c.id); } return n; });
+  const alternarUno = (id: number) => setSel((a) => { const n = new Set(a); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const nBuscando = filtrada.filter((c) => c.info_estado === "en_curso" || c.info_estado === "pendiente").length;
   const nListos = filtrada.filter(conInfo).length;
   const busq = todos.filter((c) => c.info_estado && c.info_estado !== "cancelado");
@@ -279,11 +312,24 @@ export default function ReelsViralesPage() {
             </div>
           )}
           {!detalle && <Skeleton className="h-40 w-full" />}
+          {detalle && marcables.length > 0 && (
+            <div className={cn("flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-xs", idsMarcados.length ? "border-primary/40 bg-primary/5" : "bg-card")}>
+              <span className="font-medium">{idsMarcados.length ? `${idsMarcados.length} marcado(s)` : "Marca varios para actuar en masa"}</span>
+              <Button size="sm" variant="outline" className="h-7 text-xs" disabled={masa} onClick={() => setSel(new Set(marcables.map((c) => c.id)))}>Marcar los {marcables.length} de esta pestaña</Button>
+              {idsMarcados.length > 0 && (
+                <>
+                  <Button size="sm" className="h-7 text-xs" disabled={masa} onClick={() => void enMasa(idsMarcados, (id) => `ig/contactos/${id}/lead`, undefined, "Creando leads")}>Crear {idsMarcados.length} lead(s)</Button>
+                  {filtro !== "descartados" && <Button size="sm" variant="outline" className="h-7 text-xs" disabled={masa} onClick={() => void enMasa(idsMarcados, (id) => `ig/contactos/${id}/descartar`, { descartar: true }, "Descartando")}>Descartar {idsMarcados.length}</Button>}
+                  <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={masa} onClick={() => setSel(new Set())}>Quitar marcas</Button>
+                </>
+              )}
+            </div>
+          )}
           {detalle && (
             <div className="overflow-x-auto rounded-xl border bg-card shadow-sm">
               <table className="w-full text-sm">
                 <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
-                  <tr><th className="px-3 py-2">Nota</th><th className="px-3 py-2">Usuario</th><th className="px-3 py-2">Comentario</th><th className="px-3 py-2">Tipo · país</th><th className="px-3 py-2">Motivo</th><th className="px-3 py-2">Información</th><th className="px-3 py-2" /></tr>
+                  <tr><th className="w-8 px-3 py-2"><input type="checkbox" aria-label="Marcar toda la página" className="size-4 cursor-pointer accent-primary" checked={todaLaPaginaMarcada} disabled={masa || marcablesPagina.length === 0} onChange={alternarPagina} /></th><th className="px-3 py-2">Nota</th><th className="px-3 py-2">Usuario</th><th className="px-3 py-2">Comentario</th><th className="px-3 py-2">Tipo · país</th><th className="px-3 py-2">Motivo</th><th className="px-3 py-2">Información</th><th className="px-3 py-2" /></tr>
                 </thead>
                 <tbody>
                   {lista.map((c) => {
@@ -291,6 +337,7 @@ export default function ReelsViralesPage() {
                     const tieneInfo = !!(i.web || i.bio || (i.emails && i.emails.length) || i.email || i.telefono || i.whatsapp || i.empresa || i.cif || i.razon_social);
                     return (
                       <tr key={c.id} className="cursor-pointer border-b align-top last:border-0 hover:bg-muted/30" onClick={(e) => { if (!(e.target as HTMLElement).closest("a,button")) setFichaId(c.id); }}>
+                        <td className="px-3 py-2">{!c.lead_creado && <input type="checkbox" aria-label={`Marcar @${c.usuario}`} className="size-4 cursor-pointer accent-primary" checked={sel.has(c.id)} disabled={masa} onChange={() => alternarUno(c.id)} />}</td>
                         <td className="px-3 py-2"><span className={cn("inline-flex rounded-md px-2 py-0.5 text-xs font-medium tabular-nums", colorNota(c.nota))}>{c.nota}</span></td>
                         <td className="max-w-52 px-3 py-2">
                           <a className="font-medium hover:underline" href={`https://www.instagram.com/${c.usuario}/`} target="_blank" rel="noreferrer">@{c.usuario}</a>
@@ -324,7 +371,7 @@ export default function ReelsViralesPage() {
                       </tr>
                     );
                   })}
-                  {!lista.length && <tr><td colSpan={7} className="px-3 py-8 text-center text-muted-foreground">{detalle.trabajo.estado === "hecho" ? "No hay contactos en esta pestaña." : "Todavía leyendo comentarios…"}</td></tr>}
+                  {!lista.length && <tr><td colSpan={8} className="px-3 py-8 text-center text-muted-foreground">{detalle.trabajo.estado === "hecho" ? "No hay contactos en esta pestaña." : "Todavía leyendo comentarios…"}</td></tr>}
                 </tbody>
               </table>
               <div className="flex flex-wrap items-center gap-2 border-t px-3 py-2 text-xs text-muted-foreground">
