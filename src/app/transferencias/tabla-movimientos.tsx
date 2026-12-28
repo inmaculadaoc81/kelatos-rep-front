@@ -44,6 +44,13 @@ export interface Movimiento {
   chat_id: string | null;
   /** Devoluciones registradas desde esta transferencia. */
   devoluciones?: { id: number; estado: string; importe: string | number | null }[] | null;
+  /** Facturas/tickets de la reparación (resguardo) a la que pertenece el comprobante. */
+  facturas?: { tipo: string; numero: string; fecha: string | null }[] | null;
+}
+
+function fechaCorta(f: string | null) {
+  const m = (f || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : f || "";
 }
 
 /** «Devuelta» (pendiente de pagar) o «Devuelta y pagada», según las devoluciones enlazadas; más el botón para registrar una. */
@@ -133,6 +140,13 @@ function BotonEliminar({ m, onEliminar }: { m: Movimiento; onEliminar: (m: Movim
   );
 }
 
+function facturasDelPar(par: Movimiento[]) {
+  const vistos = new Set<string>();
+  const out: { tipo: string; numero: string; fecha: string | null }[] = [];
+  for (const m of par) for (const f of m.facturas || []) if (!vistos.has(f.numero)) { vistos.add(f.numero); out.push(f); }
+  return out;
+}
+
 function numeroConciliacion(par: Movimiento[]): number {
   const empresa = par.find((m) => m.origen === "Empresa");
   return empresa ? empresa.id : Math.min(...par.map((m) => m.id));
@@ -143,6 +157,7 @@ function FragmentoGrupo({
   icono: Icono,
   claseEtiqueta,
   numero,
+  facturas,
   children,
 }: {
   etiqueta: string;
@@ -150,6 +165,8 @@ function FragmentoGrupo({
   claseEtiqueta: string;
   /** Nº de conciliación del par: es el que se escribe al facturar una venta o un alquiler pagado por transferencia. */
   numero?: number;
+  /** Facturas/tickets del resguardo asociado al par (si el comprobante se subió desde la reparación). */
+  facturas?: { tipo: string; numero: string; fecha: string | null }[];
   children: React.ReactNode;
 }) {
   return (
@@ -162,6 +179,16 @@ function FragmentoGrupo({
           {numero !== undefined && (
             <span className="ml-2 inline-flex items-center gap-1 rounded-md border bg-background px-2 py-0.5 text-xs" title="Escribe este número al facturar una venta o un alquiler pagado por transferencia">
               Nº de conciliación: <strong className="font-mono text-sm">{numero}</strong>
+            </span>
+          )}
+          {facturas && facturas.length > 0 && (
+            <span className="ml-2 inline-flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-sky-500/30 bg-sky-500/5 px-2 py-0.5 text-xs" title="Documento de la reparación al que corresponde este pago">
+              {facturas.map((f, i) => (
+                <span key={i}>
+                  {f.tipo}: <strong className="font-mono text-sm">{f.numero}</strong>
+                  {f.fecha ? <span className="text-muted-foreground"> · {fechaCorta(f.fecha)}</span> : null}
+                </span>
+              ))}
             </span>
           )}
         </TableCell>
@@ -580,7 +607,7 @@ export function TablaMovimientos({ estado, titulo, subtitulo }: { estado: "Pendi
             </TableHeader>
             <TableBody>
               {gruposConciliados.pares.map((grupo, i) => (
-                <FragmentoGrupo key={`par-${i}`} etiqueta="Par conciliado" icono={Link2} claseEtiqueta="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" numero={numeroConciliacion(grupo)}>
+                <FragmentoGrupo key={`par-${i}`} etiqueta="Par conciliado" icono={Link2} claseEtiqueta="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" numero={numeroConciliacion(grupo)} facturas={facturasDelPar(grupo)}>
                   {grupo.map((m) => <FilaConciliada key={m.id} m={m} enPar onRevertir={setARevertir} onDevolver={setDevolviendo} onEliminar={esSuperadmin ? setAEliminar : undefined} />)}
                 </FragmentoGrupo>
               ))}
