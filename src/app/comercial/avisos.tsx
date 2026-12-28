@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Calendar, Call, Notification } from "@/lib/icons";
+import { Calendar, Call, Notification, TickCircle, Clock, DocumentText } from "@/lib/icons";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { apiComercial, fechaHoraCorta, type Avisos } from "@/lib/comercial";
@@ -39,6 +40,21 @@ function aLista(d: Avisos): Aviso[] {
   return [...reuniones, ...llamadas, ...resultados, ...propuestas];
 }
 
+type Tipo = Aviso["tipo"];
+const GRUPOS: { id: string; nombre: string; tipos: Tipo[] | null }[] = [
+  { id: "todos", nombre: "Todos", tipos: null },
+  { id: "llamadas", nombre: "Llamadas", tipos: ["llamada"] },
+  { id: "reuniones", nombre: "Reuniones", tipos: ["reunion"] },
+  { id: "resultado", nombre: "Sin resultado", tipos: ["resultado"] },
+  { id: "propuestas", nombre: "Propuestas", tipos: ["propuesta"] },
+];
+const ESTILO: Record<Tipo, { icono: typeof Call; color: string; accion: string }> = {
+  llamada: { icono: Call, color: "bg-sky-500/10 text-sky-600", accion: "Ver ficha" },
+  reunion: { icono: Calendar, color: "bg-green-500/10 text-green-600", accion: "Ver ficha" },
+  resultado: { icono: Clock, color: "bg-amber-500/10 text-amber-600", accion: "Anotar cómo fue" },
+  propuesta: { icono: DocumentText, color: "bg-violet-500/10 text-violet-600", accion: "Escribir seguimiento" },
+};
+
 const LEIDOS = "comercial-avisos-vistos";
 const leerVistos = (): string[] => { try { return JSON.parse(sessionStorage.getItem(LEIDOS) || "[]"); } catch { return []; } };
 const guardarVistos = (v: string[]) => { try { sessionStorage.setItem(LEIDOS, JSON.stringify(v.slice(-200))); } catch { /* sin almacenamiento */ } };
@@ -49,6 +65,7 @@ export function CampanaAvisos() {
   const [abierta, setAbierta] = useState(false);
   const [ficha, setFicha] = useState<string | null>(null);
   const [permiso, setPermiso] = useState<string>("");
+  const [grupo, setGrupo] = useState("todos");
   const abrirRef = useRef(() => setAbierta(true));
 
   const mirar = useCallback(async () => {
@@ -68,6 +85,9 @@ export function CampanaAvisos() {
     } catch { /* se vuelve a intentar al minuto */ }
   }, []);
 
+  const tiposGrupo = GRUPOS.find((g) => g.id === grupo)?.tipos ?? null;
+  const visibles = tiposGrupo ? avisos.filter((a) => tiposGrupo.includes(a.tipo)) : avisos;
+
   useEffect(() => {
     const inicio = setTimeout(() => {
       setPermiso(typeof window.Notification === "undefined" ? "no" : window.Notification.permission);
@@ -84,28 +104,66 @@ export function CampanaAvisos() {
         {avisos.length > 0 && <span className="absolute -top-1.5 -right-1.5 flex min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-white">{avisos.length}</span>}
       </Button>
       <Dialog open={abierta} onOpenChange={setAbierta}>
-        <DialogContent className="max-h-[85vh] gap-3 overflow-y-auto sm:max-w-md">
-          <DialogTitle>Avisos</DialogTitle>
-          <DialogDescription>Llamadas que ya tocan, reuniones a menos de una hora, reuniones sin resultado y propuestas sin respuesta. Solo avisan con el panel abierto.</DialogDescription>
-          {avisos.length === 0 ? <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">No hay nada pendiente ahora mismo.</p> : (
-            <ul className="space-y-1.5">
-              {avisos.map((a) => (
-                <li key={a.clave} className="flex items-start gap-2 rounded-lg border px-3 py-2 text-sm">
-                  {a.tipo === "llamada" ? <Call className="mt-0.5 size-4 shrink-0 text-primary" /> : <Calendar className="mt-0.5 size-4 shrink-0 text-primary" />}
-                  <div className="min-w-0 flex-1">
-                    <div className="font-medium break-words">{a.titulo}</div>
-                    <div className="text-xs text-muted-foreground">{a.detalle}</div>
-                  </div>
-                  {a.enlace && /^https:\/\//i.test(a.enlace) && <a href={a.enlace} target="_blank" rel="noreferrer" className="text-xs font-medium text-primary hover:underline">Entrar</a>}
-                  {a.contactoId && <button type="button" className="text-xs font-medium text-primary hover:underline" onClick={() => { setAbierta(false); setFicha(a.contactoId); }}>Ver ficha</button>}
-                </li>
-              ))}
-            </ul>
+        <DialogContent className="flex h-[80vh] max-h-[640px] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
+          <div className="border-b px-6 py-4">
+            <DialogTitle className="flex items-center gap-2 text-lg"><Notification className="size-5 text-primary" /> Avisos</DialogTitle>
+            <DialogDescription>Lo que necesita tu atención ahora. Solo avisan con el panel abierto.</DialogDescription>
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+            <nav className="flex shrink-0 gap-1 overflow-x-auto border-b p-3 md:w-56 md:flex-col md:overflow-visible md:border-r md:border-b-0" aria-label="Tipos de aviso">
+              {GRUPOS.map((g) => {
+                const n = g.tipos ? avisos.filter((a) => g.tipos!.includes(a.tipo)).length : avisos.length;
+                const activo = grupo === g.id;
+                return (
+                  <button key={g.id} type="button" onClick={() => setGrupo(g.id)}
+                    className={cn("flex items-center gap-2 rounded-lg px-3 py-2 text-left text-sm whitespace-nowrap transition-colors", activo ? "bg-primary text-primary-foreground" : "hover:bg-muted")}>
+                    <span className="flex-1">{g.nombre}</span>
+                    <span className={cn("min-w-5 rounded-full px-1.5 text-center text-xs font-semibold", activo ? "bg-primary-foreground/20" : n ? "bg-destructive text-white" : "bg-muted text-muted-foreground")}>{n}</span>
+                  </button>
+                );
+              })}
+            </nav>
+            <div className="min-h-0 flex-1 overflow-y-auto p-4">
+              {visibles.length === 0 ? (
+                <div className="flex h-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+                  <TickCircle className="size-8 text-green-600" />
+                  <p>{avisos.length === 0 ? "No hay nada pendiente ahora mismo." : "Nada pendiente en este apartado."}</p>
+                </div>
+              ) : (
+                <ul className="space-y-2.5">
+                  {visibles.map((a) => {
+                    const E = ESTILO[a.tipo];
+                    return (
+                      <li key={a.clave} className={cn("flex items-start gap-3 rounded-xl border bg-card p-3.5 shadow-sm", a.urgente && "border-primary/50")}>
+                        <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", E.color)}><E.icono className="size-[18px]" /></span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-medium break-words">{a.titulo}</span>
+                            {a.urgente && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">Ahora</span>}
+                          </div>
+                          <p className="mt-0.5 text-sm text-muted-foreground">{a.detalle}</p>
+                        </div>
+                        <div className="flex shrink-0 flex-col gap-1.5">
+                          {a.enlace && /^https:\/\//i.test(a.enlace) && <a href={a.enlace} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center justify-center rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90">Entrar</a>}
+                          {a.contactoId && <Button size="sm" variant={a.enlace ? "outline" : "default"} onClick={() => { setAbierta(false); setFicha(a.contactoId); }}>{E.accion}</Button>}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </div>
+          {(permiso === "default" || permiso === "denied") && (
+            <div className="flex items-center justify-between gap-3 border-t bg-muted/30 px-6 py-3">
+              {permiso === "default" ? (
+                <>
+                  <span className="text-sm text-muted-foreground">¿Quieres que te avise también cuando estés en otra pestaña?</span>
+                  <Button variant="outline" size="sm" onClick={() => void window.Notification.requestPermission().then(setPermiso)}>Activar avisos del navegador</Button>
+                </>
+              ) : <span className="text-xs text-muted-foreground">El navegador tiene bloqueadas las notificaciones de esta página.</span>}
+            </div>
           )}
-          {permiso === "default" && (
-            <Button variant="outline" onClick={() => void window.Notification.requestPermission().then(setPermiso)}>Avisarme también fuera de esta pestaña</Button>
-          )}
-          {permiso === "denied" && <p className="text-xs text-muted-foreground">El navegador tiene bloqueadas las notificaciones de esta página.</p>}
         </DialogContent>
       </Dialog>
       {ficha && <FichaDialog id={ficha} onCerrar={() => setFicha(null)} onCambio={() => void mirar()} />}
