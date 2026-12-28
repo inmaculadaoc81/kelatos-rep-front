@@ -365,10 +365,10 @@ export default function EfectivoPage() {
                       {cuadra ? "Cuadra" : `${dif < 0 ? "Faltan" : "Sobran"} ${euros(Math.abs(dif))}`}
                       {c.anulada && <span className="ml-1 text-xs font-normal text-muted-foreground">(anulado)</span>}
                     </TableCell>
-                    <TableCell className="max-w-64 text-sm">{c.motivoConteo || "-"}</TableCell>
-                    <TableCell className="max-w-64 text-xs text-muted-foreground">{c.desgloseConteo || "-"}</TableCell>
+                    <TableCell className="min-w-40 max-w-64 whitespace-normal break-words text-sm">{c.motivoConteo || "-"}</TableCell>
+                    <TableCell className="min-w-56 max-w-72 whitespace-normal break-words text-xs text-muted-foreground">{c.desgloseConteo || "-"}</TableCell>
                     {puedeRetirar && (
-                      <TableCell>
+                      <TableCell className="whitespace-nowrap">
                         {!c.anulada && (
                           <Button size="sm" variant="ghost" className="h-7 gap-1 text-destructive" onClick={() => setAnulando(c)} title="Anular este conteo">
                             <CloseCircle className="size-3.5" /> Anular
