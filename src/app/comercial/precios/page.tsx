@@ -53,7 +53,7 @@ function Presupuestos() {
   const [validez, setValidez] = useState("15");
   const [contexto, setContexto] = useState("");
   const [usarIA, setUsarIA] = useState(true);
-  const [gantt, setGantt] = useState(true);
+  const [gantt, setGantt] = useState(false);
   const [creando, setCreando] = useState(false);
   const [modal, setModal] = useState(!!q.get("contacto"));
   const [orden, setOrden] = useState("n");
@@ -316,7 +316,7 @@ function Presupuestos() {
                   </Select>
                 </div>
                 <label className="flex items-center justify-between gap-2"><span>Redactar con IA local</span><Switch checked={usarIA} onCheckedChange={setUsarIA} /></label>
-                <label className="flex items-center justify-between gap-2"><span>Añadir plazos (Gantt)</span><Switch checked={gantt} onCheckedChange={setGantt} /></label>
+                <label className="flex items-center justify-between gap-2"><span>Añadir plazos (Gantt, opcional)</span><Switch checked={gantt} onCheckedChange={setGantt} /></label>
               </div>
               <Button size="lg" className="w-full text-base" onClick={crear} disabled={creando}>{creando ? "Creando PDF… (hasta 2–3 min con IA)" : "Crear presupuesto en PDF"}</Button>
             </div>
