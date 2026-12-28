@@ -35,7 +35,10 @@ function aLista(d: Avisos): Aviso[] {
   }));
   const propuestas: Aviso[] = (d.propuestas || []).map((p) => ({
     clave: `p-${p.contacto_id}-${p.dias}`, tipo: "propuesta", titulo: `${p.empresa}: propuesta sin respuesta`,
-    detalle: `Hace ${p.dias} días. Toca preguntarle si la vio.`, contactoId: p.contacto_id, enlace: null, urgente: false,
+    detalle: p.dias >= 7
+      ? `Hace ${p.dias} días y sigue sin contestar. Último intento: ofrécele una llamada corta de 10 minutos para resolver dudas. Abre la ficha y pulsa «Enviar correo» (ya sale redactado).`
+      : `Hace ${p.dias} días. Toca preguntarle si la vio: abre la ficha y pulsa «Enviar correo» (ya sale redactado).`,
+    contactoId: p.contacto_id, enlace: null, urgente: p.dias >= 7,
   }));
   return [...reuniones, ...llamadas, ...resultados, ...propuestas];
 }

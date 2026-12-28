@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { apiComercial } from "@/lib/comercial";
+import { useComercial } from "../contexto";
 import {
   AUTOMATIZACIONES, CATEGORIAS_CATALOGO, PACKS_SECTOR, porNumero,
   type Automatizacion, type PackNivel,
@@ -55,6 +56,14 @@ function Presupuestos() {
   const [usarIA, setUsarIA] = useState(true);
   const [gantt, setGantt] = useState(false);
   const [creando, setCreando] = useState(false);
+  const { nombre: agenteNombre } = useComercial();
+  // Presupuesto recién creado desde la ficha de un contacto: se puede enviar por correo con el PDF adjunto.
+  const [listo, setListo] = useState<{ pdf: string; nombre: string; total: number } | null>(null);
+  const [envPara, setEnvPara] = useState("");
+  const [envAsunto, setEnvAsunto] = useState("");
+  const [envTexto, setEnvTexto] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const [envError, setEnvError] = useState<string | null>(null);
   const [modal, setModal] = useState(!!q.get("contacto"));
   const [orden, setOrden] = useState("n");
 
@@ -130,10 +139,37 @@ function Presupuestos() {
       a.href = url; a.download = r.nombre; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
       toast.success(r.ia ? "Presupuesto creado (textos redactados con IA)" : "Presupuesto creado");
+      if (contactoId) {
+        const hola = contacto.trim() ? `Hola ${contacto.trim()}:` : "Hola:";
+        setEnvPara(email.trim()); setEnvAsunto(`Presupuesto de automatización — ${cliente.trim()}`); setEnvError(null);
+        setEnvTexto(`${hola}\n\nTal y como hablamos, le adjunto el presupuesto de automatización para ${cliente.trim()}. Incluye lo que automatizamos, los plazos y las condiciones, con ${diasPrueba} días de prueba para que lo vea funcionando antes de decidir.\n\nSi tiene cualquier duda, o quiere que lo repasemos juntos en una llamada o reunión de 30 minutos, respóndame a este correo.\n\nUn saludo,\n${agenteNombre}`);
+        setListo({ pdf: r.pdf, nombre: r.nombre, total: r.total });
+        setModal(false);
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "No se pudo crear el presupuesto");
     } finally {
       setCreando(false);
+    }
+  }
+
+  async function enviarAlCliente() {
+    if (!listo || !contactoId) return;
+    if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(envPara.trim())) return setEnvError("Escribe el correo del cliente (una sola dirección)");
+    if (!envAsunto.trim() || !envTexto.trim()) return setEnvError("Faltan el asunto o el mensaje");
+    setEnviando(true); setEnvError(null);
+    try {
+      const d = await apiComercial<{ aviso: string | null }>(`contactos/${contactoId}/correo`, {
+        metodo: "POST",
+        cuerpo: { para: envPara.trim(), asunto: envAsunto, texto: envTexto, adjunto: { nombre: listo.nombre, base64: listo.pdf } },
+      });
+      if (d.aviso) toast.warning(d.aviso, { duration: 10000 });
+      else toast.success("Presupuesto enviado. El contacto pasa a «propuesta» y a los 3 días sin respuesta te lo recordaremos en Avisos.", { duration: 8000 });
+      setListo(null);
+    } catch (e) {
+      setEnvError(e instanceof Error ? e.message : "No se pudo enviar");
+    } finally {
+      setEnviando(false);
     }
   }
 
@@ -319,6 +355,27 @@ function Presupuestos() {
                 <label className="flex items-center justify-between gap-2"><span>Añadir plazos (Gantt, opcional)</span><Switch checked={gantt} onCheckedChange={setGantt} /></label>
               </div>
               <Button size="lg" className="w-full text-base" onClick={crear} disabled={creando}>{creando ? "Creando PDF… (hasta 2–3 min con IA)" : "Crear presupuesto en PDF"}</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!listo} onOpenChange={(o) => { if (!o && !enviando) setListo(null); }}>
+        <DialogContent className="max-h-[92vh] gap-3 overflow-y-auto sm:max-w-2xl">
+          <DialogTitle>Presupuesto listo · enviar al cliente</DialogTitle>
+          <DialogDescription>
+            El PDF ya se ha descargado. Si lo envías desde aquí, sale adjunto con tu mensaje, queda anotado en la ficha y el contacto pasa a «propuesta».
+            {listo ? ` Total: ${eur(listo.total)} sin IVA.` : ""}
+          </DialogDescription>
+          <div className="space-y-3">
+            <div className="space-y-1"><Label className="text-xs">Para</Label><Input value={envPara} onChange={(e) => setEnvPara(e.target.value)} placeholder="correo@cliente.com" type="email" /></div>
+            <div className="space-y-1"><Label className="text-xs">Asunto</Label><Input value={envAsunto} onChange={(e) => setEnvAsunto(e.target.value)} /></div>
+            <div className="space-y-1"><Label className="text-xs">Mensaje</Label><Textarea value={envTexto} onChange={(e) => setEnvTexto(e.target.value)} rows={9} /></div>
+            <p className="text-xs text-muted-foreground">Adjunto: {listo?.nombre}</p>
+            {envError && <p className="text-sm text-destructive">{envError}</p>}
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setListo(null)} disabled={enviando}>Ahora no</Button>
+              <Button onClick={() => void enviarAlCliente()} disabled={enviando}>{enviando ? "Enviando…" : "Enviar al cliente"}</Button>
             </div>
           </div>
         </DialogContent>
