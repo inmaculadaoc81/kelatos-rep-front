@@ -33,16 +33,20 @@ export function ContarEfectivoDialog({
   onOpenChange,
   saldo,
   onRegistrado,
+  puedeAnadir = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   saldo: number;
   onRegistrado: () => void;
+  /** Solo un superadmin puede añadir efectivo a la caja (ingreso). */
+  puedeAnadir?: boolean;
 }) {
   const [cantidades, setCantidades] = useState<Record<string, string>>({});
   const [fechaHora, setFechaHora] = useState(ahoraLocal);
   const [motivo, setMotivo] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [anadir, setAnadir] = useState(false);
 
   const importeContado = Math.round(DENOMINACIONES.reduce((t, d) => t + (Number(cantidades[String(d)]) || 0) * d, 0) * 100) / 100;
   const hayConteo = DENOMINACIONES.some((d) => Number(cantidades[String(d)]) > 0);
@@ -51,6 +55,7 @@ export function ContarEfectivoDialog({
     setCantidades({});
     setFechaHora(ahoraLocal());
     setMotivo("");
+    setAnadir(false);
   }
 
   const diferencia = !hayConteo ? null : Math.round((importeContado - saldo) * 100) / 100;
@@ -71,6 +76,16 @@ export function ContarEfectivoDialog({
       });
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || "Error desconocido");
+      // Sobrante: si se pidió, se añade a la caja como ingreso para que el sistema cuadre con lo que hay.
+      if (anadir && diferencia !== null && diferencia > 0.005) {
+        const ing = await fetch("/api/efectivo/retiradas", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tipo: "ingreso", importe: diferencia, motivo: `Sobrante del conteo: ${motivo.trim()}`.slice(0, 500), fechaHora: new Date(fechaHora).toISOString() }),
+        }).then((r) => r.json()).catch(() => ({ ok: false }));
+        if (!ing.ok) toast.error(`El conteo quedó registrado, pero no se pudo añadir el sobrante a la caja${ing.error ? `: ${ing.error}` : ""}. Añádelo con «Añadir efectivo».`, { duration: 12000 });
+        else toast.success(`Se añadieron ${euros(diferencia)} a la caja`);
+      }
       toast[diferencia === 0 ? "success" : "warning"](diferencia === 0 ? "Conteo registrado: cuadra con el sistema" : "Conteo registrado con diferencia");
       reiniciar();
       onOpenChange(false);
@@ -102,9 +117,10 @@ export function ContarEfectivoDialog({
         </DialogHeader>
 
         <div className="space-y-3">
-          <p className="text-xs text-muted-foreground">
-            Según el sistema hay ahora: <span className="font-medium text-foreground">{euros(saldo)}</span>
-          </p>
+          <div className="flex items-baseline justify-between gap-3 rounded-md bg-muted/50 px-3 py-2">
+            <span className="text-sm text-muted-foreground">Según el sistema hay ahora</span>
+            <span className="text-2xl font-bold tabular-nums">{euros(saldo)}</span>
+          </div>
           <div className="grid grid-cols-1 gap-x-8 gap-y-2 rounded-md border p-3 sm:grid-cols-2">
             {DENOMINACIONES.map((d) => (
               <div key={d} className="flex items-center justify-between gap-2">
@@ -138,6 +154,25 @@ export function ContarEfectivoDialog({
                 : diferencia > 0
                   ? `Sobran ${euros(diferencia)} respecto al sistema.`
                   : `Faltan ${euros(Math.abs(diferencia))} respecto al sistema.`}
+            </div>
+          )}
+
+          {diferencia !== null && diferencia > 0.005 && (
+            <div className="space-y-2 rounded-md border border-emerald-500/40 bg-emerald-500/5 p-3">
+              <p className="text-sm font-medium">¿De dónde sale el sobrante de {euros(diferencia)}?</p>
+              <div className="flex flex-wrap gap-1.5">
+                {["El cliente no quiso el vuelto", "Propina", "Venta cobrada sin registrar", "Se dio de menos en un vuelto"].map((m) => (
+                  <button key={m} type="button" onClick={() => setMotivo(m)} className={`rounded-full border px-2.5 py-1 text-xs transition-colors hover:bg-muted ${motivo === m ? "border-emerald-600 bg-emerald-500/10 text-emerald-700" : ""}`}>{m}</button>
+                ))}
+              </div>
+              {puedeAnadir ? (
+                <label className="flex cursor-pointer items-start gap-2 text-sm">
+                  <input type="checkbox" className="mt-0.5 size-4" checked={anadir} onChange={(e) => setAnadir(e.target.checked)} />
+                  <span>Añadir estos {euros(diferencia)} a la caja (se registra como ingreso con ese motivo) para que el sistema cuadre.</span>
+                </label>
+              ) : (
+                <p className="text-xs text-muted-foreground">Para que el sistema cuadre, un administrador puede añadir el sobrante a la caja con «Añadir efectivo».</p>
+              )}
             </div>
           )}
         </div>

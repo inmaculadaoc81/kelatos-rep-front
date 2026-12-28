@@ -647,7 +647,7 @@ export default function EfectivoPage() {
         onCambiado={cargar}
       />
       {puedeRetirar && <RetirarEfectivoDialog open={retirarAbierto} onOpenChange={setRetirarAbierto} saldo={saldoActual} onRegistrada={cargar} />}
-      {puedeContar && <ContarEfectivoDialog open={contarAbierto} onOpenChange={setContarAbierto} saldo={saldoActual} onRegistrado={cargar} />}
+      {puedeContar && <ContarEfectivoDialog open={contarAbierto} onOpenChange={setContarAbierto} saldo={saldoActual} onRegistrado={cargar} puedeAnadir={puedeRetirar} />}
       {puedeRetirar && <RegistrarFaltanteDialog open={faltanteAbierto} onOpenChange={setFaltanteAbierto} saldo={saldoActual} onRegistrado={cargar} />}
       {puedeRetirar && <AnularRetiradaDialog retirada={anulando} onOpenChange={(o) => !o && setAnulando(null)} onAnulada={cargar} />}
     </div>
