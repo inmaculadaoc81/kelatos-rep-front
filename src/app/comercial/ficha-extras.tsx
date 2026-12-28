@@ -34,7 +34,7 @@ export function CamposVenta({ importe, setImporte, servicio, setServicio }: { im
 }
 
 /** Correo al cliente desde la ficha, a partir de una plantilla. El texto se puede cambiar antes de enviar. */
-export function CorreoDialog({ contacto, onCerrar, onEnviado }: { contacto: Contacto; onCerrar: () => void; onEnviado: () => void }) {
+export function CorreoDialog({ contacto, plantillaInicial, onCerrar, onEnviado }: { contacto: Contacto; plantillaInicial?: string; onCerrar: () => void; onEnviado: () => void }) {
   const { nombre } = useComercial();
   const [datos, setDatos] = useState<RespuestaPlantillas | null>(null);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
@@ -62,6 +62,15 @@ export function CorreoDialog({ contacto, onCerrar, onEnviado }: { contacto: Cont
     const rellenar = (t: string) => t.replace(/ ?\{(contacto|empresa|agente|enlace_reunion)\}/g, (todo, k) => (valores[k] ? (todo.startsWith(" ") ? " " : "") + valores[k] : ""));
     setPlantilla(id); setAsunto(rellenar(p.asunto)); setTexto(rellenar(p.texto)); setRevisando(false); setError(null);
   }
+
+  // Si se abre para hacer seguimiento de una propuesta, el texto ya sale redactado (se puede cambiar antes de enviar).
+  useEffect(() => {
+    if (datos && plantillaInicial && !plantilla && datos.plantillas.some((x) => x.id === plantillaInicial)) {
+      const t = setTimeout(() => usar(plantillaInicial), 0);
+      return () => clearTimeout(t);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [datos, plantillaInicial]);
 
   function revisar() {
     if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(para.trim())) return setError("Escribe el correo del cliente (una sola dirección)");

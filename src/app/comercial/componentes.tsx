@@ -116,6 +116,21 @@ export function ResultadoDialog({
   const [importe, setImporte] = useState("");
   const [servicio, setServicio] = useState("");
   const [guardando, setGuardando] = useState(false);
+  // Al elegir «Venta cerrada» se rellena con la propuesta del CRM de este cliente (si la hay). Es solo una sugerencia: se puede cambiar.
+  const [sugerida, setSugerida] = useState<string | null>(null);
+  useEffect(() => {
+    if (resultado !== "venta" || importe || servicio || sugerida) return;
+    let vivo = true;
+    apiComercial<{ propuesta: { id: string; estado: string; servicio: string; importe: number } | null }>(`contactos/${contacto.id}/propuesta`)
+      .then((d) => {
+        if (!vivo || !d.propuesta) return;
+        if (d.propuesta.importe > 0) setImporte(String(d.propuesta.importe).replace(".", ","));
+        setServicio(d.propuesta.servicio);
+        setSugerida(`Rellenado con la propuesta n.º ${d.propuesta.id} (${d.propuesta.estado}). Revisa el importe antes de guardar.`);
+      })
+      .catch(() => { /* sin propuesta: se escribe a mano */ });
+    return () => { vivo = false; };
+  }, [resultado, contacto.id, importe, servicio, sugerida]);
 
   async function guardar() {
     if (!resultado && !nota.trim()) return toast.error("Elige un resultado o escribe una nota");
@@ -170,7 +185,7 @@ export function ResultadoDialog({
                 </div>
               )}
 
-              {resultado === o.valor && o.valor === "venta" && <CamposVenta importe={importe} setImporte={setImporte} servicio={servicio} setServicio={setServicio} />}
+              {resultado === o.valor && o.valor === "venta" && <><CamposVenta importe={importe} setImporte={setImporte} servicio={servicio} setServicio={setServicio} />{sugerida && <p className="mt-1 text-xs text-primary">{sugerida}</p>}</>}
 
               {resultado === o.valor && o.valor === "reunion" && (
                 <div className="mt-1.5 grid gap-2 rounded-lg border border-primary/40 bg-primary/5 p-3 sm:grid-cols-2">
@@ -286,7 +301,7 @@ export function FichaContacto({ id, onCambio, onCerrar, onEliminado }: { id: str
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => llamar(c)} disabled={ocupado || c.no_llamar} className="gap-1.5"><Call className="size-4" /> Llamar</Button>
           {c.telefono2 && <Button variant="outline" onClick={() => llamar(c, c.telefono2!)} disabled={ocupado || c.no_llamar} className="gap-1.5"><Call className="size-4" /> Otro teléfono</Button>}
-          <Button variant="outline" onClick={() => setVentana("correo")} disabled={c.no_llamar || c.baja_correo} title={c.baja_correo ? "Esta dirección se dio de baja del correo" : undefined} className="gap-1.5"><Sms className="size-4" /> Enviar correo</Button>
+          <Button variant={c.estado === "propuesta" ? "default" : "outline"} onClick={() => setVentana("correo")} disabled={c.no_llamar || c.baja_correo} title={c.baja_correo ? "Esta dirección se dio de baja del correo" : undefined} className="gap-1.5"><Sms className="size-4" /> {c.estado === "propuesta" ? "Escribir seguimiento de la propuesta" : "Enviar correo"}</Button>
           <Button variant="outline" onClick={() => setRegistrando({})}>Registrar resultado / nota</Button>
           {c.estado !== "ganado" && <Button variant="outline" onClick={() => setVentana("seguimiento")}>Después de la reunión</Button>}
           <a
@@ -378,7 +393,7 @@ export function FichaContacto({ id, onCambio, onCerrar, onEliminado }: { id: str
         <button type="button" onClick={() => setVentana("bloquear")} className="text-xs text-muted-foreground underline underline-offset-2 hover:text-destructive">No volver a llamar a este contacto</button>
       )}
 
-      {ventana === "correo" && <CorreoDialog contacto={c} onCerrar={() => setVentana(null)} onEnviado={() => { setVentana(null); cambiado(); }} />}
+      {ventana === "correo" && <CorreoDialog contacto={c} plantillaInicial={c.estado === "propuesta" ? "propuesta" : undefined} onCerrar={() => setVentana(null)} onEnviado={() => { setVentana(null); cambiado(); }} />}
       {ventana === "seguimiento" && <SeguimientoDialog contacto={c} onCerrar={() => setVentana(null)} onGuardado={() => { setVentana(null); cambiado(); }} />}
       {ventana === "bloquear" && <NoLlamarDialog contacto={c} onCerrar={() => setVentana(null)} onGuardado={() => { setVentana(null); cambiado(); }} />}
 
