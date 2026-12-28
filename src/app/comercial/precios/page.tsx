@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { apiComercial } from "@/lib/comercial";
 import {
   AUTOMATIZACIONES, CATEGORIAS_CATALOGO, PACKS_SECTOR, porNumero,
@@ -53,11 +55,26 @@ function Presupuestos() {
   const [usarIA, setUsarIA] = useState(true);
   const [gantt, setGantt] = useState(false);
   const [creando, setCreando] = useState(false);
+  const [modal, setModal] = useState(!!q.get("contacto"));
+  const [orden, setOrden] = useState("n");
 
   const visibles = useMemo(() => {
     const q = sinTildes(busca.trim());
-    return AUTOMATIZACIONES.filter((a) => (categoria === "Todas" || a.categoria === categoria) && (!q || sinTildes(`${a.nombre} ${a.descripcion} ${a.categoria} ${a.n}`).includes(q)));
-  }, [busca, categoria]);
+    const l = AUTOMATIZACIONES.filter((a) => (categoria === "Todas" || a.categoria === categoria) && (!q || sinTildes(`${a.nombre} ${a.descripcion} ${a.categoria} ${a.n}`).includes(q)));
+    return orden === "menor" ? [...l].sort((x, y) => x.precio - y.precio) : orden === "mayor" ? [...l].sort((x, y) => y.precio - x.precio) : l;
+  }, [busca, categoria, orden]);
+
+  /** En qué packs entra cada automatización (para enseñarlo en la tarjeta). */
+  const enPacks = useMemo(() => {
+    const m = new Map<number, string[]>();
+    for (const p of PACKS_SECTOR) for (const n of [p.esencial, p.completo]) for (const id of n.ids) {
+      const arr = m.get(id) ?? [];
+      const et = `${p.sector} · ${n.nivel}`;
+      if (!arr.includes(et)) arr.push(et);
+      m.set(id, arr);
+    }
+    return m;
+  }, []);
 
   const bruto = lineas.reduce((s, l) => s + l.precio, 0);
   const pct = Math.min(50, Math.max(0, Number(descuento.replace(",", ".")) || 0));
@@ -120,141 +137,175 @@ function Presupuestos() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold">Catálogo y presupuestos</h1>
-        <p className="text-sm text-muted-foreground">
-          146 automatizaciones y 13 packs por sector (euros, sin IVA). Elige lo que encaja, rellena los datos del cliente y crea el PDF con el diseño de n8nlabs.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold">Catálogo y presupuestos</h1>
+          <p className="text-sm text-muted-foreground">146 automatizaciones y 13 packs por sector (euros, sin IVA). Elige lo que encaja y crea el PDF del presupuesto.</p>
+        </div>
+        <Button onClick={() => setModal(true)} className="gap-2">
+          Presupuesto{lineas.length > 0 ? ` · ${lineas.length} · ${eur(total)}` : ""}
+        </Button>
       </div>
 
-      <div className="grid items-start gap-4 xl:grid-cols-[1fr_26rem]">
-        <section className="min-w-0 space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex rounded-md border p-0.5" role="group" aria-label="Vista">
-              {([["catalogo", "Automatizaciones"], ["packs", "Packs por sector"]] as const).map(([k, t]) => (
-                <button key={k} type="button" aria-pressed={vista === k} onClick={() => setVista(k)} className={cn("rounded px-3 py-1 text-sm", vista === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>{t}</button>
-              ))}
-            </div>
-            {vista === "catalogo" && <Input className="max-w-xs" placeholder="Buscar (ej. WhatsApp, citas, factura…)" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar automatización" />}
-          </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Select value={vista} onValueChange={(v) => v && setVista(v as "catalogo" | "packs")}>
+          <SelectTrigger className="h-9 w-52" aria-label="Qué ver"><SelectValue>{(v: string) => (v === "packs" ? "Packs por sector (13)" : "Automatizaciones (146)")}</SelectValue></SelectTrigger>
+          <SelectContent alignItemWithTrigger={false}>
+            <SelectItem value="catalogo">Automatizaciones (146)</SelectItem>
+            <SelectItem value="packs">Packs por sector (13)</SelectItem>
+          </SelectContent>
+        </Select>
+        {vista === "catalogo" && (
+          <>
+            <Input className="h-9 w-64" placeholder="Buscar: WhatsApp, citas, factura…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar automatización" />
+            <Select value={categoria} onValueChange={(v) => v && setCategoria(v)}>
+              <SelectTrigger className="h-9 w-56" aria-label="Categoría"><SelectValue>{(v: string) => (v === "Todas" ? "Todas las categorías" : v)}</SelectValue></SelectTrigger>
+              <SelectContent alignItemWithTrigger={false}>
+                <SelectItem value="Todas">Todas las categorías</SelectItem>
+                {CATEGORIAS_CATALOGO.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={orden} onValueChange={(v) => v && setOrden(v)}>
+              <SelectTrigger className="h-9 w-44" aria-label="Ordenar"><SelectValue>{(v: string) => ({ n: "Orden del catálogo", menor: "Precio: menor a mayor", mayor: "Precio: mayor a menor" }[v] ?? v)}</SelectValue></SelectTrigger>
+              <SelectContent alignItemWithTrigger={false}>
+                <SelectItem value="n">Orden del catálogo</SelectItem>
+                <SelectItem value="menor">Precio: menor a mayor</SelectItem>
+                <SelectItem value="mayor">Precio: mayor a menor</SelectItem>
+              </SelectContent>
+            </Select>
+            <span className="text-xs text-muted-foreground">{visibles.length} resultado(s)</span>
+          </>
+        )}
+      </div>
 
-          {vista === "catalogo" ? (
-            <>
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Categoría">
-                {["Todas", ...CATEGORIAS_CATALOGO].map((c) => (
-                  <button key={c} type="button" aria-pressed={categoria === c} onClick={() => setCategoria(c)} className={cn("rounded-full border px-2.5 py-0.5 text-xs", categoria === c ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>{c}</button>
-                ))}
-              </div>
-              <p className="text-xs text-muted-foreground">{visibles.length} resultado(s)</p>
-              <ul className="grid gap-2 sm:grid-cols-2">
-                {visibles.map((a) => {
-                  const marcado = estaEn(a.n);
-                  return (
-                    <li key={a.n} className={cn("flex min-w-0 flex-col gap-1.5 rounded-xl border bg-card p-3 shadow-sm", marcado && "border-primary ring-1 ring-primary")}>
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <h2 className="text-sm font-semibold break-words"><span className="pr-1 font-normal text-muted-foreground">{a.n}</span>{a.nombre}</h2>
-                          <Badge variant="secondary" className="mt-0.5">{a.categoria}</Badge>
-                        </div>
-                        <div className="shrink-0 text-right">
-                          <div className="text-base font-semibold">{eur(a.precio)}</div>
-                          <div className="text-xs text-muted-foreground">{a.mant ? `${eur(a.mant)}/mes` : "sin mant."}</div>
-                        </div>
-                      </div>
-                      <p className="text-xs text-muted-foreground">{a.descripcion}</p>
-                      <Button size="sm" variant={marcado ? "secondary" : "outline"} className="mt-auto w-fit" onClick={() => alternar(a)}>{marcado ? "Quitar del presupuesto" : "Añadir al presupuesto"}</Button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
-          ) : (
-            <ul className="grid gap-3 md:grid-cols-2">
-              {PACKS_SECTOR.map((p) => (
-                <li key={p.sector} className="space-y-2 rounded-xl border bg-card p-3 shadow-sm">
-                  <div><h2 className="text-sm font-semibold">{p.sector}</h2><p className="text-xs text-muted-foreground">{p.descripcion}</p></div>
-                  {[p.esencial, p.completo].map((n) => (
-                    <div key={n.nivel} className="rounded-lg bg-muted/50 p-2.5 text-sm">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="font-medium">{n.nivel} <span className="text-xs font-normal text-muted-foreground">· {n.ids.length} automatizaciones</span></span>
-                        <span className="font-semibold">{eur(n.precio)}</span>
-                      </div>
-                      <div className="text-xs text-muted-foreground">Por separado {eur(n.separado)} · mantenimiento {eur(n.mant)}/mes</div>
-                      {n.vista && <p className="pt-1 text-xs text-muted-foreground">{n.vista}</p>}
-                      <Button size="sm" variant="outline" className="mt-1.5" onClick={() => aplicarPack(p.sector, n)}>Usar en el presupuesto</Button>
+      {vista === "catalogo" ? (
+        <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+          {visibles.map((a) => {
+            const marcado = estaEn(a.n);
+            const packs = enPacks.get(a.n) ?? [];
+            return (
+              <li key={a.n} className={cn("flex min-w-0 flex-col gap-2.5 rounded-xl border bg-card p-4 shadow-sm", marcado && "border-primary ring-1 ring-primary")}>
+                <div className="flex items-start gap-3">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-sm font-semibold text-primary">{a.n}</span>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-sm leading-snug font-semibold break-words">{a.nombre}</h2>
+                    <Badge variant="secondary" className="mt-1">{a.categoria}</Badge>
+                  </div>
+                </div>
+                <p className="text-sm text-muted-foreground">{a.descripcion}</p>
+                <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted/60 p-2.5 text-sm">
+                  <div><div className="text-xs text-muted-foreground">Implantación (pago único)</div><div className="text-lg font-semibold">{eur(a.precio)}</div></div>
+                  <div><div className="text-xs text-muted-foreground">Mantenimiento opcional</div><div className="text-lg font-semibold">{a.mant ? `${eur(a.mant)}/mes` : "—"}</div></div>
+                </div>
+                {packs.length > 0 && (
+                  <p className="text-xs text-muted-foreground"><b className="font-medium text-foreground">Entra en {packs.length} pack(s):</b> {packs.slice(0, 3).join(", ")}{packs.length > 3 ? ` y ${packs.length - 3} más` : ""}</p>
+                )}
+                <Button size="sm" variant={marcado ? "secondary" : "outline"} className="mt-auto w-full" onClick={() => alternar(a)}>{marcado ? "Quitar del presupuesto" : "Añadir al presupuesto"}</Button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <ul className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
+          {PACKS_SECTOR.map((p) => (
+            <li key={p.sector} className="space-y-3 rounded-xl border bg-card p-4 shadow-sm">
+              <div><h2 className="text-base font-semibold">{p.sector}</h2><p className="text-sm text-muted-foreground">{p.descripcion}</p></div>
+              {[p.esencial, p.completo].map((n) => {
+                const items = n.ids.map(porNumero).filter((a): a is Automatizacion => !!a);
+                return (
+                  <div key={n.nivel} className="space-y-1.5 rounded-lg border bg-muted/40 p-3 text-sm">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="font-semibold">{n.nivel} <span className="text-xs font-normal text-muted-foreground">· {items.length} automatizaciones</span></span>
+                      <span className="text-lg font-semibold">{eur(n.precio)}</span>
                     </div>
-                  ))}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+                    <div className="text-xs text-muted-foreground">Por separado {eur(n.separado)} · <span className="font-medium text-primary">ahorras {eur(n.separado - n.precio)}</span> · mantenimiento {eur(n.mant)}/mes</div>
+                    <details className="text-xs">
+                      <summary className="cursor-pointer text-muted-foreground hover:text-foreground">Ver qué incluye</summary>
+                      <ul className="mt-1 space-y-0.5">{items.map((a) => <li key={a.n} className="flex justify-between gap-2"><span>{a.n}. {a.nombre}</span><span className="shrink-0 text-muted-foreground">{eur(a.precio)}</span></li>)}</ul>
+                    </details>
+                    {n.vista && <p className="rounded-md bg-background p-2 text-xs text-muted-foreground"><b className="font-medium text-foreground">Panel:</b> {n.vista}</p>}
+                    <Button size="sm" variant="outline" className="w-full" onClick={() => { aplicarPack(p.sector, n); setModal(true); }}>Usar en el presupuesto</Button>
+                  </div>
+                );
+              })}
+            </li>
+          ))}
+        </ul>
+      )}
 
-        <aside className="space-y-3 xl:sticky xl:top-20" aria-label="Crear presupuesto">
-          <section className="space-y-3 rounded-xl border bg-card p-3.5 shadow-sm">
-            <h2 className="text-sm font-semibold">Crear presupuesto{contactoId ? " · desde la ficha del contacto" : ""}</h2>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="col-span-2">{campo("Empresa del cliente *", cliente, setCliente)}</div>
-              {campo("Persona de contacto", contacto, setContacto)}
-              {campo("Email", email, setEmail, { tipo: "email" })}
-              {campo("Sector", sector, setSector, { placeholder: "Clínica dental…" })}
-              {campo("Título (opcional)", titulo, setTitulo)}
+      <Dialog open={modal} onOpenChange={setModal}>
+        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-4xl">
+          <DialogTitle>Crear presupuesto{contactoId ? " · desde la ficha del contacto" : ""}</DialogTitle>
+          <DialogDescription>Rellena los datos del cliente y las condiciones. Se crea un PDF con el diseño de n8nlabs.</DialogDescription>
+          <div className="grid gap-5 md:grid-cols-2">
+            <div className="space-y-3">
+              <h3 className="text-sm font-semibold">Cliente</h3>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="col-span-2">{campo("Empresa del cliente *", cliente, setCliente)}</div>
+                {campo("Persona de contacto", contacto, setContacto)}
+                {campo("Email", email, setEmail, { tipo: "email" })}
+                {campo("Sector", sector, setSector, { placeholder: "Clínica dental…" })}
+                {campo("Título (opcional)", titulo, setTitulo)}
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Qué necesita el cliente (la IA lo usa para redactar)</Label>
+                <Textarea rows={4} value={contexto} onChange={(e) => setContexto(e.target.value)} placeholder="Ej. Pierde citas por no contestar al WhatsApp fuera de horario…" />
+              </div>
+              <h3 className="pt-1 text-sm font-semibold">Condiciones</h3>
+              <div className="grid grid-cols-3 gap-2">
+                {campo("Días de prueba", diasPrueba, setDiasPrueba)}
+                {campo("Entrega", entrega, setEntrega)}
+                {campo("Garantía (meses)", garantia, setGarantia)}
+                {campo("Mant. gratis (meses)", mesesGratis, setMesesGratis)}
+                {campo("Pago inicial %", pagoInicial, setPagoInicial)}
+                {campo("Validez (días)", validez, setValidez)}
+              </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-xs">Qué incluye ({lineas.length}){pack ? ` · ${pack}` : ""}</Label>
+            <div className="space-y-3">
+              <h3 className="text-sm font-semibold">Qué incluye ({lineas.length}){pack ? ` · ${pack}` : ""}</h3>
               {lineas.length === 0 ? (
-                <p className="rounded-md border border-dashed p-3 text-xs text-muted-foreground">Añade automatizaciones desde la lista o aplica un pack.</p>
+                <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">Todavía no hay nada. Cierra esta ventana y pulsa «Añadir al presupuesto» en las automatizaciones, o usa un pack.</p>
               ) : (
-                <ul className="max-h-64 space-y-1 overflow-y-auto">
+                <ul className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
+                  <li className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="flex-1">Automatización</span><span className="w-20 text-right">Precio</span><span className="w-14 text-right">Mant./mes</span><span className="w-4" /></li>
                   {lineas.map((l) => (
                     <li key={l.n} className="flex items-center gap-1.5 text-xs">
                       <span className="min-w-0 flex-1 truncate" title={l.nombre}>{l.nombre}</span>
                       <Input className="h-7 w-20 px-1.5 text-right" inputMode="decimal" defaultValue={String(l.precio)} onBlur={(e) => editar(l.n, "precio", e.target.value)} aria-label={`Precio de ${l.nombre}`} />
-                      <Input className="h-7 w-14 px-1.5 text-right" inputMode="decimal" placeholder="mant." defaultValue={l.mant == null ? "" : String(l.mant)} onBlur={(e) => editar(l.n, "mant", e.target.value)} aria-label={`Mantenimiento de ${l.nombre}`} />
-                      <button type="button" className="text-muted-foreground hover:text-destructive" onClick={() => setLineas((ls) => ls.filter((x) => x.n !== l.n))} aria-label={`Quitar ${l.nombre}`}>✕</button>
+                      <Input className="h-7 w-14 px-1.5 text-right" inputMode="decimal" placeholder="—" defaultValue={l.mant == null ? "" : String(l.mant)} onBlur={(e) => editar(l.n, "mant", e.target.value)} aria-label={`Mantenimiento de ${l.nombre}`} />
+                      <button type="button" className="w-4 text-muted-foreground hover:text-destructive" onClick={() => setLineas((ls) => ls.filter((x) => x.n !== l.n))} aria-label={`Quitar ${l.nombre}`}>✕</button>
                     </li>
                   ))}
                 </ul>
               )}
-              <div className="grid grid-cols-2 items-end gap-2">
+              <div className="grid grid-cols-2 items-end gap-2 rounded-lg bg-muted/60 p-3">
                 {campo("Descuento %", descuento, setDescuento)}
-                <div className="space-y-0.5 text-right text-sm">
-                  <div className="text-xs text-muted-foreground">Mant. {eur(mant)}/mes</div>
-                  <div className="text-base font-semibold">Total {eur(total)}</div>
+                <div className="space-y-0.5 text-right">
+                  <div className="text-xs text-muted-foreground">Mantenimiento {eur(mant)}/mes</div>
+                  <div className="text-xl font-semibold">Total {eur(total)}</div>
+                  <div className="text-xs text-muted-foreground">sin IVA</div>
                 </div>
               </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2">
-              {campo("Días de prueba", diasPrueba, setDiasPrueba)}
-              {campo("Entrega", entrega, setEntrega)}
-              {campo("Garantía (meses)", garantia, setGarantia)}
-              {campo("Mant. gratis (meses)", mesesGratis, setMesesGratis)}
-              {campo("Pago inicial %", pagoInicial, setPagoInicial)}
-              {campo("Validez (días)", validez, setValidez)}
-            </div>
-
-            <div className="space-y-1">
-              <Label className="text-xs">Qué necesita el cliente (la IA lo usa para redactar)</Label>
-              <Textarea rows={3} value={contexto} onChange={(e) => setContexto(e.target.value)} placeholder="Ej. Pierde citas por no contestar al WhatsApp fuera de horario…" />
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex w-fit rounded-md border p-0.5" role="group" aria-label="Tipo de documento">
-                {([["completo", "Completo"], ["resumido", "Resumido"]] as const).map(([k, t]) => (
-                  <button key={k} type="button" aria-pressed={tipo === k} onClick={() => setTipo(k)} className={cn("rounded px-2.5 py-0.5 text-xs", tipo === k ? "bg-primary text-primary-foreground" : "text-muted-foreground")}>{t}</button>
-                ))}
+              <div className="space-y-2 text-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <span>Tipo de documento</span>
+                  <Select value={tipo} onValueChange={(v) => v && setTipo(v as "completo" | "resumido")}>
+                    <SelectTrigger className="h-8 w-44"><SelectValue>{(v: string) => (v === "resumido" ? "Resumido (menos texto)" : "Completo")}</SelectValue></SelectTrigger>
+                    <SelectContent alignItemWithTrigger={false}>
+                      <SelectItem value="completo">Completo</SelectItem>
+                      <SelectItem value="resumido">Resumido (menos texto)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <label className="flex items-center justify-between gap-2"><span>Redactar con IA local</span><Switch checked={usarIA} onCheckedChange={setUsarIA} /></label>
+                <label className="flex items-center justify-between gap-2"><span>Añadir plazos (Gantt)</span><Switch checked={gantt} onCheckedChange={setGantt} /></label>
               </div>
-              <label className="flex items-center gap-2 text-xs"><Switch checked={usarIA} onCheckedChange={setUsarIA} /> Redactar con IA local</label>
-              <label className="flex items-center gap-2 text-xs"><Switch checked={gantt} onCheckedChange={setGantt} /> Añadir plazos (Gantt)</label>
+              <Button className="w-full" onClick={crear} disabled={creando}>{creando ? "Creando PDF… (hasta 30 s)" : "Crear presupuesto en PDF"}</Button>
             </div>
-            <p className="text-xs text-muted-foreground">Resumido: menos texto, solo lo esencial, para que el cliente no se maree.</p>
-
-            <Button className="w-full" onClick={crear} disabled={creando}>{creando ? "Creando PDF… (hasta 30 s)" : "Crear presupuesto en PDF"}</Button>
-          </section>
-        </aside>
-      </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
