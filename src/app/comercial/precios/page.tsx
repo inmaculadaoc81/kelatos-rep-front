@@ -2,224 +2,250 @@
 
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Copy, InfoCircle, Tag } from "@/lib/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { apiComercial } from "@/lib/comercial";
 import {
-  CATEGORIAS, CONDICIONES_ESTANDAR, DESCUENTO_PAQUETE, MONEDA_POR_DEFECTO, SERVICIOS,
-  calcularPaquete, formatearImporte, formatearRango,
-  type Categoria, type Moneda, type Servicio,
-} from "@/lib/pricing";
+  AUTOMATIZACIONES, CATEGORIAS_CATALOGO, PACKS_SECTOR, porNumero,
+  type Automatizacion, type PackNivel,
+} from "@/lib/catalogo-n8nlabs";
 import { cn } from "@/lib/utils";
 
-/** Precios por tipo de automatización: consulta rápida en la llamada. Todos los importes salen de src/lib/pricing.ts. */
+interface Linea { n: number; nombre: string; descripcion: string; precio: number; mant: number | null }
+
+const eur = (n: number) => `${n.toLocaleString("es-ES", { maximumFractionDigits: 2 })} €`;
+const sinTildes = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const aLinea = (a: Automatizacion): Linea => ({ n: a.n, nombre: a.nombre, descripcion: a.descripcion, precio: a.precio, mant: a.mant });
+
+/** Catálogo de n8nlabs + creador de presupuestos en PDF (con IA local para los textos). */
 export default function PreciosPage() {
-  const [moneda, setMoneda] = useState<Moneda>(MONEDA_POR_DEFECTO);
-  const [categoria, setCategoria] = useState<Categoria | "Todas">("Todas");
-  const [abierto, setAbierto] = useState<Servicio | null>(null);
-  const [elegidos, setElegidos] = useState<string[]>([]);
+  const [busca, setBusca] = useState("");
+  const [categoria, setCategoria] = useState<string>("Todas");
+  const [vista, setVista] = useState<"catalogo" | "packs">("catalogo");
+  const [lineas, setLineas] = useState<Linea[]>([]);
+  const [pack, setPack] = useState("");
+  const [descuento, setDescuento] = useState("0");
 
-  const visibles = SERVICIOS.filter((s) => categoria === "Todas" || s.categoria === categoria);
-  const seleccion = useMemo(() => SERVICIOS.filter((s) => elegidos.includes(s.id)), [elegidos]);
-  const resumen = useMemo(() => calcularPaquete(seleccion), [seleccion]);
-  const dinero = (n: number) => formatearImporte(n, moneda);
+  const [cliente, setCliente] = useState("");
+  const [contacto, setContacto] = useState("");
+  const [email, setEmail] = useState("");
+  const [sector, setSector] = useState("");
+  const [titulo, setTitulo] = useState("");
+  const [tipo, setTipo] = useState<"completo" | "resumido">("completo");
+  const [diasPrueba, setDiasPrueba] = useState("10");
+  const [entrega, setEntrega] = useState("7–14 días");
+  const [garantia, setGarantia] = useState("12");
+  const [mesesGratis, setMesesGratis] = useState("1");
+  const [pagoInicial, setPagoInicial] = useState("50");
+  const [validez, setValidez] = useState("15");
+  const [contexto, setContexto] = useState("");
+  const [usarIA, setUsarIA] = useState(true);
+  const [creando, setCreando] = useState(false);
 
-  const alternar = (id: string) => setElegidos((e) => (e.includes(id) ? e.filter((x) => x !== id) : [...e, id]));
+  const visibles = useMemo(() => {
+    const q = sinTildes(busca.trim());
+    return AUTOMATIZACIONES.filter((a) => (categoria === "Todas" || a.categoria === categoria) && (!q || sinTildes(`${a.nombre} ${a.descripcion} ${a.categoria} ${a.n}`).includes(q)));
+  }, [busca, categoria]);
 
-  async function copiarResumen() {
-    const lineas = seleccion.map((s) => `- ${s.nombre}: ${s.implementacion ? dinero(s.implementacion.recomendado) : "a cotizar"}`);
-    const texto = [
-      "Propuesta de automatización",
-      ...lineas,
-      `Implementación (pago único): ${dinero(resumen.implementacionRecomendado)}`,
-      ...(resumen.descuentoAplicado ? [`Descuento por paquete ${DESCUENTO_PAQUETE.porcentaje}%: -${dinero(resumen.descuento)}`] : []),
-      `Total implementación: ${dinero(resumen.implementacionRecomendadoFinal)}${moneda === "EUR" ? " (sin IVA)" : ""}`,
-      ...(resumen.mantenimientoMaximo > 0 ? [`Mantenimiento opcional: ${formatearRango(resumen.mantenimientoMinimo, resumen.mantenimientoMaximo, moneda)}/mes`] : []),
-    ].join("\n");
+  const bruto = lineas.reduce((s, l) => s + l.precio, 0);
+  const pct = Math.min(50, Math.max(0, Number(descuento.replace(",", ".")) || 0));
+  const total = Math.round(bruto * (100 - pct)) / 100;
+  const mant = lineas.reduce((s, l) => s + (l.mant || 0), 0);
+  const estaEn = (n: number) => lineas.some((l) => l.n === n);
+
+  function alternar(a: Automatizacion) {
+    setLineas((ls) => (ls.some((l) => l.n === a.n) ? ls.filter((l) => l.n !== a.n) : [...ls, aLinea(a)]));
+  }
+  function aplicarPack(sector: string, p: PackNivel) {
+    const ls = p.ids.map(porNumero).filter((a): a is Automatizacion => !!a).map(aLinea);
+    const suma = ls.reduce((s, l) => s + l.precio, 0);
+    setLineas(ls);
+    setPack(`Pack ${sector} · ${p.nivel}`);
+    setDescuento(suma > 0 && p.precio < suma ? String(Math.round((1 - p.precio / suma) * 1000) / 10) : "0");
+    setSector((s) => s || sector);
+    toast.success(`Pack aplicado: ${ls.length} automatizaciones`);
+  }
+  function editar(n: number, campo: "precio" | "mant", valor: string) {
+    const v = valor.trim() === "" ? null : Number(valor.replace(",", "."));
+    setLineas((ls) => ls.map((l) => (l.n === n ? { ...l, [campo]: campo === "precio" ? (v ?? 0) : v } : l)));
+  }
+
+  async function crear() {
+    if (!cliente.trim()) return toast.error("Escribe el nombre de la empresa");
+    if (lineas.length === 0) return toast.error("Elige al menos una automatización");
+    setCreando(true);
     try {
-      await navigator.clipboard.writeText(texto);
-      toast.success("Resumen copiado");
-    } catch {
-      toast.error("No se pudo copiar");
+      const r = await apiComercial<{ ok: boolean; nombre: string; total: number; ia: boolean; pdf: string }>("presupuesto", {
+        metodo: "POST",
+        cuerpo: {
+          cliente, contacto, email, sector, titulo, tipo, pack, lineas,
+          descuentoPct: pct, diasPrueba: Number(diasPrueba), entrega, garantiaMeses: Number(garantia),
+          mesesGratis: Number(mesesGratis), pagoInicialPct: Number(pagoInicial), validezDias: Number(validez),
+          contexto, usarIA,
+        },
+      });
+      const bin = atob(r.pdf);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+      const a = document.createElement("a");
+      a.href = url; a.download = r.nombre; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      toast.success(r.ia ? "Presupuesto creado (textos redactados con IA)" : "Presupuesto creado");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "No se pudo crear el presupuesto");
+    } finally {
+      setCreando(false);
     }
   }
 
+  const campo = (etiqueta: string, valor: string, set: (v: string) => void, extra?: { placeholder?: string; tipo?: string }) => (
+    <div className="space-y-1">
+      <Label className="text-xs">{etiqueta}</Label>
+      <Input value={valor} onChange={(e) => set(e.target.value)} placeholder={extra?.placeholder} type={extra?.tipo} />
+    </div>
+  );
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">Precios por tipo de automatización</h1>
-          <p className="text-sm text-muted-foreground">
-            Consulta cuánto cobrar por cada servicio, qué incluye y cómo se desglosa. Implementación en pago único; mantenimiento mensual opcional.
-          </p>
-        </div>
-        <div className="flex w-fit rounded-md border p-0.5" role="group" aria-label="Moneda">
-          {(["USD", "EUR"] as const).map((m) => (
-            <button key={m} type="button" aria-pressed={moneda === m} onClick={() => setMoneda(m)} className={cn("rounded px-3 py-1 text-sm", moneda === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
-              {m === "USD" ? "USD (US$)" : "EUR (€)"}
-            </button>
-          ))}
-        </div>
-      </div>
-      {moneda === "EUR" && <p className="text-xs text-muted-foreground">España: mismos importes en euros, sin IVA.</p>}
-
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por categoría">
-        {(["Todas", ...CATEGORIAS] as const).map((c) => (
-          <button key={c} type="button" aria-pressed={categoria === c} onClick={() => setCategoria(c)} className={cn("rounded-full border px-3 py-1 text-sm", categoria === c ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
-            {c}
-          </button>
-        ))}
+      <div>
+        <h1 className="text-xl font-semibold">Catálogo y presupuestos</h1>
+        <p className="text-sm text-muted-foreground">
+          146 automatizaciones y 13 packs por sector (euros, sin IVA). Elige lo que encaja, rellena los datos del cliente y crea el PDF con el diseño de n8nlabs.
+        </p>
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[1fr_20rem]">
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {visibles.map((s) => {
-            const marcado = elegidos.includes(s.id);
-            return (
-              <li key={s.id} data-servicio={s.id} className={cn("flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-3.5 shadow-sm", marcado && "border-primary ring-1 ring-primary")}>
-                <div className="flex items-start gap-2">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary"><Tag className="size-4" /></span>
-                  <div className="min-w-0 flex-1">
-                    <h2 className="text-sm font-semibold break-words">{s.nombre}</h2>
-                    <div className="flex flex-wrap gap-1 pt-0.5">
-                      <Badge variant="secondary">{s.categoria}</Badge>
-                      {s.complemento && <Badge variant="outline">Añadido</Badge>}
-                    </div>
-                  </div>
-                  {s.implementacion && (
-                    <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
-                      <Checkbox checked={marcado} onCheckedChange={() => alternar(s.id)} aria-label={`Añadir ${s.nombre} al paquete`} />
-                      Paquete
-                    </label>
-                  )}
-                </div>
-                <p className="text-sm text-muted-foreground">{s.descripcion}</p>
-                {s.implementacion ? (
-                  <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
-                    <div className="col-span-2">
-                      <dt className="text-xs text-muted-foreground">{s.implementacion.desde ? "Recomendado (desde)" : s.complemento ? "Recomendado (se suma)" : "Recomendado"}</dt>
-                      <dd className="text-lg font-semibold">{dinero(s.implementacion.recomendado)}</dd>
-                    </div>
-                    <div><dt className="text-xs text-muted-foreground">Rango</dt><dd>{formatearRango(s.implementacion.minimo, s.implementacion.maximo, moneda)}</dd></div>
-                    <div><dt className="text-xs text-muted-foreground">Plazo</dt><dd>{s.plazo ?? "Por confirmar"}</dd></div>
-                    <div className="col-span-2"><dt className="text-xs text-muted-foreground">Mantenimiento mensual (opcional)</dt><dd>{s.mantenimiento ? `${formatearRango(s.mantenimiento.minimo, s.mantenimiento.maximo, moneda)}/mes` : "—"}</dd></div>
-                  </dl>
-                ) : (
-                  <div className="rounded-md bg-muted px-3 py-2 text-sm font-medium">A cotizar</div>
-                )}
-                <Button size="sm" variant="outline" className="mt-auto w-fit gap-1.5" onClick={() => setAbierto(s)} aria-label={`Ver detalle de ${s.nombre}`}>
-                  <InfoCircle className="size-3.5" /> Ver detalle
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
+      <div className="grid items-start gap-4 xl:grid-cols-[1fr_26rem]">
+        <section className="min-w-0 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex rounded-md border p-0.5" role="group" aria-label="Vista">
+              {([["catalogo", "Automatizaciones"], ["packs", "Packs por sector"]] as const).map(([k, t]) => (
+                <button key={k} type="button" aria-pressed={vista === k} onClick={() => setVista(k)} className={cn("rounded px-3 py-1 text-sm", vista === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>{t}</button>
+              ))}
+            </div>
+            {vista === "catalogo" && <Input className="max-w-xs" placeholder="Buscar (ej. WhatsApp, citas, factura…)" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar automatización" />}
+          </div>
 
-        <aside className="space-y-3 lg:sticky lg:top-20" aria-label="Calculadora de paquete">
-          <section className="rounded-xl border bg-card p-3.5 shadow-sm">
-            <h2 className="text-sm font-semibold">Calculadora de paquete</h2>
-            {seleccion.length === 0 ? (
-              <p className="pt-1 text-sm text-muted-foreground">Marca «Paquete» en varios servicios para ver el total. Con {DESCUENTO_PAQUETE.minServicios} o más, {DESCUENTO_PAQUETE.porcentaje}% de descuento en la implementación.</p>
-            ) : (
-              <div className="space-y-2 pt-2 text-sm" data-calculadora>
-                <ul className="space-y-1">
-                  {seleccion.map((s) => (
-                    <li key={s.id} className="flex justify-between gap-2">
-                      <span className="min-w-0 break-words">{s.nombre}</span>
-                      <span className="shrink-0">{dinero(s.implementacion!.recomendado)}</span>
+          {vista === "catalogo" ? (
+            <>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Categoría">
+                {["Todas", ...CATEGORIAS_CATALOGO].map((c) => (
+                  <button key={c} type="button" aria-pressed={categoria === c} onClick={() => setCategoria(c)} className={cn("rounded-full border px-2.5 py-0.5 text-xs", categoria === c ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>{c}</button>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">{visibles.length} resultado(s)</p>
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {visibles.map((a) => {
+                  const marcado = estaEn(a.n);
+                  return (
+                    <li key={a.n} className={cn("flex min-w-0 flex-col gap-1.5 rounded-xl border bg-card p-3 shadow-sm", marcado && "border-primary ring-1 ring-primary")}>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h2 className="text-sm font-semibold break-words"><span className="pr-1 font-normal text-muted-foreground">{a.n}</span>{a.nombre}</h2>
+                          <Badge variant="secondary" className="mt-0.5">{a.categoria}</Badge>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <div className="text-base font-semibold">{eur(a.precio)}</div>
+                          <div className="text-xs text-muted-foreground">{a.mant ? `${eur(a.mant)}/mes` : "sin mant."}</div>
+                        </div>
+                      </div>
+                      <p className="text-xs text-muted-foreground">{a.descripcion}</p>
+                      <Button size="sm" variant={marcado ? "secondary" : "outline"} className="mt-auto w-fit" onClick={() => alternar(a)}>{marcado ? "Quitar del presupuesto" : "Añadir al presupuesto"}</Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          ) : (
+            <ul className="grid gap-3 md:grid-cols-2">
+              {PACKS_SECTOR.map((p) => (
+                <li key={p.sector} className="space-y-2 rounded-xl border bg-card p-3 shadow-sm">
+                  <div><h2 className="text-sm font-semibold">{p.sector}</h2><p className="text-xs text-muted-foreground">{p.descripcion}</p></div>
+                  {[p.esencial, p.completo].map((n) => (
+                    <div key={n.nivel} className="rounded-lg bg-muted/50 p-2.5 text-sm">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="font-medium">{n.nivel} <span className="text-xs font-normal text-muted-foreground">· {n.ids.length} automatizaciones</span></span>
+                        <span className="font-semibold">{eur(n.precio)}</span>
+                      </div>
+                      <div className="text-xs text-muted-foreground">Por separado {eur(n.separado)} · mantenimiento {eur(n.mant)}/mes</div>
+                      {n.vista && <p className="pt-1 text-xs text-muted-foreground">{n.vista}</p>}
+                      <Button size="sm" variant="outline" className="mt-1.5" onClick={() => aplicarPack(p.sector, n)}>Usar en el presupuesto</Button>
+                    </div>
+                  ))}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <aside className="space-y-3 xl:sticky xl:top-20" aria-label="Crear presupuesto">
+          <section className="space-y-3 rounded-xl border bg-card p-3.5 shadow-sm">
+            <h2 className="text-sm font-semibold">Crear presupuesto</h2>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="col-span-2">{campo("Empresa del cliente *", cliente, setCliente)}</div>
+              {campo("Persona de contacto", contacto, setContacto)}
+              {campo("Email", email, setEmail, { tipo: "email" })}
+              {campo("Sector", sector, setSector, { placeholder: "Clínica dental…" })}
+              {campo("Título (opcional)", titulo, setTitulo)}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs">Qué incluye ({lineas.length}){pack ? ` · ${pack}` : ""}</Label>
+              {lineas.length === 0 ? (
+                <p className="rounded-md border border-dashed p-3 text-xs text-muted-foreground">Añade automatizaciones desde la lista o aplica un pack.</p>
+              ) : (
+                <ul className="max-h-64 space-y-1 overflow-y-auto">
+                  {lineas.map((l) => (
+                    <li key={l.n} className="flex items-center gap-1.5 text-xs">
+                      <span className="min-w-0 flex-1 truncate" title={l.nombre}>{l.nombre}</span>
+                      <Input className="h-7 w-20 px-1.5 text-right" inputMode="decimal" defaultValue={String(l.precio)} onBlur={(e) => editar(l.n, "precio", e.target.value)} aria-label={`Precio de ${l.nombre}`} />
+                      <Input className="h-7 w-14 px-1.5 text-right" inputMode="decimal" placeholder="mant." defaultValue={l.mant == null ? "" : String(l.mant)} onBlur={(e) => editar(l.n, "mant", e.target.value)} aria-label={`Mantenimiento de ${l.nombre}`} />
+                      <button type="button" className="text-muted-foreground hover:text-destructive" onClick={() => setLineas((ls) => ls.filter((x) => x.n !== l.n))} aria-label={`Quitar ${l.nombre}`}>✕</button>
                     </li>
                   ))}
                 </ul>
-                <div className="space-y-1 border-t pt-2">
-                  <div className="flex justify-between"><span>Implementación</span><span data-total="subtotal">{dinero(resumen.implementacionRecomendado)}</span></div>
-                  {resumen.descuentoAplicado ? (
-                    <div className="flex justify-between text-primary"><span>Descuento paquete {DESCUENTO_PAQUETE.porcentaje}%</span><span data-total="descuento">-{dinero(resumen.descuento)}</span></div>
-                  ) : (
-                    <p className="text-xs text-muted-foreground">
-                      {seleccion.length >= 1 ? `Faltan ${DESCUENTO_PAQUETE.minServicios - resumen.servicios} servicio(s) para el ${DESCUENTO_PAQUETE.porcentaje}% de descuento.` : ""}
-                    </p>
-                  )}
-                  <div className="flex justify-between text-base font-semibold"><span>Total implementación</span><span data-total="implementacion">{dinero(resumen.implementacionRecomendadoFinal)}</span></div>
-                  <div className="flex justify-between text-xs text-muted-foreground"><span>Con precios mínimos</span><span>{dinero(resumen.implementacionMinimoFinal)}</span></div>
-                </div>
-                <div className="flex justify-between border-t pt-2"><span>Mantenimiento opcional</span><span data-total="mantenimiento">{resumen.mantenimientoMaximo > 0 ? `${formatearRango(resumen.mantenimientoMinimo, resumen.mantenimientoMaximo, moneda)}/mes` : "—"}</span></div>
-                {moneda === "EUR" && <p className="text-xs text-muted-foreground">Importes sin IVA.</p>}
-                <div className="flex gap-2 pt-1">
-                  <Button size="sm" variant="outline" className="gap-1.5" onClick={copiarResumen}><Copy className="size-3.5" /> Copiar resumen</Button>
-                  <Button size="sm" variant="ghost" onClick={() => setElegidos([])}>Vaciar</Button>
+              )}
+              <div className="grid grid-cols-2 items-end gap-2">
+                {campo("Descuento %", descuento, setDescuento)}
+                <div className="space-y-0.5 text-right text-sm">
+                  <div className="text-xs text-muted-foreground">Mant. {eur(mant)}/mes</div>
+                  <div className="text-base font-semibold">Total {eur(total)}</div>
                 </div>
               </div>
-            )}
-          </section>
+            </div>
 
-          <section className="rounded-xl border bg-card p-3.5 shadow-sm">
-            <h2 className="text-sm font-semibold">Condiciones estándar</h2>
-            <ul className="list-disc space-y-1 pt-2 pl-4 text-sm">
-              {CONDICIONES_ESTANDAR.map((c) => <li key={c}>{c}</li>)}
-            </ul>
+            <div className="grid grid-cols-3 gap-2">
+              {campo("Días de prueba", diasPrueba, setDiasPrueba)}
+              {campo("Entrega", entrega, setEntrega)}
+              {campo("Garantía (meses)", garantia, setGarantia)}
+              {campo("Mant. gratis (meses)", mesesGratis, setMesesGratis)}
+              {campo("Pago inicial %", pagoInicial, setPagoInicial)}
+              {campo("Validez (días)", validez, setValidez)}
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs">Qué necesita el cliente (la IA lo usa para redactar)</Label>
+              <Textarea rows={3} value={contexto} onChange={(e) => setContexto(e.target.value)} placeholder="Ej. Pierde citas por no contestar al WhatsApp fuera de horario…" />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex w-fit rounded-md border p-0.5" role="group" aria-label="Tipo de documento">
+                {([["completo", "Completo"], ["resumido", "Resumido"]] as const).map(([k, t]) => (
+                  <button key={k} type="button" aria-pressed={tipo === k} onClick={() => setTipo(k)} className={cn("rounded px-2.5 py-0.5 text-xs", tipo === k ? "bg-primary text-primary-foreground" : "text-muted-foreground")}>{t}</button>
+                ))}
+              </div>
+              <label className="flex items-center gap-2 text-xs"><Switch checked={usarIA} onCheckedChange={setUsarIA} /> Redactar con IA local</label>
+            </div>
+            <p className="text-xs text-muted-foreground">Resumido: menos texto, solo lo esencial, para que el cliente no se maree.</p>
+
+            <Button className="w-full" onClick={crear} disabled={creando}>{creando ? "Creando PDF… (hasta 30 s)" : "Crear presupuesto en PDF"}</Button>
           </section>
         </aside>
       </div>
-
-      <Dialog open={!!abierto} onOpenChange={(o) => { if (!o) setAbierto(null); }}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
-          {abierto && (
-            <>
-              <DialogTitle>{abierto.nombre}</DialogTitle>
-              <DialogDescription>{abierto.descripcion}</DialogDescription>
-              {abierto.implementacion ? (
-                <div className="grid grid-cols-2 gap-3 rounded-lg bg-muted p-3 text-sm">
-                  <div><div className="text-xs text-muted-foreground">Recomendado</div><div className="text-lg font-semibold">{abierto.implementacion.desde ? "Desde " : ""}{dinero(abierto.implementacion.recomendado)}</div></div>
-                  <div><div className="text-xs text-muted-foreground">Rango</div><div>{formatearRango(abierto.implementacion.minimo, abierto.implementacion.maximo, moneda)}</div></div>
-                  <div><div className="text-xs text-muted-foreground">Plazo</div><div>{abierto.plazo ?? "Por confirmar"}</div></div>
-                  <div><div className="text-xs text-muted-foreground">Mantenimiento</div><div>{abierto.mantenimiento ? `${formatearRango(abierto.mantenimiento.minimo, abierto.mantenimiento.maximo, moneda)}/mes` : "—"}</div></div>
-                </div>
-              ) : (
-                <div className="rounded-lg bg-muted p-3 text-sm font-medium">A cotizar</div>
-              )}
-
-              {abierto.componentes.length > 0 && (
-                <section>
-                  <h3 className="pb-1 text-sm font-semibold">Desglose de componentes</h3>
-                  <ul className="divide-y rounded-lg border text-sm">
-                    {abierto.componentes.map((c) => (
-                      <li key={c.nombre} className="flex justify-between gap-3 px-3 py-1.5">
-                        <span>{c.nombre}</span>
-                        <span className="shrink-0 text-muted-foreground">{c.precio != null ? dinero(c.precio) : "incluido"}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-              {abierto.incluye.length > 0 && (
-                <section>
-                  <h3 className="pb-1 text-sm font-semibold">Qué incluye</h3>
-                  <ul className="list-disc space-y-0.5 pl-4 text-sm">{abierto.incluye.map((t) => <li key={t}>{t}</li>)}</ul>
-                </section>
-              )}
-              {abierto.costesUso.length > 0 && (
-                <section>
-                  <h3 className="pb-1 text-sm font-semibold">Costes de uso (aparte, sin recargo)</h3>
-                  <ul className="list-disc space-y-0.5 pl-4 text-sm">{abierto.costesUso.map((t) => <li key={t}>{t}</li>)}</ul>
-                </section>
-              )}
-              {abierto.notas.length > 0 && (
-                <section className="rounded-lg border border-primary/30 bg-primary/5 p-3">
-                  <h3 className="pb-1 text-sm font-semibold">Notas para el comercial</h3>
-                  <ul className="list-disc space-y-0.5 pl-4 text-sm">{abierto.notas.map((t) => <li key={t}>{t}</li>)}</ul>
-                </section>
-              )}
-              {abierto.implementacion && (
-                <Button className="w-fit" variant={elegidos.includes(abierto.id) ? "secondary" : "default"} onClick={() => alternar(abierto.id)}>
-                  {elegidos.includes(abierto.id) ? "Quitar del paquete" : "Añadir al paquete"}
-                </Button>
-              )}
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
