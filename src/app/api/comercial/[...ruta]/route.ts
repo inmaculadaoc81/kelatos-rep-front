@@ -15,7 +15,6 @@ interface Regla { metodo: Metodo; patron: RegExp; admin: boolean }
 const REGLAS: Regla[] = [
   // agente y admin
   { metodo: "GET", patron: /^cola$/, admin: false },
-  { metodo: "GET", patron: /^seller\/hoy$/, admin: false },
   { metodo: "GET", patron: /^filtros$/, admin: false },
   { metodo: "GET", patron: /^contactos$/, admin: false },
   { metodo: "POST", patron: /^contactos$/, admin: false },

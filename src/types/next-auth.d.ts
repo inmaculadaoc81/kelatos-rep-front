@@ -22,8 +22,6 @@ declare module "next-auth" {
       accesoCompleto: boolean;
       /** Cuenta de agente comercial (tabla comercial_agentes): solo ve el panel Comercial. Ver src/lib/comercial.ts y proxy.ts. */
       comercial: boolean;
-      /** Rol dentro del panel Comercial: setter (llama en frío) o seller (cierra). */
-      comercialRol: "setter" | "seller";
     } & DefaultSession["user"];
   }
 }
@@ -41,6 +39,5 @@ declare module "@auth/core/jwt" {
     accesoCompleto?: boolean;
     /** Agente comercial activo — se consulta junto a asistencia.empleados (ver src/auth.ts). */
     comercial?: boolean;
-    comercialRol?: "setter" | "seller";
   }
 }

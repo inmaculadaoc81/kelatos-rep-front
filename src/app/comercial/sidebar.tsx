@@ -34,8 +34,7 @@ const CONTROL: ItemNavegacionBase = { label: "Control diario", href: "/comercial
 const BAJAS: ItemNavegacionBase = { label: "Bajas de correo", href: "/comercial/admin/bajas", icon: Sms };
 const ACTIVIDAD: ItemNavegacionBase = { label: "Actividad", href: "/comercial/admin/actividad", icon: Chart };
 
-export function ComercialSidebar({ session, admin, rol = "setter" }: { session: Session | null; admin: boolean; rol?: "setter" | "seller" }) {
-  const seller = rol === "seller" && !admin;
+export function ComercialSidebar({ session, admin }: { session: Session | null; admin: boolean }) {
   const pathname = usePathname();
   return (
     <Sidebar collapsible="icon">
@@ -58,18 +57,16 @@ export function ComercialSidebar({ session, admin, rol = "setter" }: { session: 
             <SidebarMenu className="gap-1.5">
               <ItemDirecto item={HOY} pathname={pathname} />
               <ItemDirecto item={CONTACTOS} pathname={pathname} />
-              {!seller && (
-                <GrupoAnidado
-                  titulo="Scrapping"
-                  icon={SearchNormal1}
-                  pathname={pathname}
-                  subgrupos={[
-                    { titulo: "Instagram", icon: Message, items: [INSTAGRAM, INSTAGRAM_SIN, REELS] },
-                    { titulo: "Google Maps", icon: Location, items: [MAPS_LEADS, MAPS_BUSCAR] },
-                  ]}
-                />
-              )}
-              {!seller && <ItemDirecto item={HISTORIAL} pathname={pathname} />}
+              <GrupoAnidado
+                titulo="Scrapping"
+                icon={SearchNormal1}
+                pathname={pathname}
+                subgrupos={[
+                  { titulo: "Instagram", icon: Message, items: [INSTAGRAM, INSTAGRAM_SIN, REELS] },
+                  { titulo: "Google Maps", icon: Location, items: [MAPS_LEADS, MAPS_BUSCAR] },
+                ]}
+              />
+              <ItemDirecto item={HISTORIAL} pathname={pathname} />
               <ItemDirecto item={REUNIONES} pathname={pathname} />
               <ItemDirecto item={REUNIONES_CONTACTOS} pathname={pathname} />
               <ItemDirecto item={CORREO} pathname={pathname} />

@@ -221,7 +221,7 @@ export function euros(n: number | null | undefined): string {
 /** Enlace o texto que cada persona guarda para sí. */
 export interface Recurso { id: string; tipo: "enlace" | "texto"; titulo: string; contenido: string; creado_en: string }
 
-export interface AgenteComercial { email: string; nombre: string; activo: boolean; rol?: "setter" | "seller"; contactos?: number }
+export interface AgenteComercial { email: string; nombre: string; activo: boolean; contactos?: number }
 
 export interface ListaComercial {
   id: number;

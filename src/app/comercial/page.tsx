@@ -19,7 +19,7 @@ import { AvisoSinTelefonia, FichaDialog, InsigniaEstado, ResultadoDialog, Select
 interface Resumen { hoy: { llamadas: number; contestadas: number; segundos: number; interesados: number; reuniones: number; ventas: number }; reuniones_proximas: number }
 interface Cola { contactos: Contacto[]; por_estado: Record<string, number> }
 
-function HoySetter() {
+export default function HoyPage() {
   const { admin, email, nombre } = useComercial();
   const softphone = useSoftphone();
   const [agente, setAgente] = useState(admin ? "" : email);
@@ -334,8 +334,4 @@ function Preparacion({ p }: { p: ReturnType<typeof puntosLlamada> }) {
       </div>
     </div>
   );
-}
-
-export default function HoyPage() {
-  return <HoySetter />;
 }

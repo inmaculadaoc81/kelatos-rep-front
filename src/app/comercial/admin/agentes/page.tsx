@@ -14,7 +14,6 @@ export default function AgentesPage() {
   const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [nombre, setNombre] = useState("");
-  const [rol, setRol] = useState<"setter" | "seller">("setter");
   const [guardando, setGuardando] = useState(false);
 
   const cargar = useCallback(async () => {
@@ -35,7 +34,7 @@ export default function AgentesPage() {
     if (!email.trim() || !nombre.trim()) return toast.error("Escribe el correo y el nombre");
     setGuardando(true);
     try {
-      await apiComercial("agentes", { metodo: "POST", cuerpo: { email: email.trim(), nombre: nombre.trim(), rol } });
+      await apiComercial("agentes", { metodo: "POST", cuerpo: { email: email.trim(), nombre: nombre.trim() } });
       setEmail(""); setNombre("");
       toast.success("Agente dado de alta. Ya puede entrar con esa cuenta de Google.");
       void cargar();
@@ -43,17 +42,6 @@ export default function AgentesPage() {
       toast.error(e instanceof Error ? e.message : "No se pudo dar de alta");
     } finally {
       setGuardando(false);
-    }
-  }
-
-  async function cambiarRol(a: AgenteComercial) {
-    const nuevo = a.rol === "seller" ? "setter" : "seller";
-    try {
-      await apiComercial(`agentes/${encodeURIComponent(a.email)}`, { metodo: "PATCH", cuerpo: { rol: nuevo } });
-      toast.success(`${a.nombre} ahora es ${nuevo}. Verá el cambio al volver a entrar o en unos minutos.`);
-      void cargar();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "No se pudo cambiar el rol");
     }
   }
 
@@ -85,13 +73,6 @@ export default function AgentesPage() {
             <label className="mb-1 block text-xs text-muted-foreground">Correo de su cuenta de Google</label>
             <Input className="w-72" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nombre@gmail.com" />
           </div>
-          <div>
-            <label className="mb-1 block text-xs text-muted-foreground">Rol</label>
-            <select className="h-9 rounded-md border bg-background px-2 text-sm" value={rol} onChange={(e) => setRol(e.target.value as "setter" | "seller")}>
-              <option value="setter">Setter (llama en frío)</option>
-              <option value="seller">Seller (cierra reuniones)</option>
-            </select>
-          </div>
           <Button onClick={alta} disabled={guardando}>{guardando ? "Guardando…" : "Dar de alta"}</Button>
         </div>
       </div>
@@ -107,7 +88,6 @@ export default function AgentesPage() {
                 <div className="font-medium">{a.nombre}</div>
                 <div className="text-sm text-muted-foreground">{a.email} · {a.contactos ?? 0} contactos asignados</div>
               </div>
-              <Button variant="outline" size="sm" onClick={() => cambiarRol(a)} title="Cambiar entre setter y seller">{a.rol === "seller" ? "Seller" : "Setter"}</Button>
               <span className={cn("inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium", a.activo ? "bg-green-500/10 text-green-700 dark:text-green-400" : "bg-slate-500/10 text-slate-600 dark:text-slate-300")}>{a.activo ? "Activo" : "Desactivado"}</span>
               <Button variant="outline" size="sm" onClick={() => cambiarActivo(a)}>{a.activo ? "Desactivar" : "Activar"}</Button>
             </li>
