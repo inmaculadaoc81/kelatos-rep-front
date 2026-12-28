@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { apiComercial, fechaHoraCorta, type Avisos } from "@/lib/comercial";
 import { FichaDialog } from "./componentes";
 
-interface Aviso { clave: string; tipo: "llamada" | "reunion"; titulo: string; detalle: string; contactoId: string | null; enlace: string | null; urgente: boolean }
+interface Aviso { clave: string; tipo: "llamada" | "reunion" | "resultado" | "propuesta"; titulo: string; detalle: string; contactoId: string | null; enlace: string | null; urgente: boolean }
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" });
 
@@ -26,7 +26,17 @@ function aLista(d: Avisos): Aviso[] {
     clave: `l-${l.contacto_id}-${l.cuando}`, tipo: "llamada", titulo: `Toca llamar a ${l.empresa}`,
     detalle: `Quedaste el ${fechaHoraCorta(l.cuando)}`, contactoId: l.contacto_id, enlace: null, urgente: ahora - new Date(l.cuando).getTime() < 30 * 60000,
   }));
-  return [...reuniones, ...llamadas];
+  // Reuniones pasadas sin resultado (una por cliente: la misma reunión puede venir del panel y de Cal.com) y propuestas sin respuesta.
+  const vistos = new Set<string>();
+  const resultados: Aviso[] = (d.sin_resultado || []).filter((m) => (vistos.has(m.contacto_id) ? false : (vistos.add(m.contacto_id), true))).map((m) => ({
+    clave: `x-${m.clave}`, tipo: "resultado", titulo: `¿Cómo fue la reunión con ${m.empresa || "el cliente"}?`,
+    detalle: `Fue el ${fechaHoraCorta(m.cuando)}. Anota si asistió, si le mandaste propuesta o si se perdió.`, contactoId: m.contacto_id, enlace: null, urgente: false,
+  }));
+  const propuestas: Aviso[] = (d.propuestas || []).map((p) => ({
+    clave: `p-${p.contacto_id}-${p.dias}`, tipo: "propuesta", titulo: `${p.empresa}: propuesta sin respuesta`,
+    detalle: `Hace ${p.dias} días. Toca preguntarle si la vio.`, contactoId: p.contacto_id, enlace: null, urgente: false,
+  }));
+  return [...reuniones, ...llamadas, ...resultados, ...propuestas];
 }
 
 const LEIDOS = "comercial-avisos-vistos";
@@ -76,12 +86,12 @@ export function CampanaAvisos() {
       <Dialog open={abierta} onOpenChange={setAbierta}>
         <DialogContent className="max-h-[85vh] gap-3 overflow-y-auto sm:max-w-md">
           <DialogTitle>Avisos</DialogTitle>
-          <DialogDescription>Llamadas que ya tocan y reuniones a menos de una hora. Solo avisan con el panel abierto.</DialogDescription>
+          <DialogDescription>Llamadas que ya tocan, reuniones a menos de una hora, reuniones sin resultado y propuestas sin respuesta. Solo avisan con el panel abierto.</DialogDescription>
           {avisos.length === 0 ? <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">No hay nada pendiente ahora mismo.</p> : (
             <ul className="space-y-1.5">
               {avisos.map((a) => (
                 <li key={a.clave} className="flex items-start gap-2 rounded-lg border px-3 py-2 text-sm">
-                  {a.tipo === "reunion" ? <Calendar className="mt-0.5 size-4 shrink-0 text-primary" /> : <Call className="mt-0.5 size-4 shrink-0 text-primary" />}
+                  {a.tipo === "llamada" ? <Call className="mt-0.5 size-4 shrink-0 text-primary" /> : <Calendar className="mt-0.5 size-4 shrink-0 text-primary" />}
                   <div className="min-w-0 flex-1">
                     <div className="font-medium break-words">{a.titulo}</div>
                     <div className="text-xs text-muted-foreground">{a.detalle}</div>

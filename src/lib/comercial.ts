@@ -208,6 +208,10 @@ export interface CorreoContacto { id: string; direccion: "entrada" | "salida"; a
 export interface Avisos {
   llamadas: { contacto_id: string; empresa: string; telefono: string; cuando: string }[];
   reuniones: { clave: string; contacto_id: string | null; empresa: string | null; cuando: string; enlace: string | null }[];
+  /** Reuniones ya pasadas a las que nadie ha anotado qué pasó. */
+  sin_resultado?: { clave: string; contacto_id: string; empresa: string | null; cuando: string }[];
+  /** Propuestas enviadas hace 3 días o más sin respuesta. */
+  propuestas?: { contacto_id: string; empresa: string; cuando: string; dias: number }[];
 }
 
 export function euros(n: number | null | undefined): string {
