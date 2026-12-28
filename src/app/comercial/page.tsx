@@ -12,7 +12,6 @@ import { AvisoCuando, useAhora } from "./reuniones/aviso-cuando";
 import { useSoftphone, type ResumenFinLlamada } from "../(app)/softphone";
 import { useComercial } from "./contexto";
 import { ObjetivosDelDia } from "./objetivos";
-import { HoySeller } from "./hoy-seller";
 import { puntosLlamada } from "./puntos-llamada";
 import { FiltrosSectorCiudad } from "./filtros-contacto";
 import { AvisoSinTelefonia, FichaDialog, InsigniaEstado, ResultadoDialog, SelectorAgente, useLlamarContacto } from "./componentes";
@@ -337,8 +336,6 @@ function Preparacion({ p }: { p: ReturnType<typeof puntosLlamada> }) {
   );
 }
 
-/** Cada rol ve su propio «Hoy»: el setter, la cola de llamadas; el seller, sus reuniones, propuestas y seguimientos. */
 export default function HoyPage() {
-  const { admin, rol } = useComercial();
-  return rol === "seller" && !admin ? <HoySeller /> : <HoySetter />;
+  return <HoySetter />;
 }
