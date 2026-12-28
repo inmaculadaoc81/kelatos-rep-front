@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,12 @@ const aLinea = (a: Automatizacion): Linea => ({ n: a.n, nombre: a.nombre, descri
 
 /** Catálogo de n8nlabs + creador de presupuestos en PDF (con IA local para los textos). */
 export default function PreciosPage() {
+  return <Suspense fallback={null}><Presupuestos /></Suspense>;
+}
+
+function Presupuestos() {
+  const q = useSearchParams();
+  const contactoId = Number(q.get("contacto")) || null;
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState<string>("Todas");
   const [vista, setVista] = useState<"catalogo" | "packs">("catalogo");
@@ -30,10 +37,10 @@ export default function PreciosPage() {
   const [pack, setPack] = useState("");
   const [descuento, setDescuento] = useState("0");
 
-  const [cliente, setCliente] = useState("");
-  const [contacto, setContacto] = useState("");
-  const [email, setEmail] = useState("");
-  const [sector, setSector] = useState("");
+  const [cliente, setCliente] = useState(q.get("empresa") ?? "");
+  const [contacto, setContacto] = useState(q.get("nombre") ?? "");
+  const [email, setEmail] = useState(q.get("email") ?? "");
+  const [sector, setSector] = useState(q.get("sector") ?? "");
   const [titulo, setTitulo] = useState("");
   const [tipo, setTipo] = useState<"completo" | "resumido">("completo");
   const [diasPrueba, setDiasPrueba] = useState("10");
@@ -44,6 +51,7 @@ export default function PreciosPage() {
   const [validez, setValidez] = useState("15");
   const [contexto, setContexto] = useState("");
   const [usarIA, setUsarIA] = useState(true);
+  const [gantt, setGantt] = useState(false);
   const [creando, setCreando] = useState(false);
 
   const visibles = useMemo(() => {
@@ -85,7 +93,7 @@ export default function PreciosPage() {
           cliente, contacto, email, sector, titulo, tipo, pack, lineas,
           descuentoPct: pct, diasPrueba: Number(diasPrueba), entrega, garantiaMeses: Number(garantia),
           mesesGratis: Number(mesesGratis), pagoInicialPct: Number(pagoInicial), validezDias: Number(validez),
-          contexto, usarIA,
+          contexto, usarIA, gantt, contactoId,
         },
       });
       const bin = atob(r.pdf);
@@ -184,7 +192,7 @@ export default function PreciosPage() {
 
         <aside className="space-y-3 xl:sticky xl:top-20" aria-label="Crear presupuesto">
           <section className="space-y-3 rounded-xl border bg-card p-3.5 shadow-sm">
-            <h2 className="text-sm font-semibold">Crear presupuesto</h2>
+            <h2 className="text-sm font-semibold">Crear presupuesto{contactoId ? " · desde la ficha del contacto" : ""}</h2>
             <div className="grid grid-cols-2 gap-2">
               <div className="col-span-2">{campo("Empresa del cliente *", cliente, setCliente)}</div>
               {campo("Persona de contacto", contacto, setContacto)}
@@ -239,6 +247,7 @@ export default function PreciosPage() {
                 ))}
               </div>
               <label className="flex items-center gap-2 text-xs"><Switch checked={usarIA} onCheckedChange={setUsarIA} /> Redactar con IA local</label>
+              <label className="flex items-center gap-2 text-xs"><Switch checked={gantt} onCheckedChange={setGantt} /> Añadir plazos (Gantt)</label>
             </div>
             <p className="text-xs text-muted-foreground">Resumido: menos texto, solo lo esencial, para que el cliente no se maree.</p>
 

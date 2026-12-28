@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { Call, Calendar, Clock, TickCircle, Warning2, Sms } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
@@ -302,6 +303,13 @@ export function FichaContacto({ id, onCambio, onCerrar, onEliminado }: { id: str
           <Button onClick={() => llamar(c)} disabled={ocupado || c.no_llamar} className="gap-1.5"><Call className="size-4" /> Llamar</Button>
           {c.telefono2 && <Button variant="outline" onClick={() => llamar(c, c.telefono2!)} disabled={ocupado || c.no_llamar} className="gap-1.5"><Call className="size-4" /> Otro teléfono</Button>}
           <Button variant={c.estado === "propuesta" ? "default" : "outline"} onClick={() => setVentana("correo")} disabled={c.no_llamar || c.baja_correo} title={c.baja_correo ? "Esta dirección se dio de baja del correo" : undefined} className="gap-1.5"><Sms className="size-4" /> {c.estado === "propuesta" ? "Escribir seguimiento de la propuesta" : "Enviar correo"}</Button>
+          <Link
+            href={`/comercial/precios?${new URLSearchParams({ contacto: String(c.id), empresa: c.empresa, ...(c.contacto ? { nombre: c.contacto } : {}), ...(c.email ? { email: c.email } : {}), ...(c.sector ? { sector: c.sector } : {}) }).toString()}`}
+            title="Abre el catálogo con los datos de este contacto ya rellenados"
+            className="inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-medium hover:bg-muted"
+          >
+            Crear presupuesto
+          </Link>
           <Button variant="outline" onClick={() => setRegistrando({})}>Registrar resultado / nota</Button>
           {c.estado !== "ganado" && <Button variant="outline" onClick={() => setVentana("seguimiento")}>Después de la reunión</Button>}
           <a
