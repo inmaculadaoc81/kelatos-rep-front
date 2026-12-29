@@ -242,6 +242,34 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
 
   const conContacto = (datos?.leads ?? []).filter(tieneContacto).length;
 
+  // Envíos: cuántos leads han recibido cada tipo de mensaje ALGUNA VEZ (aunque después cambiaran de estado), cuántos hoy / últimos 7 días y quién los marcó.
+  // WhatsApp y mensaje de Instagram los marca una persona a mano; el correo lo marca el CRM de correos al enviar (o también a mano).
+  const envios = useMemo(() => {
+    const hoyMadrid = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
+    const hace7 = Date.now() - 7 * 86400000;
+    const tipos = ["whatsapp_enviado", "correo_enviado", "dm_enviado"] as const;
+    const r = Object.fromEntries(tipos.map((k) => [k, { total: 0, hoy: 0, semana: 0, porPersona: {} as Record<string, number> }])) as Record<(typeof tipos)[number], { total: number; hoy: number; semana: number; porPersona: Record<string, number> }>;
+    for (const l of datos?.leads ?? []) {
+      const e = estados[l.usuario];
+      const entradas = e ? [{ estado: e.estado, por: e.por, en: e.en }, ...(e.historial || [])] : [];
+      for (const k of tipos) {
+        const marcas = entradas.filter((x) => x.estado === k);
+        const crm = k === "correo_enviado" && (l.info?.correo_crm?.enviados ?? 0) > 0 ? l.info?.correo_crm?.primer_envio_en : undefined;
+        if (!marcas.length && !crm) continue;
+        const primera = marcas.map((x) => x.en).filter((x): x is string => !!x).sort()[0] || crm;
+        const quien = marcas.find((x) => x.por)?.por || (crm ? "CRM de correos" : "");
+        r[k].total += 1;
+        if (primera) {
+          if (new Date(primera).toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }) === hoyMadrid) r[k].hoy += 1;
+          if (new Date(primera).getTime() >= hace7) r[k].semana += 1;
+        }
+        const nombre = quien ? quien.replace(/@.*/, "") : "sin indicar";
+        r[k].porPersona[nombre] = (r[k].porPersona[nombre] || 0) + 1;
+      }
+    }
+    return r;
+  }, [datos, estados]);
+
   return (
     <div className="space-y-4 p-4">
       <div>
@@ -254,6 +282,18 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
 
       {datos && (
         <>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {([["whatsapp_enviado", "WhatsApp enviados", "marcados a mano"], ["correo_enviado", "Correos enviados", "CRM de correos"], ["dm_enviado", "Mensajes de Instagram", "marcados a mano"]] as const).map(([k, t, sub]) => (
+              <div key={k} className="rounded-lg border bg-card p-3">
+                <p className="text-xs text-muted-foreground">{t} · {sub}</p>
+                <p className="text-2xl font-semibold leading-tight">{envios[k].total}</p>
+                <p className="text-xs text-muted-foreground">Hoy {envios[k].hoy} · últimos 7 días {envios[k].semana}</p>
+                {Object.keys(envios[k].porPersona).length > 0 && (
+                  <p className="mt-1 text-xs text-muted-foreground">{Object.entries(envios[k].porPersona).sort((x, y) => y[1] - x[1]).map(([n, c]) => `${n} ${c}`).join(" · ")}</p>
+                )}
+              </div>
+            ))}
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative w-full sm:w-72">
               <SearchNormal1 className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
