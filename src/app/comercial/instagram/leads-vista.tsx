@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ArrowDown2, SearchNormal1 } from "@/lib/icons";
+import { ArrowDown2, Message, SearchNormal1, Sms } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -142,6 +142,7 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
   const [datosSel, setDatosSel] = useState<DatoK[]>([]);
   const [soloPalabra, setSoloPalabra] = useState(false);
   const [filtroEstado, setFiltroEstado] = useState("");
+  const [filtroEnvio, setFiltroEnvio] = useState<"" | "whatsapp_enviado" | "correo_enviado" | "dm_enviado">("");
   const [estados, setEstados] = useState<Record<string, EntradaEstado>>({});
   const [nota, setNota] = useState("");
   const [guardando, setGuardando] = useState(false);
@@ -166,6 +167,35 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
   const paises = useMemo(() => unicos((l) => l.pais), [datos]); // eslint-disable-line react-hooks/exhaustive-deps
   const tipos = useMemo(() => unicos((l) => l.tipo), [datos]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Envíos: cuántos leads han recibido cada tipo de mensaje ALGUNA VEZ (aunque después cambiaran de estado), cuántos hoy / últimos 7 días y quién los marcó.
+  // WhatsApp y mensaje de Instagram los marca una persona a mano; el correo lo marca el CRM de correos al enviar (o también a mano).
+  const envios = useMemo(() => {
+    const hoyMadrid = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
+    const hace7 = Date.now() - 7 * 86400000;
+    const tipos = ["whatsapp_enviado", "correo_enviado", "dm_enviado"] as const;
+    const r = Object.fromEntries(tipos.map((k) => [k, { total: 0, hoy: 0, semana: 0, porPersona: {} as Record<string, number>, quienes: new Set<string>() }])) as Record<(typeof tipos)[number], { total: number; hoy: number; semana: number; porPersona: Record<string, number>; quienes: Set<string> }>;
+    for (const l of datos?.leads ?? []) {
+      const e = estados[l.usuario];
+      const entradas = e ? [{ estado: e.estado, por: e.por, en: e.en }, ...(e.historial || [])] : [];
+      for (const k of tipos) {
+        const marcas = entradas.filter((x) => x.estado === k);
+        const crm = k === "correo_enviado" && (l.info?.correo_crm?.enviados ?? 0) > 0 ? l.info?.correo_crm?.primer_envio_en : undefined;
+        if (!marcas.length && !crm) continue;
+        const primera = marcas.map((x) => x.en).filter((x): x is string => !!x).sort()[0] || crm;
+        const quien = marcas.find((x) => x.por)?.por || (crm ? "CRM de correos" : "");
+        r[k].total += 1;
+        r[k].quienes.add(l.usuario);
+        if (primera) {
+          if (new Date(primera).toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }) === hoyMadrid) r[k].hoy += 1;
+          if (new Date(primera).getTime() >= hace7) r[k].semana += 1;
+        }
+        const nombre = quien ? quien.replace(/@.*/, "") : "sin indicar";
+        r[k].porPersona[nombre] = (r[k].porPersona[nombre] || 0) + 1;
+      }
+    }
+    return r;
+  }, [datos, estados]);
+
   const filtrados = useMemo(() => {
     const q = buscar.trim().toLowerCase();
     const f = (datos?.leads ?? []).filter((l) => {
@@ -173,6 +203,7 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
       if (pais && l.pais !== pais) return false;
       if (tipo && l.tipo !== tipo) return false;
       if (filtroEstado && estadoDe(l) !== filtroEstado) return false;
+      if (filtroEnvio && !envios[filtroEnvio].quienes.has(l.usuario)) return false;
       if (datosSel.some((k) => !tieneDato(l, k))) return false;
       if (soloPalabra && l.pidio_palabra !== "sí") return false;
       if (!q) return true;
@@ -184,9 +215,9 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
       const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "es");
       return c * dir || a.n - b.n;
     });
-  }, [datos, estados, buscar, creador, pais, tipo, filtroEstado, vista, datosSel, soloPalabra, orden]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [datos, estados, envios, filtroEnvio, buscar, creador, pais, tipo, filtroEstado, vista, datosSel, soloPalabra, orden]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { setPagina(1); }, [buscar, creador, pais, tipo, filtroEstado, vista, datosSel, soloPalabra, orden, porPagina]);
+  useEffect(() => { setPagina(1); }, [buscar, creador, pais, tipo, filtroEstado, filtroEnvio, vista, datosSel, soloPalabra, orden, porPagina]);
   const totalPaginas = Math.max(1, Math.ceil(filtrados.length / porPagina));
   const paginaActual = Math.min(pagina, totalPaginas);
   const lista = filtrados.slice((paginaActual - 1) * porPagina, paginaActual * porPagina);
@@ -242,33 +273,6 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
 
   const conContacto = (datos?.leads ?? []).filter(tieneContacto).length;
 
-  // Envíos: cuántos leads han recibido cada tipo de mensaje ALGUNA VEZ (aunque después cambiaran de estado), cuántos hoy / últimos 7 días y quién los marcó.
-  // WhatsApp y mensaje de Instagram los marca una persona a mano; el correo lo marca el CRM de correos al enviar (o también a mano).
-  const envios = useMemo(() => {
-    const hoyMadrid = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
-    const hace7 = Date.now() - 7 * 86400000;
-    const tipos = ["whatsapp_enviado", "correo_enviado", "dm_enviado"] as const;
-    const r = Object.fromEntries(tipos.map((k) => [k, { total: 0, hoy: 0, semana: 0, porPersona: {} as Record<string, number> }])) as Record<(typeof tipos)[number], { total: number; hoy: number; semana: number; porPersona: Record<string, number> }>;
-    for (const l of datos?.leads ?? []) {
-      const e = estados[l.usuario];
-      const entradas = e ? [{ estado: e.estado, por: e.por, en: e.en }, ...(e.historial || [])] : [];
-      for (const k of tipos) {
-        const marcas = entradas.filter((x) => x.estado === k);
-        const crm = k === "correo_enviado" && (l.info?.correo_crm?.enviados ?? 0) > 0 ? l.info?.correo_crm?.primer_envio_en : undefined;
-        if (!marcas.length && !crm) continue;
-        const primera = marcas.map((x) => x.en).filter((x): x is string => !!x).sort()[0] || crm;
-        const quien = marcas.find((x) => x.por)?.por || (crm ? "CRM de correos" : "");
-        r[k].total += 1;
-        if (primera) {
-          if (new Date(primera).toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }) === hoyMadrid) r[k].hoy += 1;
-          if (new Date(primera).getTime() >= hace7) r[k].semana += 1;
-        }
-        const nombre = quien ? quien.replace(/@.*/, "") : "sin indicar";
-        r[k].porPersona[nombre] = (r[k].porPersona[nombre] || 0) + 1;
-      }
-    }
-    return r;
-  }, [datos, estados]);
 
   return (
     <div className="space-y-4 p-4">
@@ -283,15 +287,29 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
       {datos && (
         <>
           <div className="grid gap-2 sm:grid-cols-3">
-            {([["whatsapp_enviado", "WhatsApp enviados", "marcados a mano"], ["correo_enviado", "Correos enviados", "CRM de correos"], ["dm_enviado", "Mensajes de Instagram", "marcados a mano"]] as const).map(([k, t, sub]) => (
-              <div key={k} className="rounded-lg border bg-card p-3">
-                <p className="text-xs text-muted-foreground">{t} · {sub}</p>
-                <p className="text-2xl font-semibold leading-tight">{envios[k].total}</p>
-                <p className="text-xs text-muted-foreground">Hoy {envios[k].hoy} · últimos 7 días {envios[k].semana}</p>
-                {Object.keys(envios[k].porPersona).length > 0 && (
-                  <p className="mt-1 text-xs text-muted-foreground">{Object.entries(envios[k].porPersona).sort((x, y) => y[1] - x[1]).map(([n, c]) => `${n} ${c}`).join(" · ")}</p>
-                )}
-              </div>
+            {([
+              ["whatsapp_enviado", "WhatsApp enviados", "marcados a mano", "bg-teal-500/10 text-teal-600 dark:text-teal-400", Message],
+              ["correo_enviado", "Correos enviados", "CRM de correos", "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400", Sms],
+              ["dm_enviado", "Mensajes de Instagram", "marcados a mano", "bg-fuchsia-500/10 text-fuchsia-600 dark:text-fuchsia-400", Message],
+            ] as const).map(([k, t, sub, color, Icono]) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={filtroEnvio === k}
+                title={filtroEnvio === k ? "Quitar el filtro" : "Ver solo estos leads"}
+                onClick={() => setFiltroEnvio(filtroEnvio === k ? "" : k)}
+                className={cn("flex items-center gap-3 rounded-lg border bg-card p-3 text-left transition-colors hover:bg-muted/40", filtroEnvio === k && "ring-2 ring-primary/50")}
+              >
+                <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-md", color)}><Icono className="size-5" /></span>
+                <span className="min-w-0">
+                  <span className="block truncate text-xs text-muted-foreground">{t} · {sub}</span>
+                  <span className="block text-2xl leading-tight font-semibold tabular-nums">{envios[k].total}</span>
+                  <span className="block text-xs text-muted-foreground">Hoy {envios[k].hoy} · últimos 7 días {envios[k].semana}</span>
+                  {Object.keys(envios[k].porPersona).length > 0 && (
+                    <span className="mt-0.5 block truncate text-xs text-muted-foreground">{Object.entries(envios[k].porPersona).sort((x, y) => y[1] - x[1]).map(([n, c]) => `${n} ${c}`).join(" · ")}</span>
+                  )}
+                </span>
+              </button>
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-2">
