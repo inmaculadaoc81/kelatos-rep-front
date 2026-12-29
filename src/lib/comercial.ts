@@ -1,8 +1,9 @@
 import { esSuperadmin } from "@/lib/superadmin";
+import { EMPLEADO_CONTENIDO_ID } from "@/lib/contenido-acceso";
 
 /** Panel «Comercial»: agentes comerciales que llaman a listas de empresas, registran el resultado y agendan reuniones. */
 
-type Usuario = { role?: string | null; email?: string | null; comercial?: boolean | null } | null | undefined;
+type Usuario = { role?: string | null; email?: string | null; comercial?: boolean | null; asistenciaEmpleadoId?: number | null } | null | undefined;
 
 /** Administradores y superadmins: ven y gestionan todo el panel (listas, agentes, actividad). */
 export function puedeAdministrarComercial(user: Usuario): boolean {
@@ -14,8 +15,18 @@ export function esAgenteComercial(user: Usuario): boolean {
   return !!user && user.comercial === true;
 }
 
+/** La community manager (empleada 23): entra al panel Comercial SOLO a la parte de Instagram (leads, sin contacto y reels virales) para procesar vídeos y cuentas. */
+export function esSoloInstagramComercial(user: Usuario): boolean {
+  return !!user && !puedeAdministrarComercial(user) && !esAgenteComercial(user) && user.asistenciaEmpleadoId === EMPLEADO_CONTENIDO_ID;
+}
+
+/** Rutas del panel Comercial que ve quien solo procesa Instagram. */
+export function rutaComercialInstagram(ruta: string): boolean {
+  return /^\/comercial\/(instagram|reels)(\/|$)/.test(ruta);
+}
+
 export function puedeVerComercial(user: Usuario): boolean {
-  return puedeAdministrarComercial(user) || esAgenteComercial(user);
+  return puedeAdministrarComercial(user) || esAgenteComercial(user) || esSoloInstagramComercial(user);
 }
 
 export type EstadoContacto = "pendiente" | "no_contesta" | "volver_a_llamar" | "interesado" | "reunion" | "propuesta" | "no_interesa" | "erroneo" | "ganado" | "perdido";

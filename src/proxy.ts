@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { esSuperadmin, puedeVerTransferencias, puedeVerEfectivoSoloLectura, aterrizaEnFichaje, esCuentaEmpleadosRestringida, COOKIE_IR_DASHBOARD } from "@/lib/superadmin";
 import { puedeVerEquiposEntregados } from "@/lib/equipos-entregados";
 import { esProgramadorContenido } from "@/lib/programador-contenido";
+import { esSoloInstagramComercial, rutaComercialInstagram } from "@/lib/comercial";
 import { comprobarAccesoLocal, comprobarAccesoRemotos } from "@/lib/acceso-local";
 import { tienePermiso, permisosAplicadosDe } from "@/lib/permisos";
 import { esUsuarioRedes, esRutaRedesSociales } from "@/lib/redes-sociales-acceso";
@@ -248,6 +249,7 @@ export default auth(async (req) => {
     !/^\/(api\/)?rrhh(\/|$)/.test(req.nextUrl.pathname) &&
     // El chat interno lo usan también quienes solo fichan.
     !req.nextUrl.pathname.startsWith("/api/chat/") &&
+    !(esSoloInstagramComercial(req.auth?.user) && (rutaComercialInstagram(req.nextUrl.pathname) || req.nextUrl.pathname.startsWith("/api/comercial/"))) &&
     !(esProgramadorContenido(req.auth?.user) && (enProgramarContenido || req.nextUrl.pathname.startsWith("/api/agentes-v2/") || req.nextUrl.pathname.startsWith("/redes-sociales"))) &&
     !(esUsuarioRedes(req.auth?.user) && (esRutaRedesSociales(req.nextUrl.pathname) || req.nextUrl.pathname.startsWith("/api/agentes-v2/")))
   ) {

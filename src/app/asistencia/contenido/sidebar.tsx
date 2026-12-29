@@ -37,7 +37,7 @@ const GRUPOS: GrupoNavegacionBase[] = [
   {
     titulo: "Redes sociales",
     icon: Video,
-    items: [{ label: "Programar carruseles", href: "/agentes-v2/programar", icon: Calendar }],
+    items: [{ label: "Programar carruseles", href: "/agentes-v2/programar", icon: Calendar }, { label: "Scrapping de Instagram", href: "/comercial/instagram", icon: Video }],
   },
 ];
 

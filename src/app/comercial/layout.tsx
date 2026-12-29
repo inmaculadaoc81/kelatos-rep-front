@@ -1,7 +1,7 @@
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
-import { puedeAdministrarComercial, puedeVerComercial } from "@/lib/comercial";
+import { esSoloInstagramComercial, puedeAdministrarComercial, puedeVerComercial } from "@/lib/comercial";
 import { SoftphoneProvider } from "../(app)/softphone";
 import { ComercialProvider } from "./contexto";
 import { ComercialSidebar } from "./sidebar";
@@ -20,7 +20,7 @@ export default async function ComercialLayout({ children }: { children: React.Re
     <SoftphoneProvider>
       <ComercialProvider valor={{ admin, email: session.user.email.toLowerCase(), nombre: session.user.name || session.user.email }}>
         <SidebarProvider>
-          <ComercialSidebar session={session} admin={admin} />
+          <ComercialSidebar session={session} admin={admin} soloInstagram={esSoloInstagramComercial(session.user)} />
           <SidebarInset>
             <ComercialHeader admin={admin} />
             <main className="flex-1 p-6">{children}</main>

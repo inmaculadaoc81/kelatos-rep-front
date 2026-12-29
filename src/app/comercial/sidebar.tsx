@@ -34,14 +34,14 @@ const CONTROL: ItemNavegacionBase = { label: "Control diario", href: "/comercial
 const BAJAS: ItemNavegacionBase = { label: "Bajas de correo", href: "/comercial/admin/bajas", icon: Sms };
 const ACTIVIDAD: ItemNavegacionBase = { label: "Actividad", href: "/comercial/admin/actividad", icon: Chart };
 
-export function ComercialSidebar({ session, admin }: { session: Session | null; admin: boolean }) {
+export function ComercialSidebar({ session, admin, soloInstagram = false }: { session: Session | null; admin: boolean; soloInstagram?: boolean }) {
   const pathname = usePathname();
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="border-b border-sidebar-border">
         <div className="flex items-center gap-2 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-1">
           <Link
-            href={admin ? "/" : "/comercial"}
+            href={admin ? "/" : soloInstagram ? "/asistencia/contenido" : "/comercial"}
             className="flex h-10 items-center rounded-md bg-white px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-1.5"
             aria-label="Inicio"
           >
@@ -55,6 +55,13 @@ export function ComercialSidebar({ session, admin }: { session: Session | null; 
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu className="gap-1.5">
+              {soloInstagram ? (
+                <>
+                  <ItemDirecto item={INSTAGRAM} pathname={pathname} />
+                  <ItemDirecto item={INSTAGRAM_SIN} pathname={pathname} />
+                  <ItemDirecto item={REELS} pathname={pathname} />
+                </>
+              ) : (<>
               <ItemDirecto item={HOY} pathname={pathname} />
               <ItemDirecto item={CONTACTOS} pathname={pathname} />
               <GrupoAnidado
@@ -76,6 +83,7 @@ export function ComercialSidebar({ session, admin }: { session: Session | null; 
               <ItemDirecto item={GUION} pathname={pathname} />
               <ItemDirecto item={RECURSOS} pathname={pathname} />
               <ItemDirecto item={PRECIOS} pathname={pathname} />
+              </>)}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

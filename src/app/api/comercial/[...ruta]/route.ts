@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { kelatosApiGet, kelatosApiPost } from "@/lib/kelatos-api";
-import { esAgenteComercial, puedeAdministrarComercial } from "@/lib/comercial";
+import { esAgenteComercial, esSoloInstagramComercial, puedeAdministrarComercial } from "@/lib/comercial";
 
 /**
  * Proxy hacia /v1/comercial/* con lista cerrada de rutas.
@@ -110,11 +110,13 @@ async function resolver(req: Request, params: Promise<{ ruta: string[] }>, metod
   const user = session?.user;
   const email = (user?.email || "").toLowerCase();
   const admin = puedeAdministrarComercial(user);
-  if (!email || !(admin || esAgenteComercial(user))) return NextResponse.json({ ok: false, error: "Sin acceso" }, { status: 403 });
+  if (!email || !(admin || esAgenteComercial(user) || esSoloInstagramComercial(user))) return NextResponse.json({ ok: false, error: "Sin acceso" }, { status: 403 });
 
   const ruta = (await params).ruta.join("/");
   const regla = REGLAS.find((r) => r.metodo === metodo && r.patron.test(ruta));
   if (!regla) return NextResponse.json({ ok: false, error: "Ruta no válida" }, { status: 404 });
+  // Quien solo procesa Instagram (la community manager): únicamente el scrapping de Instagram y lo que usan sus fichas; nada de ventas, listas ni llamadas.
+  if (esSoloInstagramComercial(user) && !/^(ig\/|leads-instagram|contactos(\/|$)|filtros$|avisos$|resumen$|presupuesto|correo\/plantillas$)/.test(ruta)) return NextResponse.json({ ok: false, error: "Sin acceso" }, { status: 403 });
   if (regla.admin && !admin) return NextResponse.json({ ok: false, error: "Solo un administrador puede hacer esto" }, { status: 403 });
 
   try {
