@@ -25,11 +25,18 @@ function fechaES(iso: string | null): string {
   return `${dd}/${m}/${y}`;
 }
 
+/** Mismo texto que la pantalla: la original positiva guardada como «Devolución» se muestra «Rectificada». */
+function estadoMostrado(f: FacturaCliente): string {
+  const e = estadoFacturaDerivado(f);
+  return e === "Devolución" && f.tipo !== "rectificativa" && !(f.total < 0) ? "Rectificada" : e;
+}
+
 /** Importe con IVA con el signo correcto: una rectificativa/devolución resta (aunque en origen venga en positivo). */
 function importeFirmado(f: FacturaCliente): number {
   const m = montoConIva(f);
-  const estado = estadoFacturaDerivado(f);
-  return f.tipo === "rectificativa" || estado === "Devolución" ? -Math.abs(m) : m;
+  // Solo resta la rectificativa (o un importe ya negativo). La factura original que se rectificó sigue guardada como «Devolución» en la base
+  // (la pantalla la muestra «Rectificada»), pero su importe es POSITIVO: ya se cobró y la rectificativa lo compensa con su propio importe negativo.
+  return f.tipo === "rectificativa" || m < 0 ? -Math.abs(m) : m;
 }
 
 /** Cómo se reparte el cobro de un documento entre formas de pago (las «multiforma» se desglosan). */
@@ -133,7 +140,7 @@ export async function descargarXlsxFacturasClientes(lista: FacturaCliente[], des
       euro(total),
       formaPagoLabel(f),
       f.banco || "",
-      estadoFacturaDerivado(f),
+      estadoMostrado(f),
       f.url || "",
     ]);
   }
