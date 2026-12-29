@@ -75,6 +75,20 @@ const tieneDato = (l: LeadInstagram, k: DatoK): boolean => {
     case "direccion": return !!(l.direccion || i?.direccion || i?.ciudad);
   }
 };
+/** Marca del correo automático (lo avisa el CRM de correos al enviar): «Correo enviado», aperturas, rebote, baja o respuesta. */
+function InsigniaCorreo({ c }: { c?: InfoContacto["correo_crm"] }) {
+  if (!c?.estado) return null;
+  const mapa: Record<string, { t: string; color: string }> = {
+    enviado: { t: "Correo enviado", color: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400" },
+    "respondió": { t: "Respondió al correo", color: "bg-green-500/10 text-green-700 dark:text-green-400" },
+    rebotado: { t: "Correo rebotó", color: "bg-red-500/10 text-red-700 dark:text-red-400" },
+    baja: { t: "Se dio de baja", color: "bg-amber-500/10 text-amber-700 dark:text-amber-400" },
+  };
+  const m = mapa[c.estado] ?? { t: `Correo: ${c.estado}`, color: "bg-slate-500/10 text-slate-600" };
+  const extra = [c.aperturas ? `${c.aperturas} ${c.aperturas === 1 ? "apertura" : "aperturas"}` : "", c.clics ? `${c.clics} ${c.clics === 1 ? "clic" : "clics"}` : ""].filter(Boolean).join(" · ");
+  const detalle = [c.asunto ? `Asunto: ${c.asunto}` : "", c.ultimo_envio_en ? `Enviado: ${new Date(c.ultimo_envio_en).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}` : "", c.enviados && c.enviados > 1 ? `${c.enviados} correos enviados` : "", extra, c.campana ? `Campaña: ${c.campana}` : ""].filter(Boolean).join("\n");
+  return <span className={cn("inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", m.color)} title={detalle || undefined}>✉ {m.t}{extra ? ` · ${extra}` : ""}</span>;
+}
 const fechaCorta = (iso?: string) => (iso ? new Date(iso).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
 
 const colorNota = (n: number) => (n >= 60 ? "bg-green-500/10 text-green-700 dark:text-green-400" : n >= 30 ? "bg-amber-500/10 text-amber-700 dark:text-amber-400" : "bg-slate-500/10 text-slate-600 dark:text-slate-300");
@@ -293,6 +307,7 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
                     <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center gap-1.5">
                         <span className={cn("inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", infoEstado(estadoDe(l)).color)} title={estados[l.usuario]?.por ? `${estados[l.usuario]?.por} · ${fechaCorta(estados[l.usuario]?.en)}` : undefined}>{infoEstado(estadoDe(l)).t}</span>
+                        <InsigniaCorreo c={l.info?.correo_crm} />
                       </div>
                     </td>
                     <td className="max-w-44 px-3 py-2"><div className="truncate">{l.tipo || "—"}</div><div className="truncate text-xs text-muted-foreground">{l.nicho || ""}</div></td>
@@ -338,6 +353,7 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
                     <span>{abierto.usuario}</span>
                     <span className={cn("inline-flex rounded-md px-2 py-0.5 text-xs font-medium tabular-nums", colorNota(abierto.nota))}>Nota {abierto.nota}</span>
                     <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", infoEstado(estadoDe(abierto)).color)}>{infoEstado(estadoDe(abierto)).t}</span>
+                    <InsigniaCorreo c={abierto.info?.correo_crm} />
                   </DialogDescription>
                 </div>
                 <div className="flex flex-wrap gap-2">
