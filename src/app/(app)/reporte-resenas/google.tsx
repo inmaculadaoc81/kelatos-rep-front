@@ -42,7 +42,6 @@ export function PestanaGoogle({ recargar }: { recargar: number }) {
   const [datos, setDatos] = useState<Reporte | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(true);
-  const [filtro, setFiltro] = useState<"todos" | Estado>("todos");
   const [q, setQ] = useState("");
 
   const cargar = useCallback(async (forzar: boolean) => {
@@ -64,28 +63,17 @@ export function PestanaGoogle({ recargar }: { recargar: number }) {
 
   const r = datos?.resumen;
   const busca = q.trim().toLowerCase();
-  const filas = (datos?.filas ?? []).filter((f) => (filtro === "todos" || f.estado === filtro) && (!busca || `${f.cliente} ${f.email} ${f.referencia}`.toLowerCase().includes(busca)));
-
-  const chip = (k: "todos" | Estado, t: string, n?: number) => (
-    <button key={k} onClick={() => setFiltro(k)} className={cn("rounded-md border px-2.5 py-1 text-xs", filtro === k ? "border-amber-500 bg-amber-500/10 font-medium" : "text-muted-foreground hover:text-foreground")}>
-      {t}{n !== undefined ? ` (${n})` : ""}
-    </button>
-  );
+  const filas = (datos?.filas ?? []).filter((f) => f.estado === "reseno" && (!busca || `${f.cliente} ${f.email} ${f.referencia}`.toLowerCase().includes(busca)));
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        {chip("todos", "Todos", r?.enviados)}
-        {chip("reseno", "Dejó reseña", r?.con_resena)}
-        {chip("positiva_sin_resena", "Positiva, sin reseña", r?.positiva_sin_resena)}
-        {chip("negativa", "Respuesta mala", r?.negativas)}
-        {chip("sin_respuesta", "No respondió", r?.sin_respuesta)}
+        <p className="text-sm font-medium">{r ? `${r.con_resena} cliente${r.con_resena === 1 ? "" : "s"} con encuesta enviada dejaron su reseña en Google` : ""}</p>
         <Input className="ml-auto h-8 w-56" placeholder="Buscar cliente o correo…" value={q} onChange={(e) => setQ(e.target.value)} />
         <Button variant="outline" size="icon" className="size-8" title="Volver a leer Google" disabled={cargando} onClick={() => cargar(true)}><Refresh2 className="size-4" /></Button>
       </div>
       <p className="text-xs text-muted-foreground">
-        Clientes a los que se envió la encuesta por correo (últimos 120 días) cruzados por nombre con las reseñas de las fichas de Google.
-        Si no sale reseña, puede que la dejaran con otro nombre. {datos && <>Fichas leídas: {datos.fichas.map((f) => `${f.titulo.split(" ")[0]} ${f.total}`).join(" · ")}.</>}
+        Solo clientes a los que se envió la encuesta por correo (últimos 120 días) y que dejaron reseña en Google, cruzados por nombre. Si alguien reseñó con otro nombre no aparece aquí. {datos && <>Fichas leídas: {datos.fichas.map((f) => `${f.titulo.split(" ")[0]} ${f.total}`).join(" · ")}.</>}
       </p>
       {error && <p className="rounded-md border border-red-500/30 bg-red-500/5 p-3 text-sm text-red-700 dark:text-red-400">{error}</p>}
       {cargando && !datos ? <Skeleton className="h-64 w-full" /> : (
@@ -110,7 +98,7 @@ export function PestanaGoogle({ recargar }: { recargar: number }) {
                   <TableCell className="max-w-md text-sm">{f.resena ? (f.resena.texto ? <p className="line-clamp-3 whitespace-pre-wrap" title={f.resena.texto}>{f.resena.texto}</p> : <span className="text-xs text-muted-foreground">Solo estrellas, sin texto</span>) : "—"}</TableCell>
                 </TableRow>
               ))}
-              {!filas.length && <TableRow><TableCell colSpan={8} className="py-8 text-center text-sm text-muted-foreground">Nada que mostrar con este filtro.</TableCell></TableRow>}
+              {!filas.length && <TableRow><TableCell colSpan={8} className="py-8 text-center text-sm text-muted-foreground">Todavía no hay reseñas de clientes de la encuesta.</TableCell></TableRow>}
             </TableBody>
           </Table>
         </div>
