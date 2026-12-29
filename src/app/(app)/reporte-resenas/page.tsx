@@ -12,11 +12,12 @@ import {
   ETIQUETA_RESPUESTA, ETIQUETA_VEREDICTO, FilaResena, ReporteResenas, ReporteValoraciones, RespuestaEncuesta, TEXTO_PREGUNTA_ENCUESTA, Valoracion, VeredictoEncuesta,
 } from "@/lib/resenas";
 import { PestanaProximosEnvios } from "./proximos-envios";
+import { PestanaGoogle } from "./google";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
 const POR_PAGINA = 15;
-type Pestana = "respuestas" | "malas" | "proximos" | "formulario";
+type Pestana = "respuestas" | "malas" | "proximos" | "formulario" | "google";
 
 const COLOR_RESPUESTA: Record<RespuestaEncuesta, string> = {
   muy_bueno: "bg-green-500/10 text-green-700 dark:text-green-400",
@@ -244,7 +245,7 @@ export default function ReporteResenasPage() {
   }, [pagina, veredictoEfectivo, servicio, desde, hasta, busquedaAplicada]);
 
   useEffect(() => {
-    if (pestana !== "formulario" && pestana !== "proximos") cargar();
+    if (pestana !== "formulario" && pestana !== "proximos" && pestana !== "google") cargar();
   }, [cargar, pestana]);
 
   const total = datos?.totalLista ?? 0;
@@ -283,7 +284,7 @@ export default function ReporteResenasPage() {
             <p className="text-sm text-muted-foreground">Lo que responden los clientes en la encuesta de WhatsApp, las reseñas malas y el formulario de satisfacción</p>
           </div>
         </div>
-        <Button variant="outline" size="icon" className="size-8" onClick={() => (pestana === "proximos" ? setRecargaProximos((n) => n + 1) : cargar())} title="Actualizar" disabled={pestana === "formulario"}>
+        <Button variant="outline" size="icon" className="size-8" onClick={() => (pestana === "proximos" || pestana === "google" ? setRecargaProximos((n) => n + 1) : cargar())} title="Actualizar" disabled={pestana === "formulario"}>
           <Refresh2 className={cn("size-4", cargando && "animate-spin")} />
         </Button>
       </div>
@@ -318,7 +319,7 @@ export default function ReporteResenasPage() {
       </div>
 
       <div className="flex flex-wrap items-center gap-1 border-b" role="tablist">
-        {([["respuestas", "Respuestas de la encuesta"], ["malas", `Reseñas malas${datos ? ` (${datos.negativas})` : ""}`], ["proximos", "Próximos envíos"], ["formulario", "Formulario de satisfacción"]] as const).map(([k, t]) => (
+        {([["respuestas", "Respuestas de la encuesta"], ["malas", `Reseñas malas${datos ? ` (${datos.negativas})` : ""}`], ["proximos", "Próximos envíos"], ["google", "Reseñas en Google"], ["formulario", "Formulario de satisfacción"]] as const).map(([k, t]) => (
           <button
             key={k}
             type="button"
@@ -332,7 +333,7 @@ export default function ReporteResenasPage() {
         ))}
       </div>
 
-      {pestana !== "formulario" && pestana !== "proximos" && (
+      {pestana !== "formulario" && pestana !== "proximos" && pestana !== "google" && (
         <>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative w-full max-w-xs">
@@ -416,6 +417,7 @@ export default function ReporteResenasPage() {
       )}
 
       {pestana === "proximos" && <PestanaProximosEnvios recargar={recargaProximos} />}
+      {pestana === "google" && <PestanaGoogle recargar={recargaProximos} />}
       {pestana === "formulario" && <PestanaFormulario />}
 
       <Dialog open={preguntaAbierta !== null} onOpenChange={(o) => !o && setPreguntaAbierta(null)}>
