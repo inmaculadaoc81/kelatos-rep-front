@@ -11,10 +11,11 @@ import { cn } from "@/lib/utils";
 import { Refresh2, Sms } from "@/lib/icons";
 
 export interface AnalisisNegocio {
+  version?: number; investigacion?: { paginas_leidas: string[]; redes: Record<string, string>; datos_clave: string[]; gancho: number; maps: { valoracion: number | string | null; resenas: number | null } };
   generado_en: string; estado_web: "ok" | "no_accesible" | "sin_web"; motivo_web?: string | null; resumen: string; ya_tiene: string[];
   faltan: { n: number; nombre: string; area: string; motivo: string }[];
   seo: { puntuacion: number | null; nivel: string | null; resumen: string; mejoras: string[]; hallazgos: { gravedad: string; titulo: string }[] };
-  correo: { asunto: string; cuerpo: string; para: string | null };
+  correo: { asunto: string; cuerpo: string; para: string | null; avisos?: string[] };
   reutilizado?: boolean;
 }
 
@@ -59,6 +60,19 @@ export function PanelAnalisis({ negocioId, inicial, correoNegocio, onCambio }: {
       </div>
       {a.resumen && <p className="text-muted-foreground">{a.resumen}</p>}
       {a.estado_web !== "ok" && <p className="rounded-md bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-400">{a.estado_web === "sin_web" ? "No tiene web: la propuesta se basa en su ficha de Google." : a.motivo_web || "No se pudo leer su web."}</p>}
+      {a.investigacion && (a.investigacion.datos_clave.length > 0 || a.investigacion.paginas_leidas.length > 0) && (
+        <div>
+          <p className="mb-1 text-xs font-medium text-muted-foreground">LO QUE HE AVERIGUADO{a.investigacion.paginas_leidas.length > 0 ? ` · ${a.investigacion.paginas_leidas.length} páginas de su web leídas` : ""}</p>
+          <ul className="space-y-1">
+            {a.investigacion.datos_clave.map((d, i) => (
+              <li key={d} className={cn("rounded-md border px-2 py-1 text-xs", i === a.investigacion!.gancho && "border-violet-500/40 bg-violet-500/5")}>
+                {d}{i === a.investigacion!.gancho && <Badge className="ml-1.5 h-4 bg-violet-500/10 px-1.5 text-[10px] font-normal text-violet-700 dark:text-violet-400">Gancho del correo</Badge>}
+              </li>
+            ))}
+          </ul>
+          {Object.keys(a.investigacion.redes).length > 0 && <p className="mt-1 text-xs text-muted-foreground">Redes: {Object.entries(a.investigacion.redes).map(([r, u]) => `${r} @${u}`).join(" · ")}</p>}
+        </div>
+      )}
       <div>
         <p className="mb-1 text-xs font-medium text-muted-foreground">YA USA (visto en su web)</p>
         {a.ya_tiene.length ? <div className="flex flex-wrap gap-1.5">{a.ya_tiene.map((t) => <Badge key={t} variant="secondary" className="font-normal">{t}</Badge>)}</div> : <p className="text-xs text-muted-foreground">No se vio ninguna herramienta de automatización.</p>}
@@ -85,6 +99,7 @@ export function PanelAnalisis({ negocioId, inicial, correoNegocio, onCambio }: {
         <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><Sms className="size-3.5" /> CORREO PROPUESTO · revísalo y edítalo antes de enviarlo</p>
         <Input value={para} onChange={(e) => setPara(e.target.value)} placeholder="Para (correo del negocio)" />
         <Input value={asunto} onChange={(e) => setAsunto(e.target.value)} placeholder="Asunto" />
+        {a.correo.avisos && a.correo.avisos.length > 0 && <p className="text-xs text-amber-700 dark:text-amber-400">Revisa: {a.correo.avisos.join("; ")}.</p>}
         <Textarea rows={11} value={cuerpo} onChange={(e) => setCuerpo(e.target.value)} />
         <div className="flex flex-wrap justify-end gap-2">
           <Button size="sm" variant="outline" onClick={() => void copiar()}>Copiar</Button>
