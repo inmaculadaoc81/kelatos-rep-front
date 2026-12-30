@@ -70,7 +70,7 @@ const PIE = { empresa: "N8n Labs — Automatización de procesos para empresas",
 /** Un correo con aspecto de correo: asunto, de / para / fecha, cuerpo y pie con los datos de la empresa y la baja. Si el CRM mandó el HTML real se muestra tal cual (sin imágenes externas, para no contar aperturas falsas). */
 function TarjetaCorreo({ m, nombre, abierto, onAlternar }: { m: Mensaje; nombre?: string; abierto: boolean; onAlternar: () => void }) {
   const resp = m.e === "respuesta";
-  const html = m.h ? `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><base target="_blank"><style>body{font-family:Arial,sans-serif;font-size:14px;color:#222;margin:12px}</style></head><body>${m.h.replace(/<script[\s\S]*?<\/script>/gi, "")}</body></html>` : null;
+  const html = m.h ? `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><base target="_blank"><style>body{font-family:Arial,sans-serif;font-size:14px;color:#222;margin:12px}</style></head><body>${m.h.replace(/<script[\s\S]*?<\/script>/gi, "").replace(/\shref\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, " data-enlace-desactivado")}</body></html>` : null;
   return (
     <li className={cn("overflow-hidden rounded-xl border", resp ? "border-green-500/40" : "")}>
       <button type="button" onClick={onAlternar} className={cn("block w-full px-4 py-3 text-left", resp ? "bg-green-500/5" : "bg-muted/30")}>
@@ -88,7 +88,8 @@ function TarjetaCorreo({ m, nombre, abierto, onAlternar }: { m: Mensaje; nombre?
       {abierto && (
         <div className="border-t bg-background">
           {html ? (
-            <iframe title={m.a || "correo"} sandbox="allow-popups allow-popups-to-escape-sandbox" srcDoc={html} className="h-80 w-full bg-white" />
+            <><iframe title={m.a || "correo"} sandbox="" srcDoc={html} className="h-80 w-full bg-white" />
+            <p className="border-t bg-amber-50 px-4 py-1.5 text-[11px] text-amber-800">Los enlaces están desactivados aquí (incluido «Darme de baja») para no dar de baja al lead por error.</p></>
           ) : (
             <>
               <p className="whitespace-pre-wrap px-4 py-3 text-sm">{m.t || "El CRM no ha enviado el texto de este correo."}</p>
