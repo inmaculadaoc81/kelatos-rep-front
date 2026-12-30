@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Location } from "@/lib/icons";
+import { ArrowDown2, Location } from "@/lib/icons";
 import { cn } from "@/lib/utils";
 
 const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
@@ -28,21 +28,22 @@ export function SelectorCategoria({ value, onChange, placeholder }: { value: str
   const q = norm(value);
   const lista = useMemo(() => {
     if (!idx.length) return [];
-    if (!q) return idx.slice().sort((a, b) => a.es.localeCompare(b.es, "es")).slice(0, 40);
+    if (!q) return idx.slice().sort((a, b) => a.es.localeCompare(b.es, "es"));
     const empieza = idx.filter((c) => c.n.startsWith(q));
     const contiene = idx.filter((c) => !c.n.startsWith(q) && c.n.includes(q));
     return [...empieza, ...contiene].slice(0, 60);
   }, [idx, q]);
   return (
     <div className="relative">
-      <Input value={value} onChange={(e) => { onChange(e.target.value); setAbierto(true); }} onFocus={() => setAbierto(true)} onBlur={() => setTimeout(() => setAbierto(false), 150)} placeholder={placeholder} autoComplete="off" />
+      <Input value={value} onChange={(e) => { onChange(e.target.value); setAbierto(true); }} onFocus={() => setAbierto(true)} onBlur={() => setTimeout(() => setAbierto(false), 150)} placeholder={placeholder} autoComplete="off" className="pr-9" />
+      <button type="button" tabIndex={-1} aria-label="Ver categorías" onMouseDown={(e) => { e.preventDefault(); setAbierto((a) => !a); }} className="absolute right-1 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:bg-accent"><ArrowDown2 className={cn("size-4 transition", abierto && "rotate-180")} /></button>
       {abierto && (
         <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-72 overflow-y-auto rounded-lg border bg-popover p-1 text-sm shadow-lg">
           {!cats ? <p className="px-2 py-1.5 text-xs text-muted-foreground">Cargando categorías…</p>
             : lista.length === 0 ? <p className="px-2 py-1.5 text-xs text-muted-foreground">Ninguna categoría coincide. Se buscará con lo que has escrito.</p>
             : (
               <>
-                <p className="px-2 pb-1 pt-0.5 text-[11px] text-muted-foreground">{q ? `${lista.length}${lista.length >= 60 ? "+" : ""} categorías de Google Maps` : "Categorías de Google Maps (escribe para filtrar)"}</p>
+                <p className="px-2 pb-1 pt-0.5 text-[11px] text-muted-foreground">{q ? `${lista.length}${lista.length >= 60 ? "+" : ""} categorías de Google Maps` : `${lista.length} categorías de Google Maps (por orden alfabético; escribe para filtrar)`}</p>
                 {lista.map((c) => (
                   <button key={c.id} type="button" onMouseDown={(e) => { e.preventDefault(); onChange(c.es); setAbierto(false); }} className="block w-full rounded-md px-2 py-1.5 text-left hover:bg-accent">{c.es}</button>
                 ))}
