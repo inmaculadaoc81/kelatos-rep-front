@@ -40,6 +40,16 @@ export function PanelMensajes({ cuenta, mensajeBase, perfil, emailsLead, telefon
   const [tels, setTels] = useState<string[]>(telefonosLead);
   const [enviando, setEnviando] = useState(false);
   const [enviado, setEnviado] = useState<string | null>(null);
+  const [progreso, setProgreso] = useState(0);
+  const claveGuardado = `ig-sugerencia:${cuenta}`;
+
+  // Barra de progreso simulada (la IA no informa de su avance): sube rápido al principio y se frena cerca del 92 % hasta que termina.
+  useEffect(() => {
+    if (!cargando) return;
+    setProgreso(4);
+    const t = setInterval(() => setProgreso((p) => (p < 92 ? p + Math.max(0.6, (92 - p) * 0.07) : p)), 400);
+    return () => clearInterval(t);
+  }, [cargando]);
 
   const generar = useCallback(async () => {
     setCargando(true); setError(null); setEnviado(null);
@@ -48,14 +58,34 @@ export function PanelMensajes({ cuenta, mensajeBase, perfil, emailsLead, telefon
       setDm(d.dm); setWa(d.whatsapp); setAsunto(d.asunto); setCuerpo(d.correo);
       const em = [...new Set([...emailsLead, ...d.emails])]; const tl = [...new Set([...telefonosLead, ...d.telefonos])].filter((t) => telDe(t));
       setEmails(em); setTels(tl); setPara((p) => p || em[0] || ""); setTel((t) => t || tl[0] || "");
+      setProgreso(100);
+      try { localStorage.setItem(claveGuardado, JSON.stringify({ dm: d.dm, wa: d.whatsapp, asunto: d.asunto, cuerpo: d.correo, emails: em, tels: tl, en: Date.now() })); } catch { /* sin almacenamiento */ }
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo preparar el mensaje");
       if (mensajeBase) { setDm(mensajeBase); setWa(mensajeBase); }
     } finally { setCargando(false); }
-  }, [cuenta, mensajeBase, emailsLead, telefonosLead]);
+  }, [cuenta, mensajeBase, emailsLead, telefonosLead, claveGuardado]);
 
-  // Se prepara solo al abrir la ficha (y al cambiar de lead).
-  useEffect(() => { void generar(); }, [cuenta]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Al abrir la ficha se recupera el último mensaje guardado de este lead; solo se genera uno nuevo si no hay ninguno o si pulsas «Generar otro».
+  useEffect(() => {
+    try {
+      const g = JSON.parse(localStorage.getItem(claveGuardado) || "null");
+      if (g && typeof g.dm === "string") {
+        setDm(g.dm); setWa(g.wa || ""); setAsunto(g.asunto || ""); setCuerpo(g.cuerpo || "");
+        const em = [...new Set([...emailsLead, ...(g.emails || [])])] as string[]; const tl = [...new Set([...telefonosLead, ...(g.tels || [])])] as string[];
+        setEmails(em); setTels(tl); setPara((p) => p || em[0] || ""); setTel((t) => t || tl[0] || "");
+        setCargando(false);
+        return;
+      }
+    } catch { /* se genera uno nuevo */ }
+    void generar();
+  }, [cuenta]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Lo que el equipo edita a mano también se guarda.
+  useEffect(() => {
+    if (cargando || !dm) return;
+    try { localStorage.setItem(claveGuardado, JSON.stringify({ dm, wa, asunto, cuerpo, emails, tels, en: Date.now() })); } catch { /* sin almacenamiento */ }
+  }, [dm, wa, asunto, cuerpo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const copiar = async (t: string) => { try { await navigator.clipboard.writeText(t); toast.success("Copiado"); } catch { toast.error("No se pudo copiar"); } };
 
@@ -80,7 +110,7 @@ export function PanelMensajes({ cuenta, mensajeBase, perfil, emailsLead, telefon
       <div>
         <div className="flex items-center gap-2">
           <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Mensajes sugeridos</h3>
-          <Button size="sm" variant="ghost" className="ml-auto h-7 px-2 text-xs" disabled={cargando} onClick={() => void generar()}>{cargando ? "Preparando…" : "Regenerar"}</Button>
+          <Button size="sm" variant="ghost" className="ml-auto h-7 px-2 text-xs" disabled={cargando} onClick={() => void generar()}>{cargando ? "Generando…" : "Generar otro"}</Button>
         </div>
         <p className="text-xs text-muted-foreground">Según el tema del vídeo y su negocio. Tú decides si se envía.</p>
       </div>
@@ -90,9 +120,19 @@ export function PanelMensajes({ cuenta, mensajeBase, perfil, emailsLead, telefon
         ))}
       </div>
       {error && <p className="rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-800 dark:text-amber-300">{error}{mensajeBase ? " · se muestra el mensaje genérico." : ""}</p>}
-      {cargando && !dm && <p className="text-sm text-muted-foreground">Preparando un mensaje para esta persona…</p>}
+      {cargando && (
+        <div className="space-y-1.5 rounded-lg border border-violet-500/30 bg-violet-500/5 p-3">
+          <div className="flex items-center justify-between text-xs font-medium text-violet-700 dark:text-violet-300">
+            <span>La IA está preparando un mensaje para esta persona…</span>
+            <span>{Math.round(progreso)} %</span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-violet-500/15">
+            <div className="h-full rounded-full bg-violet-600 transition-all duration-500" style={{ width: `${progreso}%` }} />
+          </div>
+        </div>
+      )}
 
-      {canal === "dm" && (
+      {!cargando && canal === "dm" && (
         <div className="space-y-2">
           <textarea className={cn(campo, "min-h-36")} value={dm} onChange={(e) => setDm(e.target.value)} />
           <div className="flex flex-wrap gap-2">
@@ -103,7 +143,7 @@ export function PanelMensajes({ cuenta, mensajeBase, perfil, emailsLead, telefon
         </div>
       )}
 
-      {canal === "whatsapp" && (
+      {!cargando && canal === "whatsapp" && (
         <div className="space-y-2">
           {tels.length > 0 ? (
             <label className="flex items-center gap-2 text-xs text-muted-foreground">Número
@@ -121,7 +161,7 @@ export function PanelMensajes({ cuenta, mensajeBase, perfil, emailsLead, telefon
         </div>
       )}
 
-      {canal === "correo" && (
+      {!cargando && canal === "correo" && (
         <div className="space-y-2">
           {emails.length === 0 && <p className="text-xs text-muted-foreground">No hay correo guardado. Escríbelo abajo o añádelo en «Añadir un dato».</p>}
           <div className="flex items-center gap-2">
