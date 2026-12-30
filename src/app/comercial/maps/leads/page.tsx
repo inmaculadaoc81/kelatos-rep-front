@@ -17,6 +17,7 @@ import { apiComercial } from "@/lib/comercial";
 import { cn } from "@/lib/utils";
 import { Global, Location, SearchNormal1, Sms, Star1 } from "@/lib/icons";
 import { AnadirDato, FichaContacto, type TipoDato } from "../../ficha-contacto";
+import { PanelAnalisis, ESTADOS_CORREO } from "../analisis-negocio";
 import { type Negocio, BotonLlamarNegocio, emailsDe, infoDe, telsDe, webDe } from "../compartido";
 
 type Lead = Negocio & { consulta: string; lugar: string; creado_por: string };
@@ -56,6 +57,9 @@ export default function LeadsMapsPage() {
   const [abiertoId, setAbiertoId] = useState<number | null>(null);
   const [nota, setNota] = useState("");
   const [guardando, setGuardando] = useState(false);
+  const [pestana, setPestana] = useState("info");
+  const [sel, setSel] = useState<Set<number>>(new Set());
+  const [tanda, setTanda] = useState<{ total: number; hechos: number; fallos: number; activa: boolean } | null>(null);
 
   const cargar = useCallback(async () => {
     try { const d = await apiComercial<{ leads: Lead[] }>("maps/leads"); setLeads(d.leads); setError(null); }
@@ -83,6 +87,40 @@ export default function LeadsMapsPage() {
     .filter((l) => !soloCorreo || emailsDe(l).length > 0)
     .filter((l) => !q || `${l.nombre} ${l.categoria || ""} ${l.direccion || ""} ${telsDe(l).join(" ")} ${emailsDe(l).join(" ")}`.toLowerCase().includes(q));
   const abierto = todos.find((l) => l.id === abiertoId) || null;
+  const idsVisibles = lista.map((l) => l.id);
+  const todosMarcados = idsVisibles.length > 0 && idsVisibles.every((id) => sel.has(id));
+  const marcarTodos = () => setSel(todosMarcados ? new Set() : new Set(idsVisibles));
+  const alternar = (id: number) => setSel((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+
+  // Al volver a la página, si había una tanda en marcha se retoma la barra de progreso.
+  useEffect(() => {
+    void apiComercial<{ progreso: typeof tanda }>("maps/analizar-lote-progreso").then((d) => { if (d.progreso?.activa) { setTanda(d.progreso); } }).catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (!tanda?.activa) return;
+    const t = setInterval(() => {
+      void apiComercial<{ progreso: typeof tanda }>("maps/analizar-lote-progreso").then(async (d) => {
+        if (!d.progreso) return;
+        setTanda(d.progreso);
+        if (!d.progreso.activa) {
+          toast.success(`Análisis terminado: ${d.progreso.hechos - d.progreso.fallos} listos${d.progreso.fallos ? `, ${d.progreso.fallos} sin poder analizar (sin web ni correo)` : ""}`);
+          await cargar();
+        }
+      }).catch(() => {});
+    }, 2500);
+    return () => clearInterval(t);
+  }, [tanda?.activa, cargar]);
+
+  async function analizarSeleccion() {
+    const ids = [...sel];
+    if (!ids.length) return;
+    try {
+      const d = await apiComercial<{ progreso: NonNullable<typeof tanda> }>("maps/analizar-lote", { metodo: "POST", cuerpo: { ids } });
+      if (!d.progreso.total) { toast.info("Los seleccionados ya estaban analizados"); return; }
+      setTanda(d.progreso); setSel(new Set());
+    } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo analizar"); }
+  }
+  async function pararTanda() { try { await apiComercial("maps/analizar-lote-parar", { metodo: "POST", cuerpo: {} }); toast.info("Se parará al terminar los que está haciendo"); } catch { /* nada */ } }
 
   async function guardarEstado(l: Lead, estado: string, notaTexto = "") {
     setGuardando(true);
@@ -141,17 +179,38 @@ export default function LeadsMapsPage() {
                 <span className="ml-auto text-xs text-muted-foreground">{lista.length} de {todos.length}</span>
               </div>
 
+              {(sel.size > 0 || tanda?.activa) && (
+                <div className="space-y-2 rounded-lg border border-violet-500/30 bg-violet-500/5 p-3">
+                  {tanda?.activa ? (
+                    <>
+                      <div className="flex items-center justify-between text-xs font-medium text-violet-700 dark:text-violet-300">
+                        <span>La IA está analizando sus webs y preparando los correos… {tanda.hechos} de {tanda.total}</span>
+                        <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => void pararTanda()}>Parar</Button>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-violet-500/15"><div className="h-full rounded-full bg-violet-600 transition-all duration-500" style={{ width: `${Math.max(4, Math.round((tanda.hechos / Math.max(1, tanda.total)) * 100))}%` }} /></div>
+                    </>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2 text-sm">
+                      <span className="font-medium">{sel.size} seleccionado{sel.size === 1 ? "" : "s"}</span>
+                      <Button size="sm" onClick={() => void analizarSeleccion()}>Buscar su información y preparar el correo</Button>
+                      <Button size="sm" variant="ghost" onClick={() => setSel(new Set())}>Quitar selección</Button>
+                      <span className="text-xs text-muted-foreground">Lee su web, ve qué automatizaciones le encajan y deja un correo sugerido. No envía nada.</span>
+                    </div>
+                  )}
+                </div>
+              )}
               {lista.length === 0 ? (
                 <p className="py-8 text-center text-sm text-muted-foreground">{todos.length === 0 ? "Aún no hay leads. Crea uno desde «Buscar negocios» (botón «Crear lead»)." : "No hay leads con esos filtros."}</p>
               ) : (
                 <Table>
-                  <TableHeader><TableRow><TableHead>Negocio</TableHead><TableHead>Estado</TableHead><TableHead>Contacto</TableHead><TableHead>Valoración</TableHead><TableHead>Web</TableHead><TableHead>Búsqueda</TableHead><TableHead>Creado</TableHead></TableRow></TableHeader>
+                  <TableHeader><TableRow><TableHead className="w-8"><Checkbox checked={todosMarcados} onCheckedChange={marcarTodos} aria-label="Seleccionar todos" /></TableHead><TableHead>Negocio</TableHead><TableHead>Estado</TableHead><TableHead>Contacto</TableHead><TableHead>Valoración</TableHead><TableHead>Web</TableHead><TableHead>SEO</TableHead><TableHead>Le encajaría</TableHead><TableHead>Correo</TableHead><TableHead>Búsqueda</TableHead><TableHead>Creado</TableHead></TableRow></TableHeader>
                   <TableBody>
                     {lista.map((l) => {
                       const e = infoEstado(estadoDe(l));
                       const seg = l.info.seguimiento;
                       return (
-                        <TableRow key={l.id} className="cursor-pointer" onClick={() => { setAbiertoId(l.id); setNota(""); }}>
+                        <TableRow key={l.id} className="cursor-pointer" onClick={() => { setAbiertoId(l.id); setNota(""); setPestana("info"); }}>
+                          <TableCell onClick={(ev) => ev.stopPropagation()}><Checkbox checked={sel.has(l.id)} onCheckedChange={() => alternar(l.id)} aria-label={`Seleccionar ${l.nombre}`} /></TableCell>
                           <TableCell>
                             <div className="flex items-center gap-2.5">
                               <Avatar><AvatarFallback>{iniciales(l.nombre)}</AvatarFallback></Avatar>
@@ -170,6 +229,9 @@ export default function LeadsMapsPage() {
                           </TableCell>
                           <TableCell>{estrellas(l)}</TableCell>
                           <TableCell>{webDe(l) ? <a className="inline-flex max-w-[11rem] items-center gap-1 truncate text-sky-600 hover:underline" onClick={(ev) => ev.stopPropagation()} href={webDe(l)!} target="_blank" rel="noreferrer"><Global className="size-3.5 shrink-0" />{webDe(l)!.replace(/^https?:\/\/(www\.)?/, "").replace(/[/?].*$/, "")}</a> : <span className="text-muted-foreground">—</span>}</TableCell>
+                          <TableCell className="text-xs">{l.info.analisis?.seo?.puntuacion != null ? <span className={cn("rounded-md px-1.5 py-0.5 font-medium", l.info.analisis.seo.puntuacion >= 70 ? "bg-green-500/10 text-green-700" : l.info.analisis.seo.puntuacion >= 50 ? "bg-amber-500/10 text-amber-700" : "bg-red-500/10 text-red-700")}>{l.info.analisis.seo.puntuacion}</span> : <span className="text-muted-foreground">—</span>}</TableCell>
+                          <TableCell className="max-w-[13rem] whitespace-normal text-xs">{l.info.analisis ? (l.info.analisis.faltan.slice(0, 2).map((f) => f.nombre).join(" · ") || "—") : <span className="text-muted-foreground">—</span>}</TableCell>
+                          <TableCell className="text-xs">{l.info.correo_estado ? <Badge variant="outline" className="font-normal">{ESTADOS_CORREO.find((o) => o.v === l.info.correo_estado?.estado)?.t || l.info.correo_estado.estado}</Badge> : l.info.analisis ? <Badge className="bg-violet-500/10 font-normal text-violet-700">Borrador listo</Badge> : <span className="text-muted-foreground">—</span>}</TableCell>
                           <TableCell className="max-w-[12rem] whitespace-normal text-xs text-muted-foreground">{l.consulta} · {l.lugar.split(",")[0]}</TableCell>
                           <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{(l.info.lead_por || l.creado_por).split("@")[0]}{l.info.lead_en ? ` · ${fechaCorta(l.info.lead_en)}` : ""}</TableCell>
                         </TableRow>
@@ -184,7 +246,7 @@ export default function LeadsMapsPage() {
       )}
 
       <Dialog open={!!abierto} onOpenChange={(o) => { if (!o) setAbiertoId(null); }}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
           {abierto && (
             <div className="space-y-3">
               <div className="flex items-center gap-3">
@@ -198,6 +260,14 @@ export default function LeadsMapsPage() {
                   </DialogDescription>
                 </div>
               </div>
+              <Tabs value={pestana} onValueChange={setPestana}>
+                <TabsList>
+                  <TabsTrigger value="info">Información</TabsTrigger>
+                  <TabsTrigger value="correo">Correo sugerido{abierto.info.analisis ? " ✓" : ""}</TabsTrigger>
+                  <TabsTrigger value="seg">Seguimiento</TabsTrigger>
+                </TabsList>
+              </Tabs>
+              {pestana === "info" && (<>
               <div className="grid gap-x-4 gap-y-1.5 rounded-lg border p-3 text-sm sm:grid-cols-[7rem_1fr]">
                 <span className="text-muted-foreground">Dirección</span><span>{abierto.direccion || "—"}</span>
                 <span className="text-muted-foreground">Teléfono</span><span>{telsDe(abierto).join(" · ") || "—"}</span>
@@ -210,6 +280,11 @@ export default function LeadsMapsPage() {
                 <FichaContacto i={infoDe(abierto)} quitar={(tp, v) => void quitarDato(abierto.id, tp, v)} />
                 <div className="mt-2"><AnadirDato onAnadir={(tp, v, et) => anadirDato(abierto.id, tp, v, et)} /></div>
               </div>
+              </>)}
+              {pestana === "correo" && (
+                <PanelAnalisis key={abierto.id} negocioId={abierto.id} inicial={abierto.info.analisis} correoNegocio={emailsDe(abierto)[0]} estadoCorreo={abierto.info.correo_estado?.estado} onCambio={() => void cargar()} />
+              )}
+              {pestana === "seg" && (
               <div className="space-y-2 rounded-lg border p-3">
                 <p className="text-xs font-medium text-muted-foreground">Estado del seguimiento</p>
                 <div className="flex flex-wrap gap-1.5">
@@ -223,6 +298,7 @@ export default function LeadsMapsPage() {
                   </ul>
                 ) : <p className="text-xs text-muted-foreground">Todavía sin seguimiento. Lo que marques lo ven todos los agentes.</p>}
               </div>
+              )}
               <div className="flex flex-wrap items-center justify-end gap-2">
                 {abierto.url_maps && <a className="mr-auto inline-flex items-center gap-1 text-sm text-sky-600 hover:underline" href={abierto.url_maps} target="_blank" rel="noreferrer"><Location className="size-4" /> Abrir en Google Maps</a>}
                 <BotonLlamarNegocio n={abierto} />

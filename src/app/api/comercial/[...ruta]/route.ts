@@ -65,6 +65,8 @@ const REGLAS: Regla[] = [
   { metodo: "POST", patron: /^maps\/busquedas\/\d+\/(analizar-todos|analizar-parar)$/, admin: false },
   { metodo: "GET", patron: /^maps\/busquedas\/\d+\/analizar-progreso$/, admin: false },
   { metodo: "GET", patron: /^maps\/envio-activo$/, admin: false },
+  { metodo: "POST", patron: /^maps\/(analizar-lote|analizar-lote-parar)$/, admin: false },
+  { metodo: "GET", patron: /^maps\/analizar-lote-progreso$/, admin: false },
   { metodo: "GET", patron: /^maps\/leads$/, admin: false },
   // ventas y comisión, seguimiento, correos desde la ficha, «no volver a llamar», avisos y objetivos
   { metodo: "GET", patron: /^ventas$/, admin: false },
