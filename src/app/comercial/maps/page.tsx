@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Call, Global, Location, SearchNormal1, Sms, Star1, UserAdd } from "@/lib/icons";
 import { AnadirDato, FichaContacto, type TipoDato } from "../ficha-contacto";
+import { PanelAnalisis } from "./analisis-negocio";
 import { type Negocio, infoDe, telsDe, emailsDe, webDe, BotonLlamarNegocio } from "./compartido";
 
 interface Busqueda {
@@ -251,7 +252,7 @@ export default function GoogleMapsPage() {
                         <TableCell>
                           <div className="flex items-center gap-2.5">
                             <Avatar><AvatarFallback>{iniciales(n.nombre)}</AvatarFallback></Avatar>
-                            <div className="min-w-0"><p className="max-w-[16rem] truncate font-medium" title={n.nombre}>{n.nombre}</p>{n.categoria && <Badge variant="secondary" className="mt-0.5 h-4 px-1.5 text-[10px] font-normal">{n.categoria}</Badge>}</div>
+                            <div className="min-w-0"><p className="max-w-[16rem] truncate font-medium" title={n.nombre}>{n.nombre}</p>{n.info.analisis && <Badge className="mr-1 mt-0.5 h-4 bg-violet-500/10 px-1.5 text-[10px] font-normal text-violet-700 dark:text-violet-400">Analizado</Badge>}{n.categoria && <Badge variant="secondary" className="mt-0.5 h-4 px-1.5 text-[10px] font-normal">{n.categoria}</Badge>}</div>
                           </div>
                         </TableCell>
                         <TableCell>{estrellas(n)}</TableCell>
@@ -307,6 +308,7 @@ export default function GoogleMapsPage() {
                     <FichaContacto i={infoDe(n)} quitar={(tp, v) => void quitarDato(n.id, tp, v)} />
                     <div className="mt-2"><AnadirDato onAnadir={(tp, v, et) => anadirDato(n.id, tp, v, et)} /></div>
                   </div>
+                  <PanelAnalisis key={n.id} negocioId={n.id} inicial={n.info.analisis} correoNegocio={emailsDe(n)[0]} onCambio={() => void cargar()} />
                   <div className="flex flex-wrap items-center justify-end gap-2">
                     {n.url_maps && <a className="mr-auto inline-flex items-center gap-1 text-sm text-sky-600 hover:underline" href={n.url_maps} target="_blank" rel="noreferrer"><Location className="size-4" /> Abrir en Google Maps</a>}
                     <BotonLlamarNegocio n={n} />

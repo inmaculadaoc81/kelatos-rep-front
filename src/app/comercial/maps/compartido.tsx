@@ -11,7 +11,7 @@ export interface EntradaSeguimiento { estado: string; nota?: string; por?: strin
 export interface Seguimiento extends EntradaSeguimiento { historial?: EntradaSeguimiento[] }
 export interface Negocio {
   id: number; nombre: string; categoria: string | null; valoracion: number | null; resenas: number | null; direccion: string | null; telefono: string | null; web: string | null; url_maps: string | null;
-  info: { emails?: string[]; telefonos?: string[]; whatsapp?: string[]; manual?: InfoContacto["manual"]; seguimiento?: Seguimiento; lead_en?: string; lead_por?: string }; estado: "nuevo" | "descartado" | "lead";
+  info: { analisis?: import("./analisis-negocio").AnalisisNegocio; emails?: string[]; telefonos?: string[]; whatsapp?: string[]; manual?: InfoContacto["manual"]; seguimiento?: Seguimiento; lead_en?: string; lead_por?: string }; estado: "nuevo" | "descartado" | "lead";
 }
 
 
