@@ -144,6 +144,7 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
   const [datosSel, setDatosSel] = useState<DatoK[]>([]);
   const [soloPalabra, setSoloPalabra] = useState(false);
   const [filtroEstado, setFiltroEstado] = useState("");
+  const [enviadoPor, setEnviadoPor] = useState("");
   const [filtroEnvio, setFiltroEnvio] = useState<"" | "whatsapp_enviado" | "correo_enviado" | "dm_enviado">("");
   const [estados, setEstados] = useState<Record<string, EntradaEstado>>({});
   const [nota, setNota] = useState("");
@@ -175,7 +176,7 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
     const hoyMadrid = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
     const hace7 = Date.now() - 7 * 86400000;
     const tipos = ["whatsapp_enviado", "correo_enviado", "dm_enviado"] as const;
-    const r = Object.fromEntries(tipos.map((k) => [k, { total: 0, hoy: 0, semana: 0, porPersona: {} as Record<string, number>, quienes: new Set<string>() }])) as Record<(typeof tipos)[number], { total: number; hoy: number; semana: number; porPersona: Record<string, number>; quienes: Set<string> }>;
+    const r = Object.fromEntries(tipos.map((k) => [k, { total: 0, hoy: 0, semana: 0, porPersona: {} as Record<string, number>, quienes: new Set<string>(), nombrePorLead: {} as Record<string, string> }])) as Record<(typeof tipos)[number], { total: number; hoy: number; semana: number; porPersona: Record<string, number>; quienes: Set<string>; nombrePorLead: Record<string, string> }>;
     for (const l of datos?.leads ?? []) {
       const e = estados[l.usuario];
       const entradas = e ? [{ estado: e.estado, por: e.por, en: e.en }, ...(e.historial || [])] : [];
@@ -198,11 +199,14 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
           if (new Date(primera).getTime() >= hace7) r[k].semana += 1;
         }
         const nombre = quien ? quien.replace(/@.*/, "") : "sin indicar";
+        r[k].nombrePorLead[l.usuario] = nombre;
         r[k].porPersona[nombre] = (r[k].porPersona[nombre] || 0) + 1;
       }
     }
     return r;
   }, [datos, estados]);
+
+  const personasEnvio = useMemo(() => [...new Set(Object.values(envios).flatMap((x) => Object.keys(x.porPersona)))].sort((a, b) => a.localeCompare(b, "es")), [envios]);
 
   const filtrados = useMemo(() => {
     const q = buscar.trim().toLowerCase();
@@ -212,6 +216,7 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
       if (tipo && l.tipo !== tipo) return false;
       if (filtroEstado && estadoDe(l) !== filtroEstado) return false;
       if (filtroEnvio && !envios[filtroEnvio].quienes.has(l.usuario)) return false;
+      if (enviadoPor && !(filtroEnvio ? [filtroEnvio] : (["whatsapp_enviado", "correo_enviado", "dm_enviado"] as const)).some((k) => envios[k].nombrePorLead[l.usuario] === enviadoPor)) return false;
       if (datosSel.some((k) => !tieneDato(l, k))) return false;
       if (soloPalabra && l.pidio_palabra !== "sí") return false;
       if (!q) return true;
@@ -223,9 +228,9 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
       const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "es");
       return c * dir || a.n - b.n;
     });
-  }, [datos, estados, envios, filtroEnvio, buscar, creador, pais, tipo, filtroEstado, vista, datosSel, soloPalabra, orden]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [datos, estados, envios, filtroEnvio, enviadoPor, buscar, creador, pais, tipo, filtroEstado, vista, datosSel, soloPalabra, orden]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { setPagina(1); }, [buscar, creador, pais, tipo, filtroEstado, filtroEnvio, vista, datosSel, soloPalabra, orden, porPagina]);
+  useEffect(() => { setPagina(1); }, [buscar, creador, pais, tipo, filtroEstado, filtroEnvio, enviadoPor, vista, datosSel, soloPalabra, orden, porPagina]);
   const totalPaginas = Math.max(1, Math.ceil(filtrados.length / porPagina));
   const paginaActual = Math.min(pagina, totalPaginas);
   const lista = filtrados.slice((paginaActual - 1) * porPagina, paginaActual * porPagina);
@@ -340,6 +345,10 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
             <select className="h-9 max-w-52 rounded-md border border-input bg-background px-2 text-sm" value={tipo} onChange={(e) => setTipo(e.target.value)} aria-label="Tipo de cuenta">
               <option value="">Todos los tipos</option>
               {tipos.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <select className="h-9 rounded-md border border-input bg-background px-2 text-sm" value={enviadoPor} onChange={(e) => setEnviadoPor(e.target.value)} aria-label="Enviado por" title="Ver solo lo enviado por esa persona o por el CRM de correos">
+              <option value="">Enviado por: todos</option>
+              {personasEnvio.map((p) => <option key={p} value={p}>{p === "CRM de correos" ? "CRM de correos (automático)" : p}</option>)}
             </select>
             <span className="flex flex-wrap items-center gap-1 text-sm"><span className="text-xs text-muted-foreground">Que tengan:</span>
               {DATOS_FILTRO.map((d) => (
