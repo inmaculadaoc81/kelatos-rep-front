@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useSoftphone } from "../(app)/softphone";
 import { CampanaAvisos } from "./avisos";
+import { BotonAyuda } from "./ayuda-guiada";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 
 /** Pasa lo que escriba la persona (600 123 456, 0034…, +51…) a formato internacional; sin prefijo se entiende España. */
@@ -73,6 +74,7 @@ export function ComercialHeader({ admin }: { admin: boolean }) {
         </BreadcrumbList>
       </Breadcrumb>
       <MarcarNumero />
+      <BotonAyuda />
       <CampanaAvisos />
     </header>
   );
