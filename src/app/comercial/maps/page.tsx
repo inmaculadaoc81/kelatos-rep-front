@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Call, Global, Location, SearchNormal1, Sms, Star1, UserAdd } from "@/lib/icons";
 import { AnadirDato, FichaContacto, type TipoDato } from "../ficha-contacto";
+import { SelectorCategoria, BotonCodigoPostal } from "./selectores";
 import { PanelAnalisis, ESTADOS_CORREO } from "./analisis-negocio";
 import { type Negocio, infoDe, telsDe, emailsDe, webDe, BotonLlamarNegocio } from "./compartido";
 
@@ -181,8 +182,8 @@ export default function GoogleMapsPage() {
       <Card>
         <CardContent className="space-y-4">
           <div className="grid gap-3 md:grid-cols-[1fr_1fr_8rem_auto]">
-            <div className="space-y-1"><label className="text-xs font-medium text-muted-foreground">Tipo de negocio</label><Input value={consulta} onChange={(e) => setConsulta(e.target.value)} placeholder="ej. clínicas dentales" /></div>
-            <div className="space-y-1"><label className="text-xs font-medium text-muted-foreground">Ciudad o zona</label><Input value={lugar} onChange={(e) => setLugar(e.target.value)} placeholder="ej. Madrid, España" /></div>
+            <div className="space-y-1"><label className="text-xs font-medium text-muted-foreground">Tipo de negocio</label><SelectorCategoria value={consulta} onChange={setConsulta} placeholder="ej. clínicas dentales (elige de la lista de Google)" /></div>
+            <div className="space-y-1"><div className="flex items-center justify-between"><label className="text-xs font-medium text-muted-foreground">Ciudad o zona</label><BotonCodigoPostal onElegir={setLugar} /></div><Input value={lugar} onChange={(e) => setLugar(e.target.value)} placeholder="ej. Madrid, España" /></div>
             <div className="space-y-1"><label className="text-xs font-medium text-muted-foreground">Cuántos (5–120)</label><Input type="number" min={5} max={120} value={limite} onChange={(e) => setLimite(Number(e.target.value) || 40)} /></div>
             <div className="flex items-end"><Button className="w-full gap-1.5" disabled={enviando || consulta.trim().length < 3 || lugar.trim().length < 2} onClick={() => void buscar()}><SearchNormal1 className="size-4" />{enviando ? "Enviando…" : "Buscar"}</Button></div>
           </div>
