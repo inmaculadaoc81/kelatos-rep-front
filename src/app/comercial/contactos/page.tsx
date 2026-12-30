@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Add, Call, ArrowLeft2, ArrowRight2, SearchNormal1, Profile2User, Clock, CloseCircle, Refresh2, Star, Calendar, CloseSquare, Warning2, TickCircle, DocumentText, Forbidden2, type Icon } from "@/lib/icons";
 import { MetricCard, type TonoMetrica } from "../../(app)/metric-card";
 import { NuevoContactoDialog } from "./nuevo-contacto-dialog";
+import { CorreosEnviadosDialog } from "./correos-enviados-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -44,6 +45,7 @@ export default function ContactosPage() {
   const [pagina, setPagina] = useState(1);
   const [datos, setDatos] = useState<{ total: number; conteos?: Record<string, number>; contactos: Contacto[] } | null>(null);
   const [anadiendo, setAnadiendo] = useState(false);
+  const [verCorreos, setVerCorreos] = useState(false);
   // Si dos cargas se cruzan, solo vale la última.
   const turno = useRef(0);
   const [cargando, setCargando] = useState(true);
@@ -88,9 +90,12 @@ export default function ContactosPage() {
           <h1 className="text-xl font-semibold">Contactos</h1>
           <p className="text-sm text-muted-foreground">{admin ? "Todos los contactos de las listas, de cualquier agente." : "Todos los contactos de tus listas. Busca por empresa, teléfono, ciudad o sector."}</p>
         </div>
-        <Button className="gap-1.5" onClick={() => setAnadiendo(true)}>
-          <Add className="size-4" /> Nuevo contacto
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => setVerCorreos(true)}>Correos enviados</Button>
+          <Button className="gap-1.5" onClick={() => setAnadiendo(true)}>
+            <Add className="size-4" /> Nuevo contacto
+          </Button>
+        </div>
       </div>
       {!softphone.disponible && <AvisoSinTelefonia />}
 
@@ -189,6 +194,7 @@ export default function ContactosPage() {
         </div>
       )}
 
+      {verCorreos && <CorreosEnviadosDialog onCerrar={() => setVerCorreos(false)} />}
       {ficha && <FichaDialog id={ficha} onCerrar={() => setFicha(null)} onCambio={() => void cargar(pagina)} />}
       {anadiendo && (
         <NuevoContactoDialog

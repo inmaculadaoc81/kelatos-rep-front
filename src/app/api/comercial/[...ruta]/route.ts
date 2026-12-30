@@ -21,6 +21,7 @@ const REGLAS: Regla[] = [
   { metodo: "GET", patron: /^presupuesto\/estado\/[a-z0-9]+$/, admin: false },
   { metodo: "GET", patron: /^filtros$/, admin: false },
   { metodo: "GET", patron: /^contactos$/, admin: false },
+  { metodo: "GET", patron: /^correos-enviados$/, admin: false },
   { metodo: "POST", patron: /^contactos$/, admin: false },
   { metodo: "POST", patron: /^contactos\/\d+\/eliminar$/, admin: false },
   { metodo: "POST", patron: /^leads-instagram\/eliminar$/, admin: false },
