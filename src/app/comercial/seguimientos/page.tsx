@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiComercial, fechaHoraCorta } from "@/lib/comercial";
@@ -20,6 +22,44 @@ type Datos = { por_marcar: PorMarcar[]; no_presentados: NoPresentado[]; cal_no_p
 interface NoPresentado { contacto_id: string; empresa: string | null; contacto: string | null; telefono: string | null; email: string | null; asignado_a: string | null; estado: string; proxima_llamada: string | null; no_asistio_en: string; intentos: number; dias: number }
 type Vista = "no_presentados" | "por_marcar" | "vencidos";
 
+interface Borrador { asunto: string; texto: string; para: string | null; cuando: string; automatizaciones: { n: number; nombre: string; motivo: string }[]; avisos: string[] }
+
+/** Correo para quien no se presentó, redactado por la IA con los datos de su reserva. Solo se prepara: se copia o se abre en tu correo; aquí no se envía. */
+function BorradorCorreo({ calId, nombre, onCerrar }: { calId: string; nombre: string; onCerrar: () => void }) {
+  const [b, setB] = useState<Borrador | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [para, setPara] = useState("");
+  const [asunto, setAsunto] = useState("");
+  const [texto, setTexto] = useState("");
+  useEffect(() => {
+    let vivo = true;
+    void apiComercial<{ borrador: Borrador }>(`reuniones-cal/${calId}/correo-borrador`, { metodo: "POST" }).then((d) => { if (!vivo) return; setB(d.borrador); setPara(d.borrador.para || ""); setAsunto(d.borrador.asunto); setTexto(d.borrador.texto); }).catch((e) => { if (vivo) setError(e instanceof Error ? e.message : "No se pudo redactar"); });
+    return () => { vivo = false; };
+  }, [calId]);
+  async function copiar() { try { await navigator.clipboard.writeText(`Asunto: ${asunto}\n\n${texto}`); toast.success("Correo copiado"); } catch { toast.error("No se pudo copiar"); } }
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onCerrar(); }}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogTitle>Correo para {nombre}</DialogTitle>
+        <DialogDescription>Redactado con los datos de su reserva. Revísalo y edítalo: aquí no se envía.</DialogDescription>
+        {error ? <p className="text-sm text-red-600">{error}</p> : !b ? <Skeleton className="h-48 w-full" /> : (
+          <div className="space-y-2">
+            {b.automatizaciones.length > 0 && <div className="rounded-md bg-muted/40 p-2 text-xs"><p className="mb-1 font-medium text-muted-foreground">AUTOMATIZACIONES QUE LE PROPONE</p><ul className="list-disc space-y-0.5 pl-4">{b.automatizaciones.map((a) => <li key={a.n}><b>{a.nombre}</b>: {a.motivo}</li>)}</ul></div>}
+            <Input value={para} onChange={(e) => setPara(e.target.value)} placeholder="Para" />
+            <Input value={asunto} onChange={(e) => setAsunto(e.target.value)} placeholder="Asunto" />
+            {b.avisos.length > 0 && <p className="text-xs text-amber-700 dark:text-amber-400">Revisa: {b.avisos.join("; ")}.</p>}
+            <Textarea rows={13} value={texto} onChange={(e) => setTexto(e.target.value)} />
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button size="sm" variant="outline" onClick={() => void copiar()}>Copiar</Button>
+              <Button size="sm" disabled={!para} onClick={() => window.open(`mailto:${encodeURIComponent(para)}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(texto)}`, "_blank")}>Abrir en mi correo</Button>
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /** Seguimiento de reuniones: las que pasaron sin anotar resultado y los que no se presentaron. Las acciones se hacen en la ficha (asistió / no se presentó / reprogramar). */
 export default function SeguimientosPage() {
   const { admin } = useComercial();
@@ -27,6 +67,7 @@ export default function SeguimientosPage() {
   const [error, setError] = useState<string | null>(null);
   const [vista, setVista] = useState<Vista>("no_presentados");
   const [ficha, setFicha] = useState<string | null>(null);
+  const [redactar, setRedactar] = useState<{ id: string; nombre: string } | null>(null);
   const [texto, setTexto] = useState("");
 
   const cargar = useCallback(async () => {
@@ -132,7 +173,7 @@ export default function SeguimientosPage() {
                         <TableCell className="whitespace-nowrap text-sm">{c.proxima ? fechaHoraCorta(c.proxima) : "—"}{toca && <Badge className="ml-2 bg-amber-500/15 font-normal text-amber-700 dark:text-amber-400">Toca ya</Badge>}</TableCell>
                         <TableCell className="text-right tabular-nums">{c.intentos}{c.intentos >= 3 && <span className="ml-1 text-xs text-muted-foreground">· valorar cerrar</span>}</TableCell>
                         <TableCell className="text-right"><div className="flex flex-wrap justify-end gap-1.5">
-                          {c.email && <a className="inline-flex h-8 items-center rounded-md border px-2.5 text-xs font-medium hover:bg-muted" href={`mailto:${c.email}`}>Escribir</a>}
+                          <Button size="sm" variant="outline" onClick={() => setRedactar({ id: c.cal_id, nombre: c.nombre || c.email || "este contacto" })}>Redactar correo</Button>
                           <Button size="sm" onClick={() => void seguirCal(c.cal_id, "contactado")}>Ya le contacté</Button>
                           <Button size="sm" variant="ghost" onClick={() => void seguirCal(c.cal_id, "cerrar")}>Cerrar</Button>
                         </div></TableCell>
@@ -145,6 +186,7 @@ export default function SeguimientosPage() {
           )}
         </CardContent>
       </Card>
+      {redactar && <BorradorCorreo calId={redactar.id} nombre={redactar.nombre} onCerrar={() => setRedactar(null)} />}
       {ficha && <FichaDialog id={ficha} onCerrar={() => setFicha(null)} onCambio={() => void cargar()} />}
     </div>
   );
