@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PanelMensajes } from "./panel-mensajes";
+import { CorreosCrm } from "./correos-crm";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AnadirDato, BotonLlamar, FichaContacto, type InfoContacto, type TipoDato } from "../ficha-contacto";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { apiComercial } from "@/lib/comercial";
@@ -185,7 +187,13 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
         const quien = marcas.find((x) => x.por)?.por || (crm ? "CRM de correos" : "");
         r[k].total += 1;
         r[k].quienes.add(l.usuario);
-        if (primera) {
+        const evCrm = k === "correo_enviado" ? (l.info?.correo_crm?.eventos || []).filter((x) => x.e === "enviado") : [];
+        if (evCrm.length) {
+          for (const ev of evCrm) {
+            if (new Date(ev.f).toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }) === hoyMadrid) r[k].hoy += 1;
+            if (new Date(ev.f).getTime() >= hace7) r[k].semana += 1;
+          }
+        } else if (primera) {
           if (new Date(primera).toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }) === hoyMadrid) r[k].hoy += 1;
           if (new Date(primera).getTime() >= hace7) r[k].semana += 1;
         }
@@ -401,7 +409,7 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
       )}
 
       <Dialog open={abierto != null} onOpenChange={(o) => { if (!o) setAbierto(null); }}>
-        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-5xl">
+        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
           {abierto && (
             <>
               <div className="flex flex-wrap items-start gap-x-3 gap-y-2 pr-8">
@@ -415,18 +423,22 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
                   </DialogDescription>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {abierto.origen === "reel" && (
-                    <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={() => void eliminarLead(abierto)}>Eliminar lead</Button>
-                  )}
                   {abierto.perfil && <Button size="sm" nativeButton={false} render={<a href={abierto.perfil} target="_blank" rel="noreferrer" />}>Abrir perfil</Button>}
                   {abierto.comentario_url && <Button size="sm" variant="outline" nativeButton={false} render={<a href={abierto.comentario_url} target="_blank" rel="noreferrer" />}>Ver comentario</Button>}
                   {abierto.reel && <Button size="sm" variant="outline" nativeButton={false} render={<a href={abierto.reel} target="_blank" rel="noreferrer" />}>Ver reel</Button>}
                 </div>
               </div>
 
-              <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-                {/* Izquierda: quién es */}
-                <div className="min-w-0 space-y-4">
+              <Tabs defaultValue="informacion" className="mt-1">
+                <TabsList>
+                  <TabsTrigger value="informacion">Información</TabsTrigger>
+                  <TabsTrigger value="mensajes" className="gap-1.5"><Message className="size-4" /> Mensajes</TabsTrigger>
+                  <TabsTrigger value="correos" className="gap-1.5"><Sms className="size-4" /> Correos del CRM</TabsTrigger>
+                  <TabsTrigger value="seguimiento">Seguimiento</TabsTrigger>
+                </TabsList>
+                <TabsContent value="informacion" className="@container pt-4">
+                  <div className="grid gap-4 @2xl:grid-cols-2">
+                    <div className="min-w-0 space-y-4">
                   <section className="space-y-2">
                     <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Sobre la cuenta</h3>
                     <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-xl border bg-muted/20 p-3">
@@ -449,6 +461,8 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
                     </section>
                   )}
 
+                    </div>
+                    <div className="min-w-0 space-y-4">
                   <section className="space-y-2">
                     <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Datos de contacto</h3>
                     {abierto.info
@@ -466,16 +480,26 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
                       )}
                     <div className="text-xs"><AnadirDato onAnadir={(tp, v, et) => anadirDato(abierto.usuario, tp, v, et)} /></div>
                   </section>
-                </div>
-
-                {/* Derecha: qué hacer */}
-                <div className="min-w-0 space-y-4">
+                      {abierto.origen === "reel" && (
+                        <div className="rounded-xl border border-destructive/30 p-3">
+                          <p className="mb-2 text-xs text-muted-foreground">Si este lead no sirve, puedes quitarlo de la lista.</p>
+                          <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={() => void eliminarLead(abierto)}>Eliminar lead</Button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </TabsContent>
+                <TabsContent value="mensajes" className="pt-4">
                   <PanelMensajes key={abierto.usuario} cuenta={abierto.usuario} mensajeBase={abierto.mensaje} perfil={abierto.perfil}
                     emailsLead={[...new Set([abierto.email, ...((abierto.info?.emails as Array<{ email?: string } | string> | undefined) ?? []).map((x) => (typeof x === "string" ? x : x?.email)), ...(abierto.info?.email ? [abierto.info.email] : [])].filter((x): x is string => !!x && x.includes("@")))]}
                     telefonosLead={[...new Set([abierto.whatsapp, abierto.telefono, abierto.info?.whatsapp, abierto.info?.telefono].filter((x): x is string => !!x))]}
                     onEnviado={(e) => setEstados((x) => ({ ...x, [abierto.usuario]: e as EntradaEstado }))}
                     onMarcar={(k, n) => void guardarEstado(abierto, k, n)} />
-
+                </TabsContent>
+                <TabsContent value="correos" className="pt-4">
+                  <CorreosCrm key={abierto.usuario} cuenta={abierto.usuario} />
+                </TabsContent>
+                <TabsContent value="seguimiento" className="pt-4">
                   <section className="space-y-3 rounded-xl border p-3">
                     <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Seguimiento</h3>
                     {[{ t: "Envíos", ks: ["pendiente", "contactado", "dm_enviado", "whatsapp_enviado", "correo_enviado"] }, { t: "Respuesta del lead", ks: ["no_contesta", "volver_a_llamar", "interesado", "reunion", "ganado", "no_interesa", "perdido"] }].map((g) => (
@@ -501,8 +525,8 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
                       ) : <p className="text-xs text-muted-foreground">Todavía sin seguimiento. Lo que marques lo ven todos los agentes.</p>}
                     </div>
                   </section>
-                </div>
-              </div>
+                </TabsContent>
+              </Tabs>
             </>
           )}
         </DialogContent>

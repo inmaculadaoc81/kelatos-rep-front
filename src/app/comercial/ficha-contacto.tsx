@@ -9,7 +9,7 @@ import { aInternacional } from "./header";
 export interface InfoContacto {
   emails?: { email: string; valido: boolean; tipo: string }[]; telefonos?: string[]; personas?: { nombre: string; cargo: string }[]; seguidores?: number; categoria?: string; personal?: boolean; aviso?: string;
   manual?: { telefono?: string[]; whatsapp?: string[]; email?: string[]; web?: string[]; red?: string[]; otro?: { etiqueta: string; valor: string }[] };
-  correo_crm?: { estado?: string; enviados?: number; aperturas?: number; clics?: number; asunto?: string; campana?: string; primer_envio_en?: string; ultimo_envio_en?: string; ultima_apertura_en?: string; respuesta_en?: string; ultimo_evento?: string };
+  correo_crm?: { eventos?: { e: string; f: string; a?: string; c?: string }[]; estado?: string; enviados?: number; aperturas?: number; clics?: number; asunto?: string; campana?: string; primer_envio_en?: string; ultimo_envio_en?: string; ultima_apertura_en?: string; respuesta_en?: string; ultimo_evento?: string };
   web?: string; email?: string; telefono?: string; whatsapp?: string; empresa?: string; razon_social?: string; cif?: string; direccion?: string; ciudad?: string; linkedin?: string; facebook?: string; bio?: string; nicho?: string;
 }
 

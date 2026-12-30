@@ -38,6 +38,7 @@ const REGLAS: Regla[] = [
   { metodo: "POST", patron: /^leads-instagram\/estado$/, admin: false },
   { metodo: "POST", patron: /^leads-instagram\/(sugerir|correo)$/, admin: false },
   { metodo: "GET", patron: /^leads-instagram\/correos$/, admin: false },
+  { metodo: "GET", patron: /^leads-instagram\/[^/]+\/correos-crm$/, admin: false },
   { metodo: "GET", patron: /^ig\/trabajos$/, admin: false },
   { metodo: "GET", patron: /^ig\/sin-contacto$/, admin: false },
   { metodo: "GET", patron: /^robot\/agente$/, admin: true },
