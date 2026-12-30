@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -22,7 +22,20 @@ export interface AnalisisNegocio {
 const COLOR_SEO: Record<string, string> = { bueno: "bg-green-500/10 text-green-700 dark:text-green-400", mejorable: "bg-amber-500/10 text-amber-700 dark:text-amber-400", deficiente: "bg-red-500/10 text-red-700 dark:text-red-400" };
 
 /** Análisis de un negocio de Google Maps: qué herramientas ya usa, SEO, qué automatizaciones le encajan y un correo personalizado para revisar y enviar. No envía nada. */
-export function PanelAnalisis({ negocioId, inicial, correoNegocio, onCambio }: { negocioId: number; inicial?: AnalisisNegocio; correoNegocio?: string; onCambio?: () => void }) {
+export const ESTADOS_CORREO: { v: string; t: string }[] = [{ v: "borrador", t: "Borrador" }, { v: "enviado", t: "Correo enviado" }, { v: "respondio", t: "Respondió" }, { v: "reunion", t: "Reunión" }, { v: "no_interesa", t: "No le interesa" }];
+
+export function PanelAnalisis({ negocioId, inicial, correoNegocio, estadoCorreo, onCambio }: { negocioId: number; inicial?: AnalisisNegocio; correoNegocio?: string; estadoCorreo?: string; onCambio?: () => void }) {
+  const [envioActivo, setEnvioActivo] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  useEffect(() => { void apiComercial<{ activo: boolean }>("maps/envio-activo").then((d) => setEnvioActivo(!!d.activo)).catch(() => {}); }, []);
+  async function marcar(estado: string) {
+    try { await apiComercial(`maps/negocios/${negocioId}/correo-estado`, { metodo: "POST", cuerpo: { estado } }); toast.success("Estado guardado"); onCambio?.(); } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo guardar"); }
+  }
+  async function enviar() {
+    if (!window.confirm(`¿Enviar este correo a ${para}?`)) return;
+    setEnviando(true);
+    try { await apiComercial(`maps/negocios/${negocioId}/enviar-correo`, { metodo: "POST", cuerpo: { para, asunto, texto: cuerpo } }); toast.success("Correo enviado"); onCambio?.(); } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo enviar"); } finally { setEnviando(false); }
+  }
   const [a, setA] = useState<AnalisisNegocio | null>(inicial ?? null);
   const [cargando, setCargando] = useState(false);
   const [asunto, setAsunto] = useState(inicial?.correo.asunto ?? "");
@@ -101,8 +114,13 @@ export function PanelAnalisis({ negocioId, inicial, correoNegocio, onCambio }: {
         <Input value={asunto} onChange={(e) => setAsunto(e.target.value)} placeholder="Asunto" />
         {a.correo.avisos && a.correo.avisos.length > 0 && <p className="text-xs text-amber-700 dark:text-amber-400">Revisa: {a.correo.avisos.join("; ")}.</p>}
         <Textarea rows={11} value={cuerpo} onChange={(e) => setCuerpo(e.target.value)} />
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <select className="h-8 rounded-md border bg-background px-2 text-xs" value={estadoCorreo || ""} onChange={(e) => e.target.value && void marcar(e.target.value)}>
+            <option value="">Estado del correo…</option>
+            {ESTADOS_CORREO.map((o) => <option key={o.v} value={o.v}>{o.t}</option>)}
+          </select>
           <Button size="sm" variant="outline" onClick={() => void copiar()}>Copiar</Button>
+          <Button size="sm" variant="secondary" disabled={!envioActivo || enviando || !para || !asunto || !cuerpo} title={envioActivo ? "Enviar con el formato de Comercial" : "Envío desactivado: de momento solo borradores"} onClick={() => void enviar()}>{enviando ? "Enviando…" : envioActivo ? "Enviar" : "Enviar (desactivado)"}</Button>
           <Button size="sm" disabled={!para} onClick={() => window.open(`mailto:${encodeURIComponent(para)}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`, "_blank")}>Abrir en mi correo</Button>
         </div>
       </div>

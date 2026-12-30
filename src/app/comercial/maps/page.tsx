@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Call, Global, Location, SearchNormal1, Sms, Star1, UserAdd } from "@/lib/icons";
 import { AnadirDato, FichaContacto, type TipoDato } from "../ficha-contacto";
-import { PanelAnalisis } from "./analisis-negocio";
+import { PanelAnalisis, ESTADOS_CORREO } from "./analisis-negocio";
 import { type Negocio, infoDe, telsDe, emailsDe, webDe, BotonLlamarNegocio } from "./compartido";
 
 interface Busqueda {
@@ -53,6 +53,9 @@ export default function GoogleMapsPage() {
   const [minVal, setMinVal] = useState(0);
   const [orden, setOrden] = useState<"resenas" | "valoracion" | "nombre">("resenas");
   const [ocupado, setOcupado] = useState<number | null>(null);
+  const [fAnal, setFAnal] = useState<"" | "analizados" | "sin_analizar" | "sin_web" | "web_mala">("");
+  const [fCorreoEst, setFCorreoEst] = useState("");
+  const [prog, setProg] = useState<{ total: number; hechos: number; fallos: number; activa: boolean } | null>(null);
 
   const cargar = useCallback(async () => {
     try {
@@ -66,6 +69,25 @@ export default function GoogleMapsPage() {
   }, [abierta]);
 
   useEffect(() => { void cargar(); }, [cargar]);
+  useEffect(() => {
+    if (!abierta) return;
+    void apiComercial<{ progreso: typeof prog }>(`maps/busquedas/${abierta}/analizar-progreso`).then((d) => setProg(d.progreso)).catch(() => {});
+  }, [abierta]);
+  useEffect(() => {
+    if (!abierta || !prog?.activa) return;
+    const t = setInterval(() => {
+      void apiComercial<{ progreso: typeof prog }>(`maps/busquedas/${abierta}/analizar-progreso`).then((d) => { setProg(d.progreso); if (d.progreso && !d.progreso.activa) { toast.success(`Análisis terminado: ${d.progreso.hechos - d.progreso.fallos} listos`); void cargar(); } }).catch(() => {});
+    }, 4000);
+    return () => clearInterval(t);
+  }, [abierta, prog?.activa, cargar]);
+  async function analizarTodos() {
+    if (!abierta) return;
+    try {
+      const d = await apiComercial<{ progreso: typeof prog }>(`maps/busquedas/${abierta}/analizar-todos`, { metodo: "POST" });
+      setProg(d.progreso);
+      if (!d.progreso?.total) toast.info("No quedan negocios con web por analizar");
+    } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo lanzar"); }
+  }
   const hayActivas = !!busquedas?.some((b) => b.estado === "pendiente" || b.estado === "en_curso");
   useEffect(() => {
     const t = setInterval(() => void cargar(), hayActivas ? 6000 : 30000);
@@ -110,6 +132,8 @@ export default function GoogleMapsPage() {
     .filter((n) => !soloWeb || !!webDe(n))
     .filter((n) => !soloEmail || emailsDe(n).length > 0)
     .filter((n) => !minVal || (n.valoracion ?? 0) >= minVal)
+    .filter((n) => fAnal === "" || (fAnal === "analizados" ? !!n.info.analisis : fAnal === "sin_analizar" ? !n.info.analisis : fAnal === "sin_web" ? !webDe(n) : (n.info.analisis?.seo?.puntuacion ?? 100) < 50))
+    .filter((n) => !fCorreoEst || (fCorreoEst === "ninguno" ? !n.info.correo_estado : n.info.correo_estado?.estado === fCorreoEst))
     .sort((a, b) => orden === "nombre" ? a.nombre.localeCompare(b.nombre, "es") : orden === "valoracion" ? (b.valoracion ?? 0) - (a.valoracion ?? 0) : (b.resenas ?? 0) - (a.resenas ?? 0) || (b.valoracion ?? 0) - (a.valoracion ?? 0));
   const busquedaAbierta = busquedas?.find((b) => b.id === abierta);
 
@@ -119,6 +143,10 @@ export default function GoogleMapsPage() {
     correo: todos.filter((n) => n.estado !== "descartado" && emailsDe(n).length > 0).length,
     web: todos.filter((n) => n.estado !== "descartado" && !!webDe(n)).length,
     leads: todos.filter((n) => n.estado === "lead").length,
+    analizados: todos.filter((n) => n.estado !== "descartado" && !!n.info.analisis).length,
+    enviados: todos.filter((n) => n.info.correo_estado?.estado === "enviado").length,
+    respondio: todos.filter((n) => n.info.correo_estado?.estado === "respondio").length,
+    reunion: todos.filter((n) => n.info.correo_estado?.estado === "reunion").length,
   };
   const pctHoy = trabajador && trabajador.limiteDia ? Math.min(100, Math.round((trabajador.hoy / trabajador.limiteDia) * 100)) : 0;
   const iniciales = (t: string) => t.replace(/[^\p{L}\p{N} ]/gu, "").split(" ").filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("") || "N";
@@ -215,6 +243,21 @@ export default function GoogleMapsPage() {
       {abierta && (
         <div className="space-y-3">
           <h2 className="text-base font-semibold">{busquedaAbierta ? `${busquedaAbierta.consulta} · ${busquedaAbierta.lugar}` : "Negocios"}</h2>
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
+            <Button size="sm" disabled={!!prog?.activa} onClick={() => void analizarTodos()}>{prog?.activa ? "Analizando…" : "Analizar todos los de esta búsqueda"}</Button>
+            {prog && prog.total > 0 && <div className="flex min-w-48 flex-1 items-center gap-2 sm:max-w-md"><Progress value={Math.round((prog.hechos / prog.total) * 100)} className="h-1.5" /><span className="whitespace-nowrap text-xs text-muted-foreground">{prog.hechos} de {prog.total}{prog.fallos ? ` · ${prog.fallos} sin web legible` : ""}</span></div>}
+            <span className="text-xs text-muted-foreground">Analiza hasta 60 negocios con web de golpe. No envía nada.</span>
+          </div>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-9">
+            {([["Analizados", kpi.analizados, "analizados"], ["Correos enviados", kpi.enviados, "enviado"], ["Respondieron", kpi.respondio, "respondio"], ["Reunión", kpi.reunion, "reunion"]] as const).map(([t, v, k]) => {
+              const act = k === "analizados" ? fAnal === "analizados" : fCorreoEst === k;
+              return (
+                <button key={t} type="button" onClick={() => { if (k === "analizados") { setFAnal(act ? "" : "analizados"); } else { setFCorreoEst(act ? "" : k); } }} className={cn("rounded-xl text-left transition", act && "ring-2 ring-primary/50")}>
+                  <Card size="sm"><CardContent className="flex items-center gap-3"><div className="flex size-9 items-center justify-center rounded-lg bg-violet-500/10 text-violet-600"><Sms className="size-4" /></div><div><p className="text-xl font-semibold leading-none tabular-nums">{v}</p><p className="mt-1 text-xs text-muted-foreground">{t}</p></div></CardContent></Card>
+                </button>
+              );
+            })}
+          </div>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
             {([["Negocios", kpi.total, SearchNormal1], ["Con teléfono", kpi.tel, Call], ["Con correo", kpi.correo, Sms], ["Con web", kpi.web, Global], ["Leads creados", kpi.leads, UserAdd]] as const).map(([t, v, Ic]) => (
               <Card key={t} size="sm"><CardContent className="flex items-center gap-3"><div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><Ic className="size-4" /></div><div><p className="text-xl font-semibold leading-none tabular-nums">{v}</p><p className="mt-1 text-xs text-muted-foreground">{t}</p></div></CardContent></Card>
@@ -240,12 +283,18 @@ export default function GoogleMapsPage() {
                   <SelectTrigger className="h-8 w-40"><SelectValue /></SelectTrigger>
                   <SelectContent>{ORD_OPC.map((o) => <SelectItem key={o.t} value={o.t}>{o.t}</SelectItem>)}</SelectContent>
                 </Select>
+                <select className="h-8 rounded-md border bg-background px-2 text-sm" value={fAnal} onChange={(e) => setFAnal(e.target.value as typeof fAnal)}>
+                  <option value="">Análisis: todos</option><option value="analizados">Analizados</option><option value="sin_analizar">Sin analizar</option><option value="sin_web">Sin web</option><option value="web_mala">Web mala (SEO &lt; 50)</option>
+                </select>
+                <select className="h-8 rounded-md border bg-background px-2 text-sm" value={fCorreoEst} onChange={(e) => setFCorreoEst(e.target.value)}>
+                  <option value="">Correo: todos</option><option value="ninguno">Sin estado</option>{ESTADOS_CORREO.map((o) => <option key={o.v} value={o.v}>{o.t}</option>)}
+                </select>
                 <span className="ml-auto text-xs text-muted-foreground">{lista.length} negocios</span>
               </div>
 
               {!negocios ? <Skeleton className="h-24 w-full" /> : lista.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">No hay negocios en esta vista. Prueba a quitar algún filtro.</p> : (
                 <Table>
-                  <TableHeader><TableRow><TableHead>Negocio</TableHead><TableHead>Valoración</TableHead><TableHead>Contacto</TableHead><TableHead>Web</TableHead><TableHead>Dirección</TableHead><TableHead /></TableRow></TableHeader>
+                  <TableHeader><TableRow><TableHead>Negocio</TableHead><TableHead>Valoración</TableHead><TableHead>Contacto</TableHead><TableHead>Web</TableHead><TableHead>SEO</TableHead><TableHead>Ya usa</TableHead><TableHead>Le encajaría</TableHead><TableHead>Correo</TableHead><TableHead /></TableRow></TableHeader>
                   <TableBody>
                     {lista.map((n) => (
                       <TableRow key={n.id} className={cn("cursor-pointer", n.estado === "lead" && "bg-emerald-500/5")} onClick={() => setFichaId(n.id)}>
@@ -261,7 +310,10 @@ export default function GoogleMapsPage() {
                           {emailsDe(n).length > 0 && <div className="flex max-w-[13rem] items-center gap-1 truncate text-xs text-muted-foreground" title={emailsDe(n).join(", ")}><Sms className="size-3 shrink-0" />{emailsDe(n)[0]}</div>}
                         </TableCell>
                         <TableCell>{webDe(n) ? <a className="inline-flex max-w-[12rem] items-center gap-1 truncate text-sky-600 hover:underline" onClick={(e) => e.stopPropagation()} href={webDe(n)!} target="_blank" rel="noreferrer"><Global className="size-3.5 shrink-0" />{webDe(n)!.replace(/^https?:\/\/(www\.)?/, "").replace(/[/?].*$/, "")}</a> : <span className="text-muted-foreground">—</span>}</TableCell>
-                        <TableCell className="max-w-[14rem] whitespace-normal text-xs text-muted-foreground">{n.direccion ? n.direccion.replace(/, España$/, "") : "—"}</TableCell>
+                        <TableCell className="text-xs">{n.info.analisis?.seo?.puntuacion != null ? <span className={cn("rounded-md px-1.5 py-0.5 font-medium", n.info.analisis.seo.puntuacion >= 70 ? "bg-green-500/10 text-green-700" : n.info.analisis.seo.puntuacion >= 50 ? "bg-amber-500/10 text-amber-700" : "bg-red-500/10 text-red-700")}>{n.info.analisis.seo.puntuacion}</span> : <span className="text-muted-foreground">—</span>}</TableCell>
+                        <TableCell className="max-w-[11rem] whitespace-normal text-xs text-muted-foreground">{n.info.analisis ? (n.info.analisis.ya_tiene.slice(0, 3).join(", ") || "Nada detectado") : "—"}</TableCell>
+                        <TableCell className="max-w-[13rem] whitespace-normal text-xs">{n.info.analisis ? (n.info.analisis.faltan.slice(0, 2).map((f) => f.nombre).join(" · ") || "—") : <span className="text-muted-foreground">—</span>}</TableCell>
+                        <TableCell className="text-xs">{n.info.correo_estado ? <Badge variant="outline" className="font-normal">{ESTADOS_CORREO.find((o) => o.v === n.info.correo_estado?.estado)?.t || n.info.correo_estado.estado}</Badge> : <span className="text-muted-foreground">—</span>}</TableCell>
                         <TableCell className="whitespace-nowrap text-right" onClick={(e) => e.stopPropagation()}>
                           <div className="flex items-center justify-end gap-1.5">
                             <BotonLlamarNegocio n={n} />
@@ -308,7 +360,7 @@ export default function GoogleMapsPage() {
                     <FichaContacto i={infoDe(n)} quitar={(tp, v) => void quitarDato(n.id, tp, v)} />
                     <div className="mt-2"><AnadirDato onAnadir={(tp, v, et) => anadirDato(n.id, tp, v, et)} /></div>
                   </div>
-                  <PanelAnalisis key={n.id} negocioId={n.id} inicial={n.info.analisis} correoNegocio={emailsDe(n)[0]} onCambio={() => void cargar()} />
+                  <PanelAnalisis key={n.id} negocioId={n.id} inicial={n.info.analisis} correoNegocio={emailsDe(n)[0]} estadoCorreo={n.info.correo_estado?.estado} onCambio={() => void cargar()} />
                   <div className="flex flex-wrap items-center justify-end gap-2">
                     {n.url_maps && <a className="mr-auto inline-flex items-center gap-1 text-sm text-sky-600 hover:underline" href={n.url_maps} target="_blank" rel="noreferrer"><Location className="size-4" /> Abrir en Google Maps</a>}
                     <BotonLlamarNegocio n={n} />
