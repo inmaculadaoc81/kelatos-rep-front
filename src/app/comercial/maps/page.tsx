@@ -159,7 +159,7 @@ export default function GoogleMapsPage() {
     <span className="inline-flex items-center gap-1 whitespace-nowrap font-medium"><Star1 className="size-3.5 text-amber-500" variant="Bold" />{String(n.valoracion).replace(".", ",")}{n.resenas ? <span className="text-xs font-normal text-muted-foreground">({n.resenas})</span> : null}</span>
   ) : <span className="text-muted-foreground">—</span>;
 
-  const acciones = (n: Negocio) => n.estado === "lead" ? <Badge className="bg-emerald-600 text-white">Lead creado</Badge> : n.estado === "descartado"
+  const acciones = (n: Negocio) => n.estado === "lead" ? <Badge className="bg-emerald-600 text-white">Lead creado</Badge> : n.info.en_panel ? <Badge variant="outline" title={`Ese teléfono ya está en el panel: ${n.info.en_panel}`}>Ya en el panel</Badge> : n.estado === "descartado"
     ? <Button size="sm" variant="outline" disabled={ocupado === n.id} onClick={() => void accion(n, "descartar", "Recuperado", { volver: true })}>Recuperar</Button>
     : (
       <>
