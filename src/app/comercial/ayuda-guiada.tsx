@@ -112,9 +112,19 @@ function Recorrido({ onCerrar }: { onCerrar: () => void }) {
     <div data-ayuda-guiada className="fixed inset-0 z-[80]" role="dialog" aria-label="Ayuda guiada">
       {/* Capa que recoge los clics: así un clic suelto no activa nada de la pantalla mientras la ayuda está abierta. */}
       <div className="absolute inset-0" />
-      {caja
-        ? <div className="pointer-events-none absolute rounded-lg ring-2 ring-sky-400 transition-all duration-200" style={{ left: caja.x - 5, top: caja.y - 5, width: caja.w + 10, height: caja.h + 10, boxShadow: "0 0 0 9999px rgba(15,23,42,.62)" }} />
-        : <div className="pointer-events-none absolute inset-0 bg-slate-900/60" />}
+      {caja ? (() => {
+        const x = Math.max(0, caja.x - 5), y = Math.max(0, caja.y - 5), w = caja.w + 10, h = caja.h + 10;
+        const sombra = "pointer-events-none absolute bg-slate-900/60";
+        return (
+          <>
+            <div className={sombra} style={{ left: 0, top: 0, width: "100%", height: y }} />
+            <div className={sombra} style={{ left: 0, top: y + h, width: "100%", bottom: 0 }} />
+            <div className={sombra} style={{ left: 0, top: y, width: x, height: h }} />
+            <div className={sombra} style={{ left: x + w, top: y, right: 0, height: h }} />
+            <div className="pointer-events-none absolute rounded-lg ring-2 ring-sky-400" style={{ left: x, top: y, width: w, height: h }} />
+          </>
+        );
+      })() : <div className="pointer-events-none absolute inset-0 bg-slate-900/60" />}
       <div className="absolute rounded-xl border bg-popover p-4 text-sm text-popover-foreground shadow-2xl" style={estilo}>
         <button type="button" onClick={onCerrar} aria-label="Salir de la ayuda" title="Salir de la ayuda (Esc)" className="absolute right-2 top-2 rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"><CloseCircle className="size-5" /></button>
         {paso ? (
