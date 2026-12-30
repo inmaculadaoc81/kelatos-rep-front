@@ -81,22 +81,22 @@ export function BotonCodigoPostal({ onElegir }: { onElegir: (zona: string) => vo
     for (const p of prs) for (const [cp, lug] of p.cps) if (!q || cp.startsWith(q) || norm(lug).includes(q)) out.push({ cp, lugares: lug, prov: p.n });
     return out;
   }, [provincias, prov, texto]);
-  const sel = "h-9 rounded-md border bg-background px-2 text-sm";
+  const sel = "h-9 w-full min-w-0 rounded-md border bg-background px-2 text-sm";
   return (
     <>
       <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => setAbierto(true)}><Location className="size-3.5" /> Códigos postales</Button>
       <Dialog open={abierto} onOpenChange={setAbierto}>
-        <DialogContent className="max-w-xl">
+        <DialogContent className="overflow-x-hidden sm:max-w-2xl">
           <DialogTitle>Elegir código postal</DialogTitle>
           <DialogDescription>Empieza por la Comunidad de Madrid. Elige una y se rellena «Ciudad o zona».</DialogDescription>
           {!datos ? <p className="text-sm text-muted-foreground">Cargando códigos postales…</p> : (
-            <div className="space-y-3">
+            <div className="min-w-0 space-y-3">
               <div className="grid gap-2 sm:grid-cols-2">
                 <select className={sel} value={ccaa} onChange={(e) => { setCcaa(Number(e.target.value)); setProv(""); }}>{datos.map((c, i) => <option key={c.n} value={i}>{c.n}</option>)}</select>
                 <select className={sel} value={prov} onChange={(e) => setProv(e.target.value)}><option value="">Todas las provincias</option>{provincias.map((p) => <option key={p.n} value={p.n}>{p.n}</option>)}</select>
               </div>
               <Input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Filtrar: 28001 o nombre del barrio/municipio" autoFocus />
-              <div className="max-h-80 overflow-y-auto rounded-lg border">
+              <div className="max-h-[50vh] overflow-y-auto overflow-x-hidden rounded-lg border">
                 {filas.length === 0 ? <p className="p-3 text-sm text-muted-foreground">Ningún código coincide.</p> : filas.slice(0, 400).map((f) => (
                   <button key={f.cp + f.lugares} type="button" onClick={() => { onElegir(`${f.cp}, ${f.prov}, España`); setAbierto(false); }} className={cn("flex w-full items-center gap-3 border-b px-3 py-1.5 text-left text-sm last:border-0 hover:bg-accent")}>
                     <span className="w-14 shrink-0 font-mono font-medium">{f.cp}</span><span className="truncate text-muted-foreground">{f.lugares}</span>
