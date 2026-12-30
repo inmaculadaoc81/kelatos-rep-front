@@ -88,6 +88,7 @@ const REGLAS: Regla[] = [
   { metodo: "GET", patron: /^avisos$/, admin: false },
   { metodo: "GET", patron: /^seguimientos-reunion$/, admin: false },
   { metodo: "GET", patron: /^reuniones-cal\/auto-estado$/, admin: false },
+  { metodo: "GET", patron: /^reuniones-cal\/\d+\/historial$/, admin: false },
   { metodo: "POST", patron: /^reuniones-cal\/automatizar$/, admin: false },
   { metodo: "POST", patron: /^reuniones-cal\/\d+\/(asistencia|seguimiento|correo-borrador|correo-enviar)$/, admin: false },
   { metodo: "GET", patron: /^objetivos$/, admin: false },

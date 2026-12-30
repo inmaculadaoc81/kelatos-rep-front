@@ -69,6 +69,68 @@ function BorradorCorreo({ calId, nombre, onCerrar, onEnviado }: { calId: string;
   );
 }
 
+interface HistorialDatos {
+  persona: { nombre: string | null; email: string; reunion: string };
+  asistencia: { resultado: string; estado_seg: string | null; por: string | null; en: string; historial: { accion: string; nota: string; por: string; en: string }[] } | null;
+  plan: PlanAuto | null;
+  mensajes: { id: string; fecha: string; direccion: "entrada" | "salida"; asunto: string | null; remitente: string; remitente_nombre: string | null; cuerpo: string }[];
+  respondio: boolean;
+}
+const ACCION: Record<string, string> = { no_asistio: "Marcado: no se presentó", asistio: "Marcado: se presentó", contactado: "Contactado", cerrar: "Seguimiento cerrado", reabrir: "Seguimiento reabierto" };
+
+/** Historial de una persona que no se presentó: correos enviados, si respondió y las anotaciones del equipo. */
+function HistorialDialog({ calId, onCerrar }: { calId: string; onCerrar: () => void }) {
+  const [h, setH] = useState<HistorialDatos | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [abierto, setAbierto] = useState<string | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    void apiComercial<HistorialDatos>(`reuniones-cal/${calId}/historial`).then((d) => { if (vivo) setH(d); }).catch((e) => { if (vivo) setError(e instanceof Error ? e.message : "No se pudo cargar"); });
+    return () => { vivo = false; };
+  }, [calId]);
+  type Ev = { k: string; en: string; mail?: HistorialDatos["mensajes"][number]; nota?: { accion: string; nota: string; por: string; en: string } };
+  const eventos: Ev[] = h ? [
+    ...h.mensajes.map((m) => ({ k: "m-" + m.id, en: m.fecha, mail: m })),
+    ...(h.asistencia?.historial || []).map((n, i) => ({ k: "n-" + i, en: n.en, nota: n })),
+  ].sort((a, b) => new Date(b.en).getTime() - new Date(a.en).getTime()) : [];
+  const enviados = h?.mensajes.filter((m) => m.direccion === "salida").length || 0;
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onCerrar(); }}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogTitle>{h?.persona.nombre || "Historial"}</DialogTitle>
+        <DialogDescription>{h ? `${h.persona.email || "Sin correo"} · reunión del ${fechaHoraCorta(h.persona.reunion)}` : "Cargando…"}</DialogDescription>
+        {error ? <p className="text-sm text-red-600">{error}</p> : !h ? <Skeleton className="h-48 w-full" /> : (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <Badge variant="outline" className="font-normal">{enviados} correo(s) enviado(s)</Badge>
+              {h.respondio ? <Badge className="bg-green-500/15 font-normal text-green-700 dark:text-green-400">Respondió</Badge> : <Badge variant="outline" className="font-normal">Sin respuesta</Badge>}
+              {h.plan && <Badge variant="outline" className="font-normal">{h.plan.activo ? `Automático ${h.plan.enviados}/${h.plan.max_envios} · cada ${h.plan.cada_dias} d` : `Automático terminado: ${h.plan.motivo_fin || "—"}`}</Badge>}
+            </div>
+            {eventos.length === 0 ? <p className="py-4 text-center text-sm text-muted-foreground">Todavía no hay nada en el historial.</p> : (
+              <ul className="space-y-2">
+                {eventos.map((e) => e.mail ? (
+                  <li key={e.k} className={cn("rounded-lg border p-2.5 text-sm", e.mail.direccion === "entrada" ? "border-green-500/40 bg-green-500/5" : "bg-muted/20")}>
+                    <button type="button" className="block w-full text-left" onClick={() => setAbierto(abierto === e.k ? null : e.k)}>
+                      <div className="flex items-center gap-2 text-xs"><span className={cn("rounded px-1.5 py-0.5 font-medium", e.mail.direccion === "entrada" ? "bg-green-100 text-green-800" : "bg-emerald-100 text-emerald-800")}>{e.mail.direccion === "entrada" ? "Respondió" : "Enviado"}</span><span className="ml-auto text-muted-foreground">{fechaHoraCorta(e.en)}</span></div>
+                      <p className="mt-1 font-medium">{e.mail.asunto || "(sin asunto)"}</p>
+                    </button>
+                    {abierto === e.k && <p className="mt-2 whitespace-pre-wrap border-t pt-2 text-xs text-muted-foreground">{e.mail.cuerpo || "(vacío)"}</p>}
+                  </li>
+                ) : (
+                  <li key={e.k} className="rounded-lg border border-dashed p-2.5 text-sm">
+                    <div className="flex items-center gap-2 text-xs"><span className="rounded bg-sky-100 px-1.5 py-0.5 font-medium text-sky-800">Nota</span><span className="ml-auto text-muted-foreground">{fechaHoraCorta(e.en)}</span></div>
+                    <p className="mt-1">{ACCION[e.nota!.accion] || e.nota!.accion}{e.nota!.nota ? `: ${e.nota!.nota}` : ""} <span className="text-xs text-muted-foreground">· {(e.nota!.por || "").split("@")[0]}</span></p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /** Seguimiento de reuniones: las que pasaron sin anotar resultado y los que no se presentaron. Las acciones se hacen en la ficha (asistió / no se presentó / reprogramar). */
 export default function SeguimientosPage() {
   const { admin } = useComercial();
@@ -82,6 +144,7 @@ export default function SeguimientosPage() {
   const [cada, setCada] = useState(3);
   const [durante, setDurante] = useState(14);
   const [guardando, setGuardando] = useState(false);
+  const [historial, setHistorial] = useState<string | null>(null);
   const [redactar, setRedactar] = useState<{ id: string; nombre: string } | null>(null);
   const [texto, setTexto] = useState("");
 
@@ -166,7 +229,7 @@ export default function SeguimientosPage() {
                 </TableBody>
               </Table>
             )
-          ) : filas.length === 0 && filasCal.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">{vista === "vencidos" ? "Hoy no toca contactar a nadie." : "Nadie pendiente: cuando marques «No asistió» en una reunión, aparecerá aquí."}</p> : (
+          ) : filas.length === 0 ? (filasCal.length > 0 ? null : <p className="py-6 text-center text-sm text-muted-foreground">{vista === "vencidos" ? "Hoy no toca contactar a nadie." : "Nadie pendiente: cuando marques «No asistió» en una reunión, aparecerá aquí."}</p>) : (
             <Table>
               <TableHeader><TableRow><TableHead>Contacto</TableHead><TableHead>No se presentó</TableHead><TableHead>Volver a contactar</TableHead><TableHead className="text-right">Intentos</TableHead>{admin && <TableHead>Agente</TableHead>}<TableHead /></TableRow></TableHeader>
               <TableBody>
@@ -200,14 +263,14 @@ export default function SeguimientosPage() {
                   {filasCal.map((c) => {
                     const toca = !c.proxima || new Date(c.proxima).getTime() <= ahora;
                     return (
-                      <TableRow key={c.cal_id}>
-                        <TableCell><Checkbox checked={sel.has(c.cal_id)} onCheckedChange={() => alternar(c.cal_id)} aria-label="Elegir" /></TableCell>
+                      <TableRow key={c.cal_id} className="cursor-pointer" onClick={() => setHistorial(c.cal_id)}>
+                        <TableCell onClick={(e) => e.stopPropagation()}><Checkbox checked={sel.has(c.cal_id)} onCheckedChange={() => alternar(c.cal_id)} aria-label="Elegir" /></TableCell>
                         <TableCell><p className="font-medium">{c.nombre || c.email || "Sin nombre"}</p><p className="text-xs text-muted-foreground">{[c.telefono, c.email].filter(Boolean).join(" · ")}</p>{c.notas && <p className="max-w-xs truncate text-xs italic text-muted-foreground" title={c.notas}>&quot;{c.notas}&quot;</p>}</TableCell>
                         <TableCell className="whitespace-nowrap text-sm">{fechaHoraCorta(c.inicio)}</TableCell>
                         <TableCell className="whitespace-nowrap text-sm">{c.proxima ? fechaHoraCorta(c.proxima) : "—"}{toca && <Badge className="ml-2 bg-amber-500/15 font-normal text-amber-700 dark:text-amber-400">Toca ya</Badge>}</TableCell>
                         <TableCell className="text-xs">{(() => { const p = auto.planes[c.cal_id]; if (!p) return <span className="text-muted-foreground">—</span>; if (p.activo) return <span>{p.enviados}/{p.max_envios} · cada {p.cada_dias} d<br /><span className="text-muted-foreground">hasta {fechaHoraCorta(p.hasta).split(",")[0]}{auto.activo ? "" : " · en pausa"}</span></span>; return <span className="text-muted-foreground">Terminado: {p.motivo_fin || "—"}</span>; })()}</TableCell>
                         <TableCell className="text-right tabular-nums">{c.intentos}{c.intentos >= 3 && <span className="ml-1 text-xs text-muted-foreground">· valorar cerrar</span>}</TableCell>
-                        <TableCell className="text-right"><div className="flex flex-wrap justify-end gap-1.5">
+                        <TableCell className="text-right" onClick={(e) => e.stopPropagation()}><div className="flex flex-wrap justify-end gap-1.5">
                           <Button size="sm" variant="outline" onClick={() => setRedactar({ id: c.cal_id, nombre: c.nombre || c.email || "este contacto" })}>Redactar correo</Button>
                           <Button size="sm" onClick={() => void seguirCal(c.cal_id, "contactado")}>Ya le contacté</Button>
                           <Button size="sm" variant="ghost" onClick={() => void seguirCal(c.cal_id, "cerrar")}>Cerrar</Button>
@@ -238,6 +301,7 @@ export default function SeguimientosPage() {
           </div>
         </DialogContent>
       </Dialog>
+      {historial && <HistorialDialog calId={historial} onCerrar={() => setHistorial(null)} />}
       {redactar && <BorradorCorreo calId={redactar.id} nombre={redactar.nombre} onCerrar={() => setRedactar(null)} onEnviado={() => { setRedactar(null); void cargar(); }} />}
       {ficha && <FichaDialog id={ficha} onCerrar={() => setFicha(null)} onCambio={() => void cargar()} />}
     </div>
