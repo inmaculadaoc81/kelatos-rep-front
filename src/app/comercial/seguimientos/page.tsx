@@ -25,7 +25,8 @@ type Vista = "no_presentados" | "por_marcar" | "vencidos";
 interface Borrador { asunto: string; texto: string; para: string | null; cuando: string; automatizaciones: { n: number; nombre: string; motivo: string }[]; avisos: string[] }
 
 /** Correo para quien no se presentó, redactado por la IA con los datos de su reserva. Solo se prepara: se copia o se abre en tu correo; aquí no se envía. */
-function BorradorCorreo({ calId, nombre, onCerrar }: { calId: string; nombre: string; onCerrar: () => void }) {
+function BorradorCorreo({ calId, nombre, onCerrar, onEnviado }: { calId: string; nombre: string; onCerrar: () => void; onEnviado: () => void }) {
+  const [enviando, setEnviando] = useState(false);
   const [b, setB] = useState<Borrador | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [para, setPara] = useState("");
@@ -36,12 +37,17 @@ function BorradorCorreo({ calId, nombre, onCerrar }: { calId: string; nombre: st
     void apiComercial<{ borrador: Borrador }>(`reuniones-cal/${calId}/correo-borrador`, { metodo: "POST" }).then((d) => { if (!vivo) return; setB(d.borrador); setPara(d.borrador.para || ""); setAsunto(d.borrador.asunto); setTexto(d.borrador.texto); }).catch((e) => { if (vivo) setError(e instanceof Error ? e.message : "No se pudo redactar"); });
     return () => { vivo = false; };
   }, [calId]);
+  async function enviar() {
+    if (!window.confirm(`¿Enviar este correo a ${para}? Saldrá con el pie de N8n Labs y el enlace de baja.`)) return;
+    setEnviando(true);
+    try { await apiComercial(`reuniones-cal/${calId}/correo-enviar`, { metodo: "POST", cuerpo: { para, asunto, texto } }); toast.success("Correo enviado. Volverá a aparecer en 3 días"); onEnviado(); } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo enviar"); } finally { setEnviando(false); }
+  }
   async function copiar() { try { await navigator.clipboard.writeText(`Asunto: ${asunto}\n\n${texto}`); toast.success("Correo copiado"); } catch { toast.error("No se pudo copiar"); } }
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onCerrar(); }}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogTitle>Correo para {nombre}</DialogTitle>
-        <DialogDescription>Redactado con los datos de su reserva. Revísalo y edítalo: aquí no se envía.</DialogDescription>
+        <DialogDescription>Redactado con los datos de su reserva. Revísalo y edítalo: solo sale cuando pulses «Enviar».</DialogDescription>
         {error ? <p className="text-sm text-red-600">{error}</p> : !b ? <Skeleton className="h-48 w-full" /> : (
           <div className="space-y-2">
             {b.automatizaciones.length > 0 && <div className="rounded-md bg-muted/40 p-2 text-xs"><p className="mb-1 font-medium text-muted-foreground">AUTOMATIZACIONES QUE LE PROPONE</p><ul className="list-disc space-y-0.5 pl-4">{b.automatizaciones.map((a) => <li key={a.n}><b>{a.nombre}</b>: {a.motivo}</li>)}</ul></div>}
@@ -51,7 +57,8 @@ function BorradorCorreo({ calId, nombre, onCerrar }: { calId: string; nombre: st
             <Textarea rows={13} value={texto} onChange={(e) => setTexto(e.target.value)} />
             <div className="flex flex-wrap justify-end gap-2">
               <Button size="sm" variant="outline" onClick={() => void copiar()}>Copiar</Button>
-              <Button size="sm" disabled={!para} onClick={() => window.open(`mailto:${encodeURIComponent(para)}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(texto)}`, "_blank")}>Abrir en mi correo</Button>
+              <Button size="sm" variant="outline" disabled={!para} onClick={() => window.open(`mailto:${encodeURIComponent(para)}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(texto)}`, "_blank")}>Abrir en mi correo</Button>
+              <Button size="sm" disabled={!para || !asunto.trim() || !texto.trim() || enviando} onClick={() => void enviar()}>{enviando ? "Enviando…" : "Enviar"}</Button>
             </div>
           </div>
         )}
@@ -186,7 +193,7 @@ export default function SeguimientosPage() {
           )}
         </CardContent>
       </Card>
-      {redactar && <BorradorCorreo calId={redactar.id} nombre={redactar.nombre} onCerrar={() => setRedactar(null)} />}
+      {redactar && <BorradorCorreo calId={redactar.id} nombre={redactar.nombre} onCerrar={() => setRedactar(null)} onEnviado={() => { setRedactar(null); void cargar(); }} />}
       {ficha && <FichaDialog id={ficha} onCerrar={() => setFicha(null)} onCambio={() => void cargar()} />}
     </div>
   );
