@@ -497,7 +497,7 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
                     onMarcar={(k, n) => void guardarEstado(abierto, k, n)} />
                 </TabsContent>
                 <TabsContent value="correos" className="pt-4">
-                  <CorreosCrm key={abierto.usuario} cuenta={abierto.usuario} />
+                  <CorreosCrm key={abierto.usuario} cuenta={abierto.usuario} nombre={abierto.nombre} />
                 </TabsContent>
                 <TabsContent value="seguimiento" className="pt-4">
                   <section className="space-y-3 rounded-xl border p-3">
