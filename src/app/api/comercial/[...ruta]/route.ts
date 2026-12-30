@@ -86,6 +86,7 @@ const REGLAS: Regla[] = [
   { metodo: "GET", patron: /^no-llamar$/, admin: true },
   { metodo: "POST", patron: /^no-llamar\/quitar$/, admin: true },
   { metodo: "GET", patron: /^avisos$/, admin: false },
+  { metodo: "GET", patron: /^seguimientos-reunion$/, admin: false },
   { metodo: "GET", patron: /^objetivos$/, admin: false },
   { metodo: "PUT", patron: /^objetivos$/, admin: true },
   // solo admin
