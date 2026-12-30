@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -13,37 +14,51 @@ import { Calendar, Call, Clock, TickCircle } from "@/lib/icons";
 import { FichaDialog } from "../componentes";
 import { useComercial } from "../contexto";
 
-interface PorMarcar { clave: string; contacto_id: string; empresa: string | null; contacto: string | null; telefono: string | null; email: string | null; asignado_a: string | null; cuando: string; origen: "panel" | "cal" }
+interface CalNoPresentado { cal_id: string; nombre: string | null; email: string | null; telefono: string | null; inicio: string; notas: string | null; proxima: string | null; nota: string; marcado_por: string | null; intentos: number }
+interface PorMarcar { clave: string; cal_id?: string; contacto_id: string | null; empresa: string | null; contacto: string | null; telefono: string | null; email: string | null; asignado_a: string | null; cuando: string; origen: "panel" | "cal" }
+type Datos = { por_marcar: PorMarcar[]; no_presentados: NoPresentado[]; cal_no_presentados: CalNoPresentado[] };
 interface NoPresentado { contacto_id: string; empresa: string | null; contacto: string | null; telefono: string | null; email: string | null; asignado_a: string | null; estado: string; proxima_llamada: string | null; no_asistio_en: string; intentos: number; dias: number }
 type Vista = "no_presentados" | "por_marcar" | "vencidos";
 
 /** Seguimiento de reuniones: las que pasaron sin anotar resultado y los que no se presentaron. Las acciones se hacen en la ficha (asistió / no se presentó / reprogramar). */
 export default function SeguimientosPage() {
   const { admin } = useComercial();
-  const [d, setD] = useState<{ por_marcar: PorMarcar[]; no_presentados: NoPresentado[] } | null>(null);
+  const [d, setD] = useState<Datos | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [vista, setVista] = useState<Vista>("no_presentados");
   const [ficha, setFicha] = useState<string | null>(null);
   const [texto, setTexto] = useState("");
 
   const cargar = useCallback(async () => {
-    try { setD(await apiComercial<{ por_marcar: PorMarcar[]; no_presentados: NoPresentado[] }>("seguimientos-reunion")); setError(null); } catch (e) { setError(e instanceof Error ? e.message : "No se pudo cargar"); }
+    try { setD(await apiComercial<Datos>("seguimientos-reunion")); setError(null); } catch (e) { setError(e instanceof Error ? e.message : "No se pudo cargar"); }
   }, []);
   useEffect(() => { void cargar(); }, [cargar]);
+
+  async function marcarCal(calId: string, resultado: "asistio" | "no_asistio") {
+    try { await apiComercial(`reuniones-cal/${calId}/asistencia`, { metodo: "POST", cuerpo: { resultado } }); toast.success(resultado === "no_asistio" ? "Anotado: no se presentó" : "Anotado: se presentó"); await cargar(); } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo anotar"); }
+  }
+  async function seguirCal(calId: string, accion: "contactado" | "cerrar") {
+    const nota = accion === "contactado" ? window.prompt("¿Cómo le contactaste y qué dijo? (opcional)") : "";
+    if (nota === null) return;
+    try { await apiComercial(`reuniones-cal/${calId}/seguimiento`, { metodo: "POST", cuerpo: { accion, nota } }); toast.success(accion === "cerrar" ? "Seguimiento cerrado" : "Anotado: se volverá a mostrar en 3 días"); await cargar(); } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo anotar"); }
+  }
 
   const ahora = Date.now();
   const venc = (n: NoPresentado) => !n.proxima_llamada || new Date(n.proxima_llamada).getTime() <= ahora;
   const np = d?.no_presentados || [];
   const pm = d?.por_marcar || [];
+  const cnp = d?.cal_no_presentados || [];
+  const cvenc = cnp.filter((c) => !c.proxima || new Date(c.proxima).getTime() <= ahora);
   const vencidos = np.filter(venc);
   const q = texto.trim().toLowerCase();
   const coincide = (x: { empresa: string | null; contacto: string | null; telefono: string | null; email: string | null }) => !q || `${x.empresa || ""} ${x.contacto || ""} ${x.telefono || ""} ${x.email || ""}`.toLowerCase().includes(q);
   const filas = (vista === "por_marcar" ? [] : (vista === "vencidos" ? vencidos : np)).filter(coincide);
+  const filasCal = (vista === "por_marcar" ? [] : (vista === "vencidos" ? cvenc : cnp)).filter((c) => coincide({ empresa: c.nombre, contacto: null, telefono: c.telefono, email: c.email }));
   const filasPm = vista === "por_marcar" ? pm.filter(coincide) : [];
 
   const tarjetas: { k: Vista; t: string; v: number; Ic: typeof Calendar; c: string }[] = [
-    { k: "no_presentados", t: "No se presentaron", v: np.length, Ic: Calendar, c: "bg-rose-500/10 text-rose-600" },
-    { k: "vencidos", t: "Toca contactar hoy", v: vencidos.length, Ic: Clock, c: "bg-amber-500/10 text-amber-600" },
+    { k: "no_presentados", t: "No se presentaron", v: np.length + cnp.length, Ic: Calendar, c: "bg-rose-500/10 text-rose-600" },
+    { k: "vencidos", t: "Toca contactar hoy", v: vencidos.length + cvenc.length, Ic: Clock, c: "bg-amber-500/10 text-amber-600" },
     { k: "por_marcar", t: "Reuniones sin anotar", v: pm.length, Ic: TickCircle, c: "bg-sky-500/10 text-sky-600" },
   ];
   const nombre = (x: { empresa: string | null; contacto: string | null }) => x.empresa || x.contacto || "Sin nombre";
@@ -76,13 +91,16 @@ export default function SeguimientosPage() {
                       <TableCell className="whitespace-nowrap text-sm">{fechaHoraCorta(m.cuando)}</TableCell>
                       <TableCell><Badge variant="outline" className="font-normal">{m.origen === "cal" ? "Cal.com" : "Panel"}</Badge></TableCell>
                       {admin && <TableCell className="text-xs text-muted-foreground">{(m.asignado_a || "").split("@")[0]}</TableCell>}
-                      <TableCell className="text-right"><Button size="sm" onClick={() => setFicha(m.contacto_id)}>Anotar qué pasó</Button></TableCell>
+                      <TableCell className="text-right"><div className="flex flex-wrap justify-end gap-1.5">
+                        {m.cal_id && <><Button size="sm" variant="outline" onClick={() => void marcarCal(m.cal_id!, "asistio")}>Se presentó</Button><Button size="sm" variant="destructive" onClick={() => void marcarCal(m.cal_id!, "no_asistio")}>No se presentó</Button></>}
+                        {m.contacto_id && <Button size="sm" variant={m.cal_id ? "ghost" : "default"} onClick={() => setFicha(m.contacto_id!)}>{m.cal_id ? "Ficha" : "Anotar qué pasó"}</Button>}
+                      </div></TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
             )
-          ) : filas.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">{vista === "vencidos" ? "Hoy no toca contactar a nadie." : "Nadie pendiente: cuando marques «No asistió» en una reunión, aparecerá aquí."}</p> : (
+          ) : filas.length === 0 && filasCal.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">{vista === "vencidos" ? "Hoy no toca contactar a nadie." : "Nadie pendiente: cuando marques «No asistió» en una reunión, aparecerá aquí."}</p> : (
             <Table>
               <TableHeader><TableRow><TableHead>Contacto</TableHead><TableHead>No se presentó</TableHead><TableHead>Volver a contactar</TableHead><TableHead className="text-right">Intentos</TableHead>{admin && <TableHead>Agente</TableHead>}<TableHead /></TableRow></TableHeader>
               <TableBody>
@@ -98,6 +116,32 @@ export default function SeguimientosPage() {
                 ))}
               </TableBody>
             </Table>
+          )}
+          {vista !== "por_marcar" && filasCal.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs font-medium text-muted-foreground">RESERVAS DE CAL.COM QUE NO SE PRESENTARON</p>
+              <Table>
+                <TableHeader><TableRow><TableHead>Contacto</TableHead><TableHead>Reunión</TableHead><TableHead>Volver a contactar</TableHead><TableHead className="text-right">Intentos</TableHead><TableHead /></TableRow></TableHeader>
+                <TableBody>
+                  {filasCal.map((c) => {
+                    const toca = !c.proxima || new Date(c.proxima).getTime() <= ahora;
+                    return (
+                      <TableRow key={c.cal_id}>
+                        <TableCell><p className="font-medium">{c.nombre || c.email || "Sin nombre"}</p><p className="text-xs text-muted-foreground">{[c.telefono, c.email].filter(Boolean).join(" · ")}</p>{c.notas && <p className="max-w-xs truncate text-xs italic text-muted-foreground" title={c.notas}>&quot;{c.notas}&quot;</p>}</TableCell>
+                        <TableCell className="whitespace-nowrap text-sm">{fechaHoraCorta(c.inicio)}</TableCell>
+                        <TableCell className="whitespace-nowrap text-sm">{c.proxima ? fechaHoraCorta(c.proxima) : "—"}{toca && <Badge className="ml-2 bg-amber-500/15 font-normal text-amber-700 dark:text-amber-400">Toca ya</Badge>}</TableCell>
+                        <TableCell className="text-right tabular-nums">{c.intentos}{c.intentos >= 3 && <span className="ml-1 text-xs text-muted-foreground">· valorar cerrar</span>}</TableCell>
+                        <TableCell className="text-right"><div className="flex flex-wrap justify-end gap-1.5">
+                          {c.email && <a className="inline-flex h-8 items-center rounded-md border px-2.5 text-xs font-medium hover:bg-muted" href={`mailto:${c.email}`}>Escribir</a>}
+                          <Button size="sm" onClick={() => void seguirCal(c.cal_id, "contactado")}>Ya le contacté</Button>
+                          <Button size="sm" variant="ghost" onClick={() => void seguirCal(c.cal_id, "cerrar")}>Cerrar</Button>
+                        </div></TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
           )}
         </CardContent>
       </Card>

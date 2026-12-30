@@ -20,8 +20,10 @@ const PESTANAS: { valor: PestanaReuniones; etiqueta: string; vacio: string }[] =
 
 /** Lista de reuniones por pestañas, con el mismo reparto de información que la de Cal.com. */
 export function ListaReuniones({
-  pestana, onPestana, buscar, onBuscar, cuentas, eventos, total, pagina, onPagina, cargando, anfitrion, seleccionada, onAbrir, ahora, sinConfirmar = true,
+  pestana, onPestana, buscar, onBuscar, cuentas, eventos, total, pagina, onPagina, cargando, anfitrion, seleccionada, onAbrir, ahora, sinConfirmar = true, onMarcar,
 }: {
+  /** Marca si el cliente se presentó (solo reservas de Cal.com ya pasadas). */
+  onMarcar?: (e: EventoCalendario, resultado: "asistio" | "no_asistio" | null) => void;
   ahora: number;
   /** Las reuniones anotadas en el panel no tienen «Sin confirmar». */
   sinConfirmar?: boolean;
@@ -110,6 +112,14 @@ export function ListaReuniones({
                   </div>
                   <div className="flex flex-wrap items-start gap-1.5 sm:justify-end">
                     {e.origen === "panel" && <span className="rounded-full bg-violet-500/12 px-2 py-0.5 text-[11px] font-medium text-violet-700 dark:text-violet-300">Panel</span>}
+                    {e.origen === "cal" && e.asistencia?.resultado === "asistio" && <span className="rounded-full bg-green-500/12 px-2 py-0.5 text-[11px] font-medium text-green-700 dark:text-green-400">Se presentó</span>}
+                    {e.origen === "cal" && e.asistencia?.resultado === "no_asistio" && <span className="rounded-full bg-rose-500/12 px-2 py-0.5 text-[11px] font-medium text-rose-700 dark:text-rose-400">No se presentó{e.asistencia.estado_seg === "cerrado" ? " · cerrado" : " · en seguimiento"}</span>}
+                    {onMarcar && e.origen === "cal" && pestana === "pasadas" && (
+                      <div className="flex w-full flex-wrap justify-end gap-1.5" onClick={(ev) => ev.stopPropagation()}>
+                        <Button size="sm" variant={e.asistencia?.resultado === "asistio" ? "default" : "outline"} className="h-7" onClick={() => onMarcar(e, e.asistencia?.resultado === "asistio" ? null : "asistio")}>Se presentó</Button>
+                        <Button size="sm" variant={e.asistencia?.resultado === "no_asistio" ? "destructive" : "outline"} className="h-7" onClick={() => onMarcar(e, e.asistencia?.resultado === "no_asistio" ? null : "no_asistio")}>No se presentó</Button>
+                      </div>
+                    )}
                     {(e.estado === "realizada" || e.estado === "no_asistio") && <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", colorEstado(e.estado))}>{ETIQUETA[e.estado]}</span>}
                     {e.reprogramada && <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">Reprogramada</span>}
                     {e.contactoId && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">Contacto del panel</span>}

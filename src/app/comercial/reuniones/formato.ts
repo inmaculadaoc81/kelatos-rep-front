@@ -42,7 +42,7 @@ export function deCal(x: FilaCal, ahora = Date.now()): EventoCalendario {
     clave: `cal-${x.id}`, id: x.id, origen: "cal", inicio: x.inicio, fin: x.fin,
     estado: x.estado === "programada" && new Date(x.fin || x.inicio).getTime() < ahora ? "pasada" : x.estado,
     titulo: x.empresa || x.nombre || x.email || x.titulo, detalle: x.titulo, nombre: x.nombre, email: x.email, telefono: x.telefono,
-    enlace: x.enlace, contactoId: x.contacto_id, agente: x.agente, reprogramada: x.reprogramada, nota: x.notas, zona: x.zona_horaria, preguntas: x.preguntas || [],
+    enlace: x.enlace, contactoId: x.contacto_id, agente: x.agente, reprogramada: x.reprogramada, nota: x.notas, zona: x.zona_horaria, asistencia: x.asistencia ?? null, preguntas: x.preguntas || [],
   };
 }
 export function dePanel(x: FilaPanel): EventoCalendario {

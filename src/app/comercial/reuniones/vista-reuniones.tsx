@@ -136,6 +136,16 @@ export function VistaReuniones({ origen }: { origen: "cal" | "panel" }) {
     }
   }
 
+  async function marcar(e: EventoCalendario, resultado: "asistio" | "no_asistio" | null) {
+    try {
+      await apiComercial(`reuniones-cal/${e.id}/asistencia`, { metodo: "POST", cuerpo: { resultado } });
+      toast.success(resultado === "no_asistio" ? "Anotado: no se presentó. Pasa a Seguimientos" : resultado === "asistio" ? "Anotado: se presentó" : "Marca quitada");
+      void recargar();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo anotar");
+    }
+  }
+
   const fila = (e: EventoCalendario) => (
     <li key={e.clave}>
       <button type="button" onClick={() => setAbierto(e.clave)} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border bg-card px-3 py-2 text-left text-sm hover:bg-muted/40">
@@ -260,6 +270,7 @@ export function VistaReuniones({ origen }: { origen: "cal" | "panel" }) {
           sinConfirmar={esCal}
           seleccionada={abierto}
           onAbrir={setAbierto}
+          onMarcar={esCal ? (e, r) => void marcar(e, r) : undefined}
         />
       )}
 
