@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -17,6 +18,7 @@ import { FichaDialog } from "../componentes";
 import { useComercial } from "../contexto";
 
 interface CalNoPresentado { cal_id: string; nombre: string | null; email: string | null; telefono: string | null; inicio: string; notas: string | null; proxima: string | null; nota: string; marcado_por: string | null; intentos: number }
+interface PlanAuto { activo: boolean; cada_dias: number; hasta: string; max_envios: number; enviados: number; proximo: string; motivo_fin: string | null }
 interface PorMarcar { clave: string; cal_id?: string; contacto_id: string | null; empresa: string | null; contacto: string | null; telefono: string | null; email: string | null; asignado_a: string | null; cuando: string; origen: "panel" | "cal" }
 type Datos = { por_marcar: PorMarcar[]; no_presentados: NoPresentado[]; cal_no_presentados: CalNoPresentado[] };
 interface NoPresentado { contacto_id: string; empresa: string | null; contacto: string | null; telefono: string | null; email: string | null; asignado_a: string | null; estado: string; proxima_llamada: string | null; no_asistio_en: string; intentos: number; dias: number }
@@ -74,11 +76,17 @@ export default function SeguimientosPage() {
   const [error, setError] = useState<string | null>(null);
   const [vista, setVista] = useState<Vista>("no_presentados");
   const [ficha, setFicha] = useState<string | null>(null);
+  const [auto, setAuto] = useState<{ activo: boolean; planes: Record<string, PlanAuto> }>({ activo: false, planes: {} });
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [dlgAuto, setDlgAuto] = useState(false);
+  const [cada, setCada] = useState(3);
+  const [durante, setDurante] = useState(14);
+  const [guardando, setGuardando] = useState(false);
   const [redactar, setRedactar] = useState<{ id: string; nombre: string } | null>(null);
   const [texto, setTexto] = useState("");
 
   const cargar = useCallback(async () => {
-    try { setD(await apiComercial<Datos>("seguimientos-reunion")); setError(null); } catch (e) { setError(e instanceof Error ? e.message : "No se pudo cargar"); }
+    try { setD(await apiComercial<Datos>("seguimientos-reunion")); apiComercial<{ activo: boolean; planes: Record<string, PlanAuto> }>("reuniones-cal/auto-estado").then(setAuto).catch(() => {}); setError(null); } catch (e) { setError(e instanceof Error ? e.message : "No se pudo cargar"); }
   }, []);
   useEffect(() => { void cargar(); }, [cargar]);
 
@@ -90,6 +98,16 @@ export default function SeguimientosPage() {
     if (nota === null) return;
     try { await apiComercial(`reuniones-cal/${calId}/seguimiento`, { metodo: "POST", cuerpo: { accion, nota } }); toast.success(accion === "cerrar" ? "Seguimiento cerrado" : "Anotado: se volverá a mostrar en 3 días"); await cargar(); } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo anotar"); }
   }
+
+  async function guardarPlan(parar = false) {
+    setGuardando(true);
+    try {
+      const r = await apiComercial<{ activados?: number; omitidos?: unknown[]; paradas?: number; max_envios?: number }>("reuniones-cal/automatizar", { metodo: "POST", cuerpo: parar ? { ids: [...sel], accion: "parar" } : { ids: [...sel], cada_dias: cada, durante_dias: durante } });
+      toast.success(parar ? `Envío automático parado en ${r.paradas}` : `Plan guardado para ${r.activados} (hasta ${r.max_envios} correos cada uno)${(r.omitidos?.length || 0) ? `. Omitidos: ${r.omitidos!.length}` : ""}`);
+      setDlgAuto(false); setSel(new Set()); await cargar();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo guardar"); } finally { setGuardando(false); }
+  }
+  const alternar = (id: string) => setSel((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   const ahora = Date.now();
   const venc = (n: NoPresentado) => !n.proxima_llamada || new Date(n.proxima_llamada).getTime() <= ahora;
@@ -167,17 +185,27 @@ export default function SeguimientosPage() {
           )}
           {vista !== "por_marcar" && filasCal.length > 0 && (
             <div className="space-y-2">
-              <p className="text-xs font-medium text-muted-foreground">RESERVAS DE CAL.COM QUE NO SE PRESENTARON</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-xs font-medium text-muted-foreground">RESERVAS DE CAL.COM QUE NO SE PRESENTARON</p>
+                <div className="ml-auto flex flex-wrap items-center gap-2">
+                  {sel.size > 0 && <span className="text-xs text-muted-foreground">{sel.size} elegidos</span>}
+                  <Button size="sm" disabled={sel.size === 0} onClick={() => setDlgAuto(true)}>Automatizar envíos</Button>
+                  <Button size="sm" variant="outline" disabled={sel.size === 0 || guardando} onClick={() => void guardarPlan(true)}>Parar automático</Button>
+                </div>
+              </div>
+              {!auto.activo && <p className="rounded-md bg-amber-500/10 p-2 text-xs text-amber-800 dark:text-amber-300">El envío automático está desactivado en el servidor: puedes preparar los planes, pero no saldrá ningún correo hasta que se active.</p>}
               <Table>
-                <TableHeader><TableRow><TableHead>Contacto</TableHead><TableHead>Reunión</TableHead><TableHead>Volver a contactar</TableHead><TableHead className="text-right">Intentos</TableHead><TableHead /></TableRow></TableHeader>
+                <TableHeader><TableRow><TableHead className="w-8"><Checkbox checked={filasCal.length > 0 && filasCal.every((c) => sel.has(c.cal_id))} onCheckedChange={(v) => setSel(v ? new Set(filasCal.map((c) => c.cal_id)) : new Set())} aria-label="Elegir todos" /></TableHead><TableHead>Contacto</TableHead><TableHead>Reunión</TableHead><TableHead>Volver a contactar</TableHead><TableHead>Automático</TableHead><TableHead className="text-right">Intentos</TableHead><TableHead /></TableRow></TableHeader>
                 <TableBody>
                   {filasCal.map((c) => {
                     const toca = !c.proxima || new Date(c.proxima).getTime() <= ahora;
                     return (
                       <TableRow key={c.cal_id}>
+                        <TableCell><Checkbox checked={sel.has(c.cal_id)} onCheckedChange={() => alternar(c.cal_id)} aria-label="Elegir" /></TableCell>
                         <TableCell><p className="font-medium">{c.nombre || c.email || "Sin nombre"}</p><p className="text-xs text-muted-foreground">{[c.telefono, c.email].filter(Boolean).join(" · ")}</p>{c.notas && <p className="max-w-xs truncate text-xs italic text-muted-foreground" title={c.notas}>&quot;{c.notas}&quot;</p>}</TableCell>
                         <TableCell className="whitespace-nowrap text-sm">{fechaHoraCorta(c.inicio)}</TableCell>
                         <TableCell className="whitespace-nowrap text-sm">{c.proxima ? fechaHoraCorta(c.proxima) : "—"}{toca && <Badge className="ml-2 bg-amber-500/15 font-normal text-amber-700 dark:text-amber-400">Toca ya</Badge>}</TableCell>
+                        <TableCell className="text-xs">{(() => { const p = auto.planes[c.cal_id]; if (!p) return <span className="text-muted-foreground">—</span>; if (p.activo) return <span>{p.enviados}/{p.max_envios} · cada {p.cada_dias} d<br /><span className="text-muted-foreground">hasta {fechaHoraCorta(p.hasta).split(",")[0]}{auto.activo ? "" : " · en pausa"}</span></span>; return <span className="text-muted-foreground">Terminado: {p.motivo_fin || "—"}</span>; })()}</TableCell>
                         <TableCell className="text-right tabular-nums">{c.intentos}{c.intentos >= 3 && <span className="ml-1 text-xs text-muted-foreground">· valorar cerrar</span>}</TableCell>
                         <TableCell className="text-right"><div className="flex flex-wrap justify-end gap-1.5">
                           <Button size="sm" variant="outline" onClick={() => setRedactar({ id: c.cal_id, nombre: c.nombre || c.email || "este contacto" })}>Redactar correo</Button>
@@ -193,6 +221,23 @@ export default function SeguimientosPage() {
           )}
         </CardContent>
       </Card>
+      <Dialog open={dlgAuto} onOpenChange={setDlgAuto}>
+        <DialogContent className="sm:max-w-md">
+          <DialogTitle>Automatizar envíos</DialogTitle>
+          <DialogDescription>{sel.size} persona(s) elegida(s). Se les enviará un correo y luego recordatorios más cortos, redactados con su reserva.</DialogDescription>
+          <div className="space-y-3 text-sm">
+            <label className="flex items-center justify-between gap-3">Enviar un correo cada
+              <select className="h-8 rounded-md border bg-background px-2" value={cada} onChange={(e) => setCada(Number(e.target.value))}>{[1, 2, 3, 5, 7].map((n) => <option key={n} value={n}>{n} día{n > 1 ? "s" : ""}</option>)}</select>
+            </label>
+            <label className="flex items-center justify-between gap-3">Durante
+              <select className="h-8 rounded-md border bg-background px-2" value={durante} onChange={(e) => setDurante(Number(e.target.value))}>{[3, 7, 14, 21, 30].map((n) => <option key={n} value={n}>{n} días</option>)}</select>
+            </label>
+            <p className="rounded-md bg-muted/40 p-2 text-xs">Saldrán como máximo <b>{Math.min(6, Math.floor(durante / cada) + 1)}</b> correos a cada persona, solo de lunes a viernes entre las 9:00 y las 19:00. Se para solo si responde, reagenda, pide la baja o cierras el seguimiento.</p>
+            {!auto.activo && <p className="text-xs text-amber-700 dark:text-amber-400">Ahora mismo el envío automático está desactivado en el servidor: el plan se guarda pero no sale nada.</p>}
+            <div className="flex justify-end gap-2"><Button variant="outline" size="sm" onClick={() => setDlgAuto(false)}>Cancelar</Button><Button size="sm" disabled={guardando} onClick={() => void guardarPlan(false)}>{guardando ? "Guardando…" : "Guardar plan"}</Button></div>
+          </div>
+        </DialogContent>
+      </Dialog>
       {redactar && <BorradorCorreo calId={redactar.id} nombre={redactar.nombre} onCerrar={() => setRedactar(null)} onEnviado={() => { setRedactar(null); void cargar(); }} />}
       {ficha && <FichaDialog id={ficha} onCerrar={() => setFicha(null)} onCambio={() => void cargar()} />}
     </div>
