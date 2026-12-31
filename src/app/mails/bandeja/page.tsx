@@ -1054,7 +1054,7 @@ export default function CentroMailsPage() {
           open={redactar.abierto}
           onOpenChange={(o) => setRedactar((r) => ({ ...r, abierto: o }))}
           onEnviado={() => { cargar(); cargarBuzones(); recargarSeleccion(); }}
-          cualquierBuzon={comercial}
+          cualquierBuzon={comercial || puedeEnviar}
           firmaNombre={firma}
         />
       )}

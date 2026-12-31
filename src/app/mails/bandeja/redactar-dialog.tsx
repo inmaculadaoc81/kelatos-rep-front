@@ -242,7 +242,7 @@ export function RedactarDialog({
 
   const buzonElegido = activos.find((b) => b.id === f.buzonId);
   // Un agente comercial que envía desde el buzón de Comercial: el servidor añade solo la firma y el pie. Se enseña aquí, fijo, para que vea qué sale.
-  const conPie = cualquierBuzon && buzonElegido?.email.toLowerCase() === "soporte@automatizacionesn8n.com";
+  const conPie = cualquierBuzon && !!firmaNombre && buzonElegido?.email.toLowerCase() === "soporte@automatizacionesn8n.com";
   const firmaEloy = !firmaNombre && !conPie;
   const [verPie, setVerPie] = useState(true);
 
