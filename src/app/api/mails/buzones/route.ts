@@ -13,6 +13,11 @@ export async function GET() {
   try {
     const data = await kelatosApiGet<{ ok: boolean; buzones: Buzon[] }>("/v1/mails/buzones", a.comercial ? { todos: "1" } : undefined);
     const buzones = a.accesoCompleto ? data.buzones.filter((b) => b.email.toLowerCase() === a.buzonEmail) : data.buzones;
+    // Para redactar, un superadmin puede elegir también los buzones ocultos de la bandeja (p. ej. el de Comercial).
+    let buzonesEnvio: Buzon[] | null = null;
+    if (a.superadmin && !a.comercial) {
+      try { buzonesEnvio = (await kelatosApiGet<{ ok: boolean; buzones: Buzon[] }>("/v1/mails/buzones", { todos: "1" })).buzones; } catch { /* sin ocultos: se usa la lista normal */ }
+    }
     // puedeGestionar: dar de alta/editar/sincronizar buzones (credenciales) —
     // sigue siendo solo superadmin. puedeEnviar: redactar/responder/reenviar
     // dentro del propio buzón — una cuenta accesoCompleto sí puede (petición
@@ -24,7 +29,7 @@ export async function GET() {
     if (a.comercial) {
       try { firma = (await kelatosApiGet<{ ok: boolean; agente: { nombre?: string } | null }>("/v1/comercial/agente", { email: a.email })).agente?.nombre ?? null; } catch { /* sin nombre: la vista previa pone uno genérico */ }
     }
-    return NextResponse.json({ ok: true, buzones, puedeGestionar: a.superadmin, puedeEnviar: a.superadmin || a.accesoCompleto, comercial: a.comercial, firma });
+    return NextResponse.json({ ok: true, buzones, puedeGestionar: a.superadmin, puedeEnviar: a.superadmin || a.accesoCompleto, comercial: a.comercial, firma, buzonesEnvio });
   } catch (error) {
     return NextResponse.json({ ok: false, error: error instanceof Error ? error.message : "Error desconocido" }, { status: 502 });
   }
