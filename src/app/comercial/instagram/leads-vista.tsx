@@ -12,7 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AnadirDato, BotonLlamar, FichaContacto, type InfoContacto, type TipoDato } from "../ficha-contacto";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { apiComercial } from "@/lib/comercial";
-import { TablaEnvios, useResumenEnvios } from "../resumen-envios";
+import { PanelEnvios, useResumenEnvios } from "../resumen-envios";
 import { cn } from "@/lib/utils";
 
 interface LeadInstagram {
@@ -327,7 +327,7 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
               </button>
             ))}
           </div>
-          <TablaEnvios datos={resumenEnvios} />
+          <PanelEnvios />
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative w-full sm:w-72">
               <SearchNormal1 className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />

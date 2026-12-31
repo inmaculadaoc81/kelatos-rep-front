@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiComercial } from "@/lib/comercial";
 import { useComercial } from "../contexto";
-import { TablaEnvios, useResumenEnvios } from "../resumen-envios";
+import { PanelEnvios } from "../resumen-envios";
 
 type Fila = { canal: "correo" | "whatsapp" | "dm"; origen: "contactos" | "maps" | "instagram" | "bandeja"; quien_email: string; quien: string; fecha: string; destino: string; detalle: string };
 type Resp = { total: number; por_origen: Record<string, number>; por_persona: { email: string; nombre: string; n: number }[]; personas: { email: string; nombre: string }[]; filas: Fila[] };
@@ -22,7 +22,6 @@ export function CorreosEnviadosDialog({ onCerrar }: { onCerrar: () => void }) {
   const [persona, setPersona] = useState("");
   const [origen, setOrigen] = useState("");
   const [canal, setCanal] = useState<(typeof CANALES)[number][0]>("correo");
-  const resumen = useResumenEnvios();
   const [datos, setDatos] = useState<Resp | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(true);
@@ -47,7 +46,7 @@ export function CorreosEnviadosDialog({ onCerrar }: { onCerrar: () => void }) {
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
         <DialogTitle>Envíos: correos y WhatsApp</DialogTitle>
         <DialogDescription>Quién envió qué. Junta Contactos, Google Maps, Instagram, la bandeja de correo y los automáticos del CRM. Cada envío se cuenta una sola vez.</DialogDescription>
-        <TablaEnvios datos={resumen} />
+        <PanelEnvios />
         <div className="flex flex-wrap items-center gap-2">
           <select className={CLASE} value={canal} onChange={(e) => setCanal(e.target.value as typeof canal)} aria-label="Tipo de envío">
             {CANALES.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
