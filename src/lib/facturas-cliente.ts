@@ -1357,7 +1357,9 @@ export function expandirManuales(filas: FilaFacturaManualSql[]): FacturaCliente[
     }
 
     const numCorrM = texto(row.numero_factura_corregida);
-    if (numCorrM && !idsExistentes.has(`MANUAL-${numCorrM}`)) {
+    // Desde 2027 el id de una manual lleva el año («MANUAL-2027-1-000005») porque el número se repite entre años: se reconocen ambas formas.
+    const corrYaTieneFila = idsExistentes.has(`MANUAL-${numCorrM}`) || [...idsExistentes].some((id) => /^MANUAL-20\d\d-/.test(id) && id.endsWith(`-${numCorrM}`));
+    if (numCorrM && !corrYaTieneFila) {
       facturas.push({
         ...base,
         resguardo: `MANUAL-${numCorrM}`,
