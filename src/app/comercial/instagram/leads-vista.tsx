@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AnadirDato, BotonLlamar, FichaContacto, type InfoContacto, type TipoDato } from "../ficha-contacto";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { apiComercial } from "@/lib/comercial";
+import { TablaEnvios, useResumenEnvios } from "../resumen-envios";
 import { cn } from "@/lib/utils";
 
 interface LeadInstagram {
@@ -134,6 +135,8 @@ const valorCol = (l: LeadInstagram, k: Col, estado: string): string | number => 
 };
 
 /** Cuentas de Instagram que comentaron una palabra en los reels de las marcas de automatizaciones (creados desde «Reels virales»). */
+const CANAL_K = { whatsapp_enviado: "whatsapp", correo_enviado: "correo", dm_enviado: "dm" } as const;
+
 export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
   const [datos, setDatos] = useState<Respuesta | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -172,6 +175,7 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
 
   // Envíos: cuántos leads han recibido cada tipo de mensaje ALGUNA VEZ (aunque después cambiaran de estado), cuántos hoy / últimos 7 días y quién los marcó.
   // WhatsApp y mensaje de Instagram los marca una persona a mano; el correo lo marca el CRM de correos al enviar (o también a mano).
+  const resumenEnvios = useResumenEnvios();
   const envios = useMemo(() => {
     const hoyMadrid = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
     const hace7 = Date.now() - 7 * 86400000;
@@ -315,16 +319,15 @@ export function LeadsInstagramVista({ vista }: { vista: "con" | "sin" }) {
               >
                 <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-md", color)}><Icono className="size-5" /></span>
                 <span className="min-w-0">
-                  <span className="block truncate text-xs text-muted-foreground">{t} · {sub}</span>
-                  <span className="block text-2xl leading-tight font-semibold tabular-nums">{envios[k].total}</span>
-                  <span className="block text-xs text-muted-foreground">Hoy {envios[k].hoy} · últimos 7 días {envios[k].semana}</span>
-                  {Object.keys(envios[k].porPersona).length > 0 && (
-                    <span className="mt-0.5 block truncate text-xs text-muted-foreground">{Object.entries(envios[k].porPersona).sort((x, y) => y[1] - x[1]).map(([n, c]) => `${n} ${c}`).join(" · ")}</span>
-                  )}
+                  <span className="block truncate text-xs text-muted-foreground">{t}</span>
+                  <span className="block text-2xl leading-tight font-semibold tabular-nums">{resumenEnvios ? resumenEnvios.total[CANAL_K[k]].total : "…"}</span>
+                  <span className="block text-xs text-muted-foreground">Hoy {resumenEnvios ? resumenEnvios.total[CANAL_K[k]].hoy : "…"} · últimos 7 días {resumenEnvios ? resumenEnvios.total[CANAL_K[k]].s7 : "…"}</span>
+                  <span className="block text-[11px] text-muted-foreground">{envios[k].total} leads distintos · pulsa para verlos</span>
                 </span>
               </button>
             ))}
           </div>
+          <TablaEnvios datos={resumenEnvios} />
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative w-full sm:w-72">
               <SearchNormal1 className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
