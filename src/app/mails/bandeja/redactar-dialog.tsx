@@ -243,6 +243,7 @@ export function RedactarDialog({
   const buzonElegido = activos.find((b) => b.id === f.buzonId);
   // Un agente comercial que envía desde el buzón de Comercial: el servidor añade solo la firma y el pie. Se enseña aquí, fijo, para que vea qué sale.
   const conPie = cualquierBuzon && buzonElegido?.email.toLowerCase() === "soporte@automatizacionesn8n.com";
+  const firmaEloy = presupuesto && !firmaNombre && !conPie;
   const [verPie, setVerPie] = useState(true);
 
   return (
@@ -313,7 +314,7 @@ export function RedactarDialog({
             <Textarea id="rcTexto" rows={11} className="font-sans" value={f.texto} onChange={(e) => set("texto", e.target.value)} />
             <BotonMejorarRedaccion texto={f.texto} onCambiar={(t) => set("texto", t)} contexto={`Correo a un cliente. Asunto: ${f.asunto}`} deshabilitado={enviando} />
           </div>
-          {conPie && (
+          {(conPie || firmaEloy) && (
             <div className="rounded-md border border-dashed bg-muted/40 p-3 text-xs text-muted-foreground">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-medium text-foreground">Se añade automáticamente al final de tu mensaje (no se puede editar)</span>
@@ -323,7 +324,7 @@ export function RedactarDialog({
               </div>
               {verPie && (
                 <div className="mt-2 select-none space-y-2" aria-readonly="true">
-                  <p className="text-sm text-foreground">Un saludo,<br /><strong>{firmaNombre || "Tu nombre"}</strong></p>
+                  <p className="text-sm text-foreground">{firmaEloy ? "Atentamente," : "Un saludo,"}<br /><strong>{firmaEloy ? "Eloy Torres" : firmaNombre || "Tu nombre"}</strong></p>
                   <div className="rounded bg-muted p-2.5 text-[11px] leading-4">
                     <div className="flex items-start gap-3">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -331,10 +332,10 @@ export function RedactarDialog({
                       <div>
                         <p className="text-sm font-semibold text-foreground">N8n Labs <span className="font-normal text-muted-foreground">— Automatización de procesos para empresas</span></p>
                         <p>+34 696 66 05 98 · soporte@automatizacionesn8n.com · Calle Blasco de Garay 63, Local 2, 28015 Madrid</p>
-                        <p className="font-semibold text-sky-600"><a href="https://automatizacionesn8n.com" target="_blank" rel="noreferrer" className="hover:underline">Visita nuestra web</a> | <a href="https://automatizacionesn8n.com/politica-de-privacidad" target="_blank" rel="noreferrer" className="hover:underline">Política de privacidad</a> | Darme de baja</p>
+                        <p className="font-semibold text-sky-600"><a href="https://automatizacionesn8n.com" target="_blank" rel="noreferrer" className="hover:underline">Visita nuestra web</a> | <a href="https://automatizacionesn8n.com/politica-de-privacidad" target="_blank" rel="noreferrer" className="hover:underline">Política de privacidad</a>{!firmaEloy && " | Darme de baja"}</p>
                       </div>
                     </div>
-                    <p className="mt-1.5 text-[10px] leading-[14px]">Responsable: Affirma Technology Group S.L. (N8n Labs) · NIF B72990443 · Calle Blasco de Garay 63, Local 2, 28015 Madrid. Finalidad: contactar con su empresa para ofrecerle nuestros servicios. Base legal: interés legítimo (art. 6.1.f RGPD y art. 21 LSSI-CE). No cedemos sus datos a terceros salvo obligación legal. Derechos de acceso, rectificación, supresión, oposición, limitación y portabilidad: soporte@automatizacionesn8n.com; reclamaciones ante la AEPD (aepd.es). Si no desea recibir más correos, pulse «Darme de baja».</p>
+                    {!firmaEloy && <p className="mt-1.5 text-[10px] leading-[14px]">Responsable: Affirma Technology Group S.L. (N8n Labs) · NIF B72990443 · Calle Blasco de Garay 63, Local 2, 28015 Madrid. Finalidad: contactar con su empresa para ofrecerle nuestros servicios. Base legal: interés legítimo (art. 6.1.f RGPD y art. 21 LSSI-CE). No cedemos sus datos a terceros salvo obligación legal. Derechos de acceso, rectificación, supresión, oposición, limitación y portabilidad: soporte@automatizacionesn8n.com; reclamaciones ante la AEPD (aepd.es). Si no desea recibir más correos, pulse «Darme de baja».</p>}
                     <p className="mt-1 text-[10px] leading-[14px]">Este mensaje está dirigido de manera exclusiva a su destinatario y puede contener información privada y confidencial. No lo reenvíe, copie o distribuya a terceros que no deban conocer su contenido. En caso de haberlo recibido por error, rogamos lo notifique al remitente y proceda a su borrado, así como al de cualquier documento que pudiera adjuntarse. Por favor tenga en cuenta que los correos enviados vía Internet no permiten garantizar la confidencialidad de los mensajes ni su transmisión de forma íntegra. Las opiniones expresadas en el presente correo pertenecen únicamente al remitente y no representan necesariamente la opinión de Affirma Technology Group S.L. (N8n Labs).</p>
                   </div>
                 </div>
