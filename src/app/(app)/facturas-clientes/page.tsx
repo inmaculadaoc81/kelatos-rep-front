@@ -402,7 +402,7 @@ export default function FacturasClientesPage() {
   // Ejercicio (año): por defecto el año en curso. En enero de 2027 la vista arranca sola en 2027 (todo a cero, la numeración también
   // se reinicia); las facturas de 2026 siguen ahí, eligiendo «2026» o «Todos».
   const anioActual = Number((fechaMadrid(new Date()) || "").slice(0, 4)) || new Date().getFullYear();
-  const [anio, setAnio] = useState<number | "todos">(anioActual);
+  const [anio, setAnio] = useState<number>(anioActual);
   // Rango de fechas libre (YYYY-MM-DD, ambos incluidos, hora de Madrid). Si hay rango, los botones rápidos/meses/trimestres se quitan, y al revés.
   const [rangoDesde, setRangoDesde] = useState("");
   const [rangoHasta, setRangoHasta] = useState("");
@@ -515,8 +515,8 @@ export default function FacturasClientesPage() {
         return esCobrada ? estCobr : estPend;
       });
     }
-    if (anio !== "todos") out = out.filter((f) => (fechaMadrid(f.fecha) || "").slice(0, 4) === String(anio));
-    out = out.filter((f) => dentroDeRango(f.fecha, filtroFecha, anio === "todos" ? undefined : anio));
+    out = out.filter((f) => (fechaMadrid(f.fecha) || "").slice(0, 4) === String(anio));
+    out = out.filter((f) => dentroDeRango(f.fecha, filtroFecha, anio));
     if (rangoDesde || rangoHasta) {
       out = out.filter((f) => {
         const d = fechaMadrid(f.fecha);
@@ -641,7 +641,26 @@ export default function FacturasClientesPage() {
           <Receipt className="size-5 text-primary" />
           <h1 className="text-lg font-semibold">Facturas de Clientes</h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Año (ejercicio): cambia toda la vista. La numeración se reinicia cada año, así que un mismo número puede existir en dos años. */}
+          <div className="flex items-center gap-1 rounded-md border bg-background p-0.5" role="group" aria-label="Año">
+            {aniosDisponibles.map((a) => (
+              <button
+                key={a}
+                type="button"
+                className={cn(
+                  "rounded px-3 py-1 text-sm font-semibold",
+                  anio === a ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
+                )}
+                onClick={() => {
+                  setAnio(a);
+                  setPagina(1);
+                }}
+              >
+                {a}
+              </button>
+            ))}
+          </div>
           <Button variant="outline" size="sm" className="gap-1.5" nativeButton={false} render={<Link href={CARPETA_FACTURAS_DRIVE_URL} target="_blank" rel="noreferrer" />}>
             <Folder2 className="size-4" /> Carpeta de Drive
           </Button>
@@ -789,24 +808,6 @@ export default function FacturasClientesPage() {
             "Recientes" en el panel lateral + la franja de meses/trimestres
             pegada al lateral de la tabla). */}
         <div className="flex flex-wrap items-center gap-1 border-t pt-3">
-          <span className="text-xs font-medium text-muted-foreground">Año:</span>
-          {([...aniosDisponibles, "todos"] as (number | "todos")[]).map((a) => (
-            <button
-              key={String(a)}
-              type="button"
-              className={cn(
-                "rounded-md border px-2 py-1 text-xs font-medium",
-                anio === a ? "border-transparent bg-primary text-primary-foreground" : "border-input hover:bg-muted"
-              )}
-              onClick={() => {
-                setAnio(a);
-                setPagina(1);
-              }}
-            >
-              {a === "todos" ? "Todos" : a}
-            </button>
-          ))}
-          <span className="mx-1 h-4 w-px bg-border" />
           {[
             ["todas", "Todas"],
             ["hoy", "Hoy"],
@@ -879,7 +880,6 @@ export default function FacturasClientesPage() {
             max={rangoHasta || undefined}
             onChange={(e) => {
               setRangoDesde(e.target.value);
-              setAnio("todos");
               setFiltroFecha("todas");
               setPagina(1);
             }}
@@ -894,7 +894,6 @@ export default function FacturasClientesPage() {
             min={rangoDesde || undefined}
             onChange={(e) => {
               setRangoHasta(e.target.value);
-              setAnio("todos");
               setFiltroFecha("todas");
               setPagina(1);
             }}
