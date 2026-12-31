@@ -172,6 +172,14 @@ export default function EfectivoPage() {
     () => movimientos.filter((m) => m.tipo === "conteo" && !m.anulada).sort((a, b) => ((a.fecha ?? "") < (b.fecha ?? "") ? 1 : -1))[0],
     [movimientos],
   );
+  // El aviso se quita solo cuando la diferencia ya se resolvió: el sistema, recalculado con lo anotado después (a la hora del conteo o ahora), coincide con lo contado.
+  const conteoResuelto = useMemo(() => {
+    if (!ultimoConteo || ultimoConteo.contado === undefined) return false;
+    const tConteo = ultimoConteo.fecha ? new Date(ultimoConteo.fecha).getTime() : 0;
+    const enConteo = todos.find((m) => (m.fecha ? new Date(m.fecha).getTime() : 0) <= tConteo);
+    const saldoEnConteo = enConteo ? enConteo.saldo : 0;
+    return Math.abs(saldoEnConteo - ultimoConteo.contado) < 0.005 || Math.abs(saldoActual - ultimoConteo.contado) < 0.005;
+  }, [ultimoConteo, todos, saldoActual]);
   const origenes = useMemo(() => Array.from(new Set(visibles.map((m) => m.origen).filter(Boolean))).sort(), [visibles]);
 
   const conceptos = useMemo(
@@ -314,7 +322,7 @@ export default function EfectivoPage() {
         </div>
       </div>
 
-      {ultimoConteo && Math.abs(ultimoConteo.importe) >= 0.005 && (
+      {ultimoConteo && Math.abs(ultimoConteo.importe) >= 0.005 && !conteoResuelto && (
         <div className="mb-4 flex items-start gap-2 rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-400">
           <Warning2 className="mt-0.5 size-4 shrink-0" />
           <span>
