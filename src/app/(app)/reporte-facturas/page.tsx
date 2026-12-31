@@ -45,7 +45,7 @@ const COLUMNAS_RF: ColumnaRf[] = ["num", "fecha", "cliente", "nif"];
 function valorColumnaRf(f: FacturaConDesglose, col: ColumnaRf): string {
   switch (col) {
     case "num":
-      return f.numero.includes("-") ? f.numero.split("-")[1] : f.numero;
+      return f.numero.includes("-") ? f.numero.slice(f.numero.indexOf("-") + 1) : f.numero;
     case "fecha":
       return fechaCorta(f.fecha);
     case "cliente":
@@ -523,7 +523,7 @@ export default function ReporteFacturasPage() {
 
               {!cargando &&
                 paginaActual.map((f, i) => {
-                  const numPart = f.numero.includes("-") ? f.numero.split("-")[1] : f.numero;
+                  const numPart = f.numero.includes("-") ? f.numero.slice(f.numero.indexOf("-") + 1) : f.numero;
                   const clienteTxt = (f.codigoCliente ? `${f.codigoCliente}-` : "") + (f.cliente || "—");
                   return (
                     <TableRow key={`${f.resguardo}-${f.numero}-${f.tipo}-${i}`}>

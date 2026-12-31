@@ -122,7 +122,7 @@ type FiltroFecha = "todas" | "hoy" | "semana" | "mes" | `mes${number}` | `trim${
  * reportado: factura de las 00:21 del 15 invisible al filtrar por hoy).
  * fechaMadrid() convierte primero al día calendario correcto.
  */
-function dentroDeRango(fecha: string | null, filtro: FiltroFecha): boolean {
+function dentroDeRango(fecha: string | null, filtro: FiltroFecha, anio?: number): boolean {
   if (!fecha) return filtro === "todas";
   const iso = fechaMadrid(fecha);
   if (!iso) return filtro === "todas";
@@ -147,7 +147,7 @@ function dentroDeRango(fecha: string | null, filtro: FiltroFecha): boolean {
   const mMatch = /^mes(\d+)$/.exec(filtro);
   if (mMatch) {
     const mesN = parseInt(mMatch[1], 10);
-    return d.getFullYear() === hoy.getFullYear() && d.getMonth() + 1 === mesN;
+    return d.getFullYear() === (anio ?? hoy.getFullYear()) && d.getMonth() + 1 === mesN;
   }
   const tMatch = /^trim(\d)$/.exec(filtro);
   if (tMatch) {
@@ -155,7 +155,7 @@ function dentroDeRango(fecha: string | null, filtro: FiltroFecha): boolean {
     const mesInicio = (trimN - 1) * 3 + 1;
     const mesFin = trimN * 3;
     const mesDoc = d.getMonth() + 1;
-    return d.getFullYear() === hoy.getFullYear() && mesDoc >= mesInicio && mesDoc <= mesFin;
+    return d.getFullYear() === (anio ?? hoy.getFullYear()) && mesDoc >= mesInicio && mesDoc <= mesFin;
   }
   return true;
 }
@@ -399,6 +399,10 @@ export default function FacturasClientesPage() {
   const [estDevol, setEstDevol] = useState(true);
   const [filtroBanco, setFiltroBanco] = useState("");
   const [filtroFecha, setFiltroFecha] = useState<FiltroFecha>("todas");
+  // Ejercicio (año): por defecto el año en curso. En enero de 2027 la vista arranca sola en 2027 (todo a cero, la numeración también
+  // se reinicia); las facturas de 2026 siguen ahí, eligiendo «2026» o «Todos».
+  const anioActual = Number((fechaMadrid(new Date()) || "").slice(0, 4)) || new Date().getFullYear();
+  const [anio, setAnio] = useState<number | "todos">(anioActual);
   // Rango de fechas libre (YYYY-MM-DD, ambos incluidos, hora de Madrid). Si hay rango, los botones rápidos/meses/trimestres se quitan, y al revés.
   const [rangoDesde, setRangoDesde] = useState("");
   const [rangoHasta, setRangoHasta] = useState("");
@@ -511,7 +515,8 @@ export default function FacturasClientesPage() {
         return esCobrada ? estCobr : estPend;
       });
     }
-    out = out.filter((f) => dentroDeRango(f.fecha, filtroFecha));
+    if (anio !== "todos") out = out.filter((f) => (fechaMadrid(f.fecha) || "").slice(0, 4) === String(anio));
+    out = out.filter((f) => dentroDeRango(f.fecha, filtroFecha, anio === "todos" ? undefined : anio));
     if (rangoDesde || rangoHasta) {
       out = out.filter((f) => {
         const d = fechaMadrid(f.fecha);
@@ -547,7 +552,7 @@ export default function FacturasClientesPage() {
   const listaBase = useMemo(
     () => aplicarFiltrosBase(facturas),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [facturas, filtroSerie, estPend, estCobr, estAnul, estDevol, filtroFecha, rangoDesde, rangoHasta, filtroBanco, busqueda]
+    [facturas, anio, filtroSerie, estPend, estCobr, estAnul, estDevol, filtroFecha, rangoDesde, rangoHasta, filtroBanco, busqueda]
   );
 
   const listaFiltrada = useMemo(() => {
@@ -618,6 +623,16 @@ export default function FacturasClientesPage() {
   }
 
   const filtroFechaEsRapido = /^(todas|hoy|semana|mes)$/.test(filtroFecha);
+  // Años que se pueden elegir: los que tienen facturas + el actual (+ el siguiente desde diciembre, para ver el ejercicio nuevo vacío).
+  const aniosDisponibles = useMemo(() => {
+    const set = new Set<number>([anioActual]);
+    if (Number((fechaMadrid(new Date()) || "").slice(5, 7)) === 12) set.add(anioActual + 1);
+    for (const f of facturas) {
+      const a = Number((fechaMadrid(f.fecha) || "").slice(0, 4));
+      if (a >= 2000) set.add(a);
+    }
+    return [...set].sort((a, b) => a - b);
+  }, [facturas, anioActual]);
 
   return (
     <div className="p-6">
@@ -774,6 +789,24 @@ export default function FacturasClientesPage() {
             "Recientes" en el panel lateral + la franja de meses/trimestres
             pegada al lateral de la tabla). */}
         <div className="flex flex-wrap items-center gap-1 border-t pt-3">
+          <span className="text-xs font-medium text-muted-foreground">Año:</span>
+          {([...aniosDisponibles, "todos"] as (number | "todos")[]).map((a) => (
+            <button
+              key={String(a)}
+              type="button"
+              className={cn(
+                "rounded-md border px-2 py-1 text-xs font-medium",
+                anio === a ? "border-transparent bg-primary text-primary-foreground" : "border-input hover:bg-muted"
+              )}
+              onClick={() => {
+                setAnio(a);
+                setPagina(1);
+              }}
+            >
+              {a === "todos" ? "Todos" : a}
+            </button>
+          ))}
+          <span className="mx-1 h-4 w-px bg-border" />
           {[
             ["todas", "Todas"],
             ["hoy", "Hoy"],
@@ -846,6 +879,7 @@ export default function FacturasClientesPage() {
             max={rangoHasta || undefined}
             onChange={(e) => {
               setRangoDesde(e.target.value);
+              setAnio("todos");
               setFiltroFecha("todas");
               setPagina(1);
             }}
@@ -860,6 +894,7 @@ export default function FacturasClientesPage() {
             min={rangoDesde || undefined}
             onChange={(e) => {
               setRangoHasta(e.target.value);
+              setAnio("todos");
               setFiltroFecha("todas");
               setPagina(1);
             }}
