@@ -623,16 +623,12 @@ export default function FacturasClientesPage() {
   }
 
   const filtroFechaEsRapido = /^(todas|hoy|semana|mes)$/.test(filtroFecha);
-  // Años que se pueden elegir: los que tienen facturas + el actual (+ el siguiente desde diciembre, para ver el ejercicio nuevo vacío).
-  const aniosDisponibles = useMemo(() => {
-    const set = new Set<number>([anioActual]);
-    if (Number((fechaMadrid(new Date()) || "").slice(5, 7)) === 12) set.add(anioActual + 1);
-    for (const f of facturas) {
-      const a = Number((fechaMadrid(f.fecha) || "").slice(0, 4));
-      if (a >= 2000) set.add(a);
-    }
-    return [...set].sort((a, b) => a - b);
-  }, [facturas, anioActual]);
+  // Años que se pueden elegir: desde 2026 (primer ejercicio del sistema) hasta 2027, y se añade el siguiente solo (2028 en diciembre de 2027, etc.).
+  const aniosDisponibles = (() => {
+    const mesHoy = Number((fechaMadrid(new Date()) || "").slice(5, 7));
+    const ultimo = Math.max(2027, anioActual + (mesHoy === 12 ? 1 : 0));
+    return Array.from({ length: ultimo - 2026 + 1 }, (_, i) => 2026 + i);
+  })();
 
   return (
     <div className="p-6">
@@ -643,24 +639,24 @@ export default function FacturasClientesPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {/* Año (ejercicio): cambia toda la vista. La numeración se reinicia cada año, así que un mismo número puede existir en dos años. */}
-          <div className="flex items-center gap-1 rounded-md border bg-background p-0.5" role="group" aria-label="Año">
-            {aniosDisponibles.map((a) => (
-              <button
-                key={a}
-                type="button"
-                className={cn(
-                  "rounded px-3 py-1 text-sm font-semibold",
-                  anio === a ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
-                )}
-                onClick={() => {
-                  setAnio(a);
-                  setPagina(1);
-                }}
-              >
-                {a}
-              </button>
-            ))}
-          </div>
+          <Select
+            value={String(anio)}
+            onValueChange={(v) => {
+              setAnio(Number(v));
+              setPagina(1);
+            }}
+          >
+            <SelectTrigger className="h-8 w-28 text-sm font-semibold" aria-label="Año">
+              <SelectValue>{(v: string) => `Año ${v || anio}`}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {aniosDisponibles.map((a) => (
+                <SelectItem key={a} value={String(a)}>
+                  {a}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Button variant="outline" size="sm" className="gap-1.5" nativeButton={false} render={<Link href={CARPETA_FACTURAS_DRIVE_URL} target="_blank" rel="noreferrer" />}>
             <Folder2 className="size-4" /> Carpeta de Drive
           </Button>
