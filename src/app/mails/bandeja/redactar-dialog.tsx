@@ -243,7 +243,7 @@ export function RedactarDialog({
   const buzonElegido = activos.find((b) => b.id === f.buzonId);
   // Un agente comercial que envía desde el buzón de Comercial: el servidor añade solo la firma y el pie. Se enseña aquí, fijo, para que vea qué sale.
   const conPie = cualquierBuzon && buzonElegido?.email.toLowerCase() === "soporte@automatizacionesn8n.com";
-  const firmaEloy = presupuesto && !firmaNombre && !conPie;
+  const firmaEloy = !firmaNombre && !conPie;
   const [verPie, setVerPie] = useState(true);
 
   return (
@@ -317,7 +317,7 @@ export function RedactarDialog({
           {(conPie || firmaEloy) && (
             <div className="rounded-md border border-dashed bg-muted/40 p-3 text-xs text-muted-foreground">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-medium text-foreground">Se añade automáticamente al final de tu mensaje (no se puede editar)</span>
+                <span className="font-medium text-foreground">{firmaEloy && !presupuesto ? "Así saldrá si activas «Envío de presupuesto» (se añade solo, no se puede editar)" : "Se añade automáticamente al final de tu mensaje (no se puede editar)"}</span>
                 <Button type="button" variant="ghost" size="sm" className="h-7 gap-1.5 px-2" onClick={() => setVerPie((v) => !v)}>
                   {verPie ? <EyeSlash className="size-4" /> : <Eye className="size-4" />} {verPie ? "Ocultar" : "Ver"}
                 </Button>
